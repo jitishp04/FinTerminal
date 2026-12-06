@@ -34,7 +34,7 @@ Everything is free and none of it needs a credit card. Quotes and charts work wi
 | Setting | Unlocks | How to get it |
 |---|---|---|
 | `SEC_USER_AGENT` | `FA`, `CF`, `INS`, `DCF` | No signup. The SEC asks automated users to identify themselves, so enter your name and email, for example `FinTerminal Jane Doe jane@example.com`. |
-| `FRED_API_KEY` | `ECO`, `CURV`, `DCF` | Create a free account at [fredaccount.stlouisfed.org](https://fredaccount.stlouisfed.org/apikeys), then request a key. |
+| `FRED_API_KEY` | `ECO`, `CURV`, `DCF`, and the Treasury comparison in `VAL` | Create a free account at [fredaccount.stlouisfed.org](https://fredaccount.stlouisfed.org/apikeys), then request a key. |
 | `FINNHUB_API_KEY` | Live prices for US stocks and funds, a backup for their quotes when Yahoo fails, and more headlines in `N` | Register at [finnhub.io](https://finnhub.io/register) and copy the key from your dashboard. Optional. |
 
 The running server picks up a new key by itself. Reload the page afterwards.
@@ -58,6 +58,7 @@ Type anywhere to search, then press Enter to open the result in the focused pane
 | `WEI` | World indices |
 | `SECT` | Sector heatmap |
 | `ROT` | Sector rotation: trend and momentum against SPY |
+| `VAL` | S&P 500 and Nasdaq-100 P/E and EPS: trailing, this year and next, against the 10-year Treasury |
 | `MOST` | Top movers |
 | `EQS` | Stock screener: Yahoo's screens, sortable, with market-cap and P/E filters |
 | `N` | News by topic: markets, forex, crypto, mergers |
@@ -140,4 +141,4 @@ The roadmap lives in GitHub issues and milestones. Each issue gets its own branc
 
 ## Data sources
 
-Yahoo Finance (unofficial, via `yahoo-finance2`; personal use only), SEC EDGAR, FRED, Finnhub, Coinbase and Cboe. Prices may be delayed. Nothing here is investment advice.
+Yahoo Finance (unofficial, via `yahoo-finance2`; personal use only), SEC EDGAR, FRED, Finnhub, Coinbase, Cboe, and the index member lists from Wikipedia and Nasdaq. Prices may be delayed. Nothing here is investment advice.

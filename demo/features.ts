@@ -1,4 +1,4 @@
-// What the promo says about each function. Each `clip` is shot by scripts/promo.mjs into promo/public/clips.
+// What the demo says about each function. Each `clip` is shot by scripts/demo.mjs into demo/public/clips.
 import type { Zoom } from "./parts";
 
 export interface Feature {

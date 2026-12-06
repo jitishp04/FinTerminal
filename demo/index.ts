@@ -1,4 +1,4 @@
-// Remotion's entry: `npm run promo` renders it, `npm run promo:studio` previews it.
+// Remotion's entry: `npm run demo` renders it, `npm run demo:studio` previews it.
 import { registerRoot } from "remotion";
 import { RemotionRoot } from "./Root";
 

@@ -25,5 +25,6 @@ Thumbs.db
 # Claude Code local-only settings
 .claude/settings.local.json
 
-# the demo video goes into the README through GitHub, not git (scripts/demo.mjs)
-/docs/demo.mp4
+# the promo video and its clips are made by `npm run promo`; the MP4 goes into the README through GitHub
+/docs/promo.mp4
+/promo/public/clips/

@@ -10,7 +10,8 @@
     "test": "vitest run",
     "typecheck": "next typegen && tsc --noEmit",
     "check:keys": "node scripts/check-keys.mjs",
-    "demo": "node scripts/demo.mjs"
+    "promo": "node scripts/promo.mjs",
+    "promo:studio": "remotion studio promo/index.ts --public-dir=promo/public --port=3100"
   },
   "dependencies": {
     "@tanstack/react-query": "^5.105.0",
@@ -21,6 +22,8 @@
     "yahoo-finance2": "^4.0.5"
   },
   "devDependencies": {
+    "@remotion/cli": "4.0.548",
+    "@remotion/google-fonts": "4.0.548",
     "@tailwindcss/postcss": "^4",
     "@types/node": "^22.20.5",
     "@types/react": "^19",
@@ -28,6 +31,7 @@
     "eslint": "^9",
     "eslint-config-next": "16.4.6",
     "playwright-core": "^1.65.2",
+    "remotion": "4.0.548",
     "tailwindcss": "^4",
     "typescript": "^5",
     "vitest": "^5.0.5"

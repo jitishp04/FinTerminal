@@ -1,0 +1,280 @@
+// Makes the README's promo video in two steps:
+// 1. Shoots clips of each feature from the running app in headless Chrome, keeping every frame Chrome paints.
+//    Start the app first: `npm run build`, then `npm start`. The shots run once quickly to fill the server's caches.
+// 2. Renders the promo (promo/Promo.tsx) with Remotion to docs/promo.mp4, and cuts docs/promo.gif from it.
+// `npm run promo -- --render-only` skips step 1 and renders with the clips already in promo/public/clips.
+import { spawnSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { chromium } from "playwright-core";
+
+const APP = process.env.PROMO_URL ?? "http://localhost:3000";
+const FFMPEG = process.env.FFMPEG ?? "ffmpeg";
+const CHROME = process.env.CHROME ?? "C:/Program Files/Google/Chrome/Application/chrome.exe";
+const CLIPS = "promo/public/clips";
+const OUT = "docs";
+// The page is laid out at 1440×810 and drawn at 4/3 scale: 1080p clips, with text big enough to read once scaled down.
+const VIEWPORT = { width: 1440, height: 810 };
+const SCALE = 4 / 3;
+const FPS = 30;
+// The stretch of the promo the GIF shows, in seconds: its first three features (see the scene lengths in promo/Promo.tsx).
+const GIF = { from: 10.5, to: 21.5 };
+
+/** The clips, each a shot of the app once it has loaded. The app opens with HELP, AAPL GP, WEI and W in panels 1 to 4. */
+async function shots(d) {
+  // Each feature fills the screen: panel 1, maximized, shows them in turn.
+  await d.run("NVDA GP");
+  await d.maximize();
+  await d.shot("gp", () => d.hoverChart(5000));
+  await d.run("THS");
+  await d.shot("ths", () => d.hoverChart(5000));
+  await d.run("DCA");
+  await d.shot("dca", () => d.hoverChart(5000));
+  await d.run("VAL");
+  await d.shot("val", () => d.sweep([0.08, 0.2], [0.45, 0.2], 5000));
+  await d.run("AAPL FA");
+  await d.shot("fa", () => d.sweep([0.15, 0.45], [0.6, 0.45], 5000));
+  await d.run("CRYPTO");
+  await d.shot("crypto", () => d.sweep([0.95, 0.9], [0.9, 0.95], 5000));
+  await d.restore();
+
+  // Then all four panels, with one opened from the command bar.
+  await d.focus(2);
+  await d.run("VAL");
+  await d.focus(3);
+  await d.run("AAPL FA");
+  await d.focus(4);
+  await d.run("CRYPTO");
+  await d.focus(1);
+  await d.run("NVDA GP");
+  await d.shot("command", async () => {
+    await d.hold(600);
+    await d.run("NVDA THS");
+    await d.hold(1500);
+  });
+  await d.shot("grid", () => d.hoverChart(5000));
+}
+
+/** A pointer drawn in the page, since headless Chrome has none. */
+function overlay() {
+  addEventListener("DOMContentLoaded", () => {
+    const pointer = document.createElement("div");
+    pointer.style.cssText = "position: fixed; left: 0; top: 0; z-index: 2147483647; pointer-events: none; opacity: 0; transition: opacity .3s";
+    pointer.innerHTML = `<svg width="22" height="22" viewBox="0 0 22 22"><path d="M2 2 L2 18 L6.5 13.5 L9.5 20 L12.5 18.7 L9.6 12.3 L16 12.3 Z" fill="#fff" stroke="#000" stroke-width="1.4" stroke-linejoin="round"/></svg>`;
+    document.body.append(pointer);
+    addEventListener("mousemove", (e) => {
+      pointer.style.transform = `translate(${e.clientX - 2}px, ${e.clientY - 2}px)`;
+      pointer.style.opacity = "1";
+    }, true);
+  });
+}
+
+/** The actions the shots are written in. Fast mode shortens every pause, to warm the caches. */
+function director(page, fast) {
+  const problems = new Set();
+  const marks = [];
+  const focused = 'section[aria-current="true"]';
+  const pause = (ms) => page.waitForTimeout(fast ? Math.min(ms, 150) : ms);
+  let pointer = { x: VIEWPORT.width / 2, y: VIEWPORT.height / 2 };
+
+  /** Moves the pointer to (x, y) over `ms`, easing in and out, so the move can be followed. */
+  async function glide(x, y, ms) {
+    const from = pointer;
+    const steps = fast ? 1 : Math.max(1, Math.round(ms / 16));
+    for (let i = 1; i <= steps; i++) {
+      const t = i / steps;
+      const eased = t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2;
+      await page.mouse.move(from.x + (x - from.x) * eased, from.y + (y - from.y) * eased);
+      if (!fast) await page.waitForTimeout(16);
+    }
+    pointer = { x, y };
+  }
+
+  async function click(locator) {
+    const box = await locator.boundingBox();
+    if (!box) throw new Error(`Nothing to click: ${locator}`);
+    await glide(box.x + box.width / 2, box.y + box.height / 2, 700);
+    await pause(150);
+    await page.mouse.down();
+    await page.mouse.up();
+  }
+
+  /** Waits until the focused panel has nothing left loading, and notes any panel showing an error. */
+  async function settle() {
+    await page.waitForTimeout(300);
+    await page.waitForFunction(
+      (selector) => {
+        const panel = document.querySelector(selector);
+        return panel && ![...panel.querySelectorAll("p, span, [role=status]")].some((el) => /^Loading\b/.test(el.textContent.trim()));
+      },
+      focused,
+      { timeout: 60_000 },
+    );
+    for (const text of await page.locator("main [role=alert]").allTextContents()) problems.add(text);
+  }
+
+  return {
+    problems,
+    marks,
+    hold: pause,
+    /** Runs `act` and notes when it started and ended, as a clip named `name`. */
+    async shot(name, act) {
+      const from = Date.now() / 1000;
+      await act();
+      marks.push({ name, from, to: Date.now() / 1000 });
+    },
+    async run(command) {
+      const bar = page.locator("[data-command-bar]");
+      await bar.focus();
+      await bar.pressSequentially(command, { delay: fast ? 0 : 110 });
+      await pause(600);
+      await page.keyboard.press("Enter");
+      await settle();
+      await pause(400);
+    },
+    async focus(panel) {
+      await click(page.locator(`section[aria-label^="Panel ${panel}:"] header h2`));
+      await pause(400);
+    },
+    async maximize() {
+      await click(page.locator(focused).getByRole("button", { name: "Maximize panel" }));
+      await settle();
+      await pause(600);
+    },
+    async restore() {
+      await page.keyboard.press("Escape");
+      await pause(800);
+    },
+    /** Sweeps the pointer across the focused panel's chart, so its crosshair and readouts show. */
+    async hoverChart(ms) {
+      const box = await page.locator(`${focused} [role=figure]`).first().boundingBox();
+      if (!box) return;
+      await glide(box.x + box.width * 0.15, box.y + box.height * 0.45, 500);
+      await glide(box.x + box.width * 0.8, box.y + box.height * 0.35, ms - 500);
+    },
+    /** Moves the pointer between two points given as fractions of the page, over `ms`. */
+    async sweep([x1, y1], [x2, y2], ms) {
+      await glide(VIEWPORT.width * x1, VIEWPORT.height * y1, 500);
+      await glide(VIEWPORT.width * x2, VIEWPORT.height * y2, ms - 500);
+    },
+  };
+}
+
+async function newPage(browser) {
+  const context = await browser.newContext({ viewport: VIEWPORT, deviceScaleFactor: SCALE, colorScheme: "dark" });
+  await context.addInitScript(overlay);
+  const page = await context.newPage();
+  await page.goto(APP);
+  await page.locator("[data-command-bar]").waitFor();
+  return page;
+}
+
+/** Runs `act` while keeping every frame Chrome paints, with the time it was painted. */
+async function film(page, act) {
+  const dir = mkdtempSync(join(tmpdir(), "finterminal-promo-"));
+  const frames = [];
+  let rolling = true;
+  const cdp = await page.context().newCDPSession(page);
+  cdp.on("Page.screencastFrame", ({ data, metadata, sessionId }) => {
+    // A frame can still arrive after the screencast is stopped.
+    if (!rolling) return;
+    const file = `${String(frames.length).padStart(6, "0")}.jpg`;
+    frames.push({ file, at: metadata.timestamp ?? Date.now() / 1000 });
+    writeFileSync(join(dir, file), Buffer.from(data, "base64"));
+    cdp.send("Page.screencastFrameAck", { sessionId }).catch(() => {});
+  });
+  await cdp.send("Page.startScreencast", { format: "jpeg", quality: 95, maxWidth: 1920, maxHeight: 1080 });
+  await act();
+  const end = Date.now() / 1000;
+  rolling = false;
+  await cdp.send("Page.stopScreencast");
+  await cdp.detach();
+  return { dir, frames, end };
+}
+
+function run(command, args) {
+  const result = spawnSync(command, args, { stdio: "inherit" });
+  if (result.error || result.status !== 0) throw new Error(`${command} failed: ${result.error?.message ?? `exit ${result.status}`}`);
+}
+
+const ffmpeg = (args) => run(FFMPEG, ["-hide_banner", "-loglevel", "error", "-y", ...args]);
+
+/** The take as one video, each frame shown until the next was painted (Chrome only paints when something changes), cut into clips. */
+function cut({ dir, frames, end }, marks) {
+  // Full paths with forward slashes: some Windows builds of ffmpeg don't find names relative to the list.
+  const path = (frame) => `file '${join(dir, frame.file).replaceAll("\\", "/")}'`;
+  const list = ["ffconcat version 1.0"];
+  frames.forEach((frame, i) => {
+    const until = i + 1 < frames.length ? frames[i + 1].at : end;
+    list.push(path(frame), `duration ${Math.max(until - frame.at, 0.001).toFixed(4)}`);
+  });
+  // The concat format needs the last file twice for its duration to count.
+  list.push(path(frames.at(-1)));
+  writeFileSync(join(dir, "frames.txt"), list.join("\n"));
+  const take = join(dir, "take.mp4");
+  ffmpeg(["-f", "concat", "-safe", "0", "-i", join(dir, "frames.txt"), "-vf", `fps=${FPS},scale=1920:-2,format=yuv420p`, "-c:v", "libx264", "-preset", "slow", "-crf", "14", take]);
+
+  rmSync(CLIPS, { recursive: true, force: true });
+  mkdirSync(CLIPS, { recursive: true });
+  const start = frames[0].at;
+  for (const { name, from, to } of marks) {
+    ffmpeg(["-ss", (from - start).toFixed(3), "-t", (to - from).toFixed(3), "-i", take, "-an", "-c:v", "libx264", "-preset", "slow", "-crf", "14", "-pix_fmt", "yuv420p", join(CLIPS, `${name}.mp4`)]);
+  }
+}
+
+async function shoot() {
+  try {
+    await fetch(APP);
+  } catch {
+    throw new Error(`Nothing is answering at ${APP}. Start the app first: npm run build, then npm start.`);
+  }
+  // The screencast keeps the page's scale only when Chrome itself draws at that scale, not just the page.
+  const browser = await chromium.launch({ channel: "chrome", headless: true, args: [`--force-device-scale-factor=${SCALE}`] });
+  try {
+    console.log("Warming the server's caches…");
+    await shots(director(await newPage(browser), true));
+
+    console.log("Shooting the clips…");
+    const page = await newPage(browser);
+    await page.waitForTimeout(1500);
+    const d = director(page, false);
+    const take = await film(page, () => shots(d));
+    console.log(`Cutting ${d.marks.length} clips from ${take.frames.length} frames…`);
+    cut(take, d.marks);
+    rmSync(take.dir, { recursive: true, force: true });
+    if (d.problems.size > 0) throw new Error(`A panel showed an error while shooting, so shoot again:\n${[...d.problems].join("\n")}`);
+  } finally {
+    await browser.close();
+  }
+}
+
+function render() {
+  console.log("Rendering the promo…");
+  const dir = mkdtempSync(join(tmpdir(), "finterminal-promo-"));
+  const master = join(dir, "promo.mp4");
+  // Remotion would download its own Chrome; the installed one renders the same composition.
+  run(process.execPath, ["node_modules/@remotion/cli/remotion-cli.js", "render", "promo/index.ts", "Promo", master, "--public-dir=promo/public", `--browser-executable=${CHROME}`, "--crf=16", "--log=warn"]);
+
+  mkdirSync(OUT, { recursive: true });
+  const mp4 = join(OUT, "promo.mp4");
+  const gif = join(OUT, "promo.gif");
+  // GitHub takes videos of up to 10 MB from a free account: 1.8 Mbit/s keeps 40 s under it, with the text still sharp.
+  ffmpeg(["-i", master, "-c:v", "libx264", "-preset", "slow", "-crf", "20", "-maxrate", "1.8M", "-bufsize", "3.6M", "-pix_fmt", "yuv420p", "-movflags", "+faststart", mp4]);
+  // Undithered: the drifting backdrop would otherwise change every pixel of every frame, which GIFs store badly.
+  const palette = "split[a][b];[a]palettegen=max_colors=128:stats_mode=diff[p];[b][p]paletteuse=dither=none:diff_mode=rectangle";
+  ffmpeg(["-ss", String(GIF.from), "-t", String(GIF.to - GIF.from), "-i", master, "-vf", `fps=10,scale=800:-1:flags=lanczos,${palette}`, gif]);
+  rmSync(dir, { recursive: true, force: true });
+  console.log(`Wrote ${mp4} and ${gif}.`);
+}
+
+async function main() {
+  if (spawnSync(FFMPEG, ["-version"]).error) throw new Error(`ffmpeg isn't on PATH. Install it (winget install Gyan.FFmpeg) or set FFMPEG to its path.`);
+  if (!process.argv.includes("--render-only")) await shoot();
+  render();
+}
+
+main().catch((error) => {
+  console.error(error.message);
+  process.exit(1);
+});

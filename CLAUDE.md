@@ -34,6 +34,7 @@ src/lib/providers/*.ts           one adapter per source → normalized types in 
 src/lib/cache.ts                 in-memory TTL cache + in-flight dedupe
 src/lib/commands.ts              parses "AAPL GP" → { symbol, fn, args }
 src/components/functions/*.tsx   one component per function code
+promo/                           the README's promo video in Remotion; scripts/promo.mjs shoots its clips
 ```
 
 ## Data sources
@@ -56,5 +57,5 @@ src/components/functions/*.tsx   one component per function code
 - `npm test`: Vitest
 - `npm run build` / `npm run lint` / `npm run typecheck` (runs `next typegen` first: route types like `LayoutProps` are generated)
 - `npm run check:keys`: after a build, fails if a value from `.env.local` reached the client files
-- `npm run demo`: with `npm start` running, records `docs/demo.mp4` and `docs/demo.gif` (storyboard in `scripts/demo.mjs`; the MP4 is not committed)
+- `npm run promo`: with `npm start` running, shoots clips of the app (`scripts/promo.mjs`) and renders the promo with Remotion (`promo/Promo.tsx`) to `docs/promo.mp4` and `docs/promo.gif`; the MP4 and clips are not committed. `npm run promo:studio` previews it, `-- --render-only` skips the shoot
 - `FAIL_SOURCES=yahoo,sec,fred,finnhub,coinbase,cboe` in `.env.local` forces sources to fail, to try out the panels' failure states

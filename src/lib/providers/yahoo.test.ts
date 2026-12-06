@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { clearCache } from "../cache";
-import { chart, earningsDates, history, movers, news, options, profile, quote, screen, sessionStart, weekly } from "./yahoo";
+import { chart, earningsDates, history, memberEarnings, movers, news, options, profile, quote, screen, sessionStart, weekly } from "./yahoo";
 
 const yahoo = vi.hoisted(() => ({ quote: vi.fn(), chart: vi.fn(), quoteSummary: vi.fn(), screener: vi.fn(), options: vi.fn() }));
 
@@ -395,6 +395,60 @@ describe("earningsDates", () => {
     yahoo.quoteSummary.mockRejectedValue(new Error("Quote not found for symbol: ZZZZ"));
 
     await expect(earningsDates("ZZZZ")).rejects.toMatchObject({ status: 404 });
+  });
+});
+
+describe("memberEarnings", () => {
+  // Trimmed from a live response on 6 Dec 2026.
+  const row = (symbol: string, fields: Record<string, number | undefined> = {}) => ({
+    symbol,
+    regularMarketPrice: 100,
+    sharesOutstanding: 1000,
+    epsTrailingTwelveMonths: 5,
+    epsCurrentYear: 6,
+    epsForward: 7,
+    ...fields,
+  });
+
+  it("asks for the fields it needs, 250 symbols a request", async () => {
+    const symbols = Array.from({ length: 600 }, (_, i) => `S${i}`);
+    yahoo.quote.mockImplementation(async (batch: string[]) => batch.map((symbol) => row(symbol)));
+
+    const members = await memberEarnings(symbols);
+
+    expect(members).toHaveLength(600);
+    expect(yahoo.quote.mock.calls.map(([batch]) => batch.length)).toEqual([250, 250, 100]);
+    expect(yahoo.quote.mock.calls[0][1]).toEqual({
+      fields: ["regularMarketPrice", "sharesOutstanding", "epsTrailingTwelveMonths", "epsCurrentYear", "epsForward"],
+    });
+    expect(yahoo.quote.mock.calls[0][2]).toEqual({ validateResult: false });
+  });
+
+  it("gives each member's price, its own shares, and its EPS", async () => {
+    yahoo.quote.mockResolvedValue([row("GOOGL", { regularMarketPrice: 285.39, sharesOutstanding: 5888000000 })]);
+
+    expect(await memberEarnings(["GOOGL"])).toEqual([
+      { symbol: "GOOGL", price: 285.39, shares: 5888000000, trailingEps: 5, thisYearEps: 6, nextYearEps: 7 },
+    ]);
+  });
+
+  it("leaves an EPS out where Yahoo has none", async () => {
+    yahoo.quote.mockResolvedValue([row("TPL", { epsCurrentYear: undefined })]);
+
+    expect(await memberEarnings(["TPL"])).toEqual([{ symbol: "TPL", price: 100, shares: 1000, trailingEps: 5, nextYearEps: 7 }]);
+  });
+
+  it("leaves out a member with no price or share count, which it can't weigh", async () => {
+    yahoo.quote.mockResolvedValue([row("A"), row("B", { sharesOutstanding: undefined }), row("C", { regularMarketPrice: undefined })]);
+
+    expect((await memberEarnings(["A", "B", "C"])).map((member) => member.symbol)).toEqual(["A"]);
+  });
+
+  it("says Yahoo isn't responding when a batch fails", async () => {
+    yahoo.quote.mockRejectedValue(new Error("socket hang up"));
+    vi.spyOn(console, "error").mockImplementation(() => {});
+
+    await expect(memberEarnings(["A"])).rejects.toMatchObject({ status: 502, message: "Yahoo Finance isn't responding. Retrying…" });
   });
 });
 

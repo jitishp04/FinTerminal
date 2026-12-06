@@ -132,6 +132,15 @@ export const FUNCTIONS: FunctionDef[] = [
     example: "ROT",
   },
   {
+    code: "VAL",
+    title: "Index valuation",
+    description: "S&P 500 and Nasdaq-100 P/E and EPS, trailing and forward, against Treasuries",
+    keywords: ["valuation", "p/e", "pe ratio", "forward pe", "eps", "earnings", "expensive", "multiple", "earnings yield"],
+    group: "Market",
+    symbol: "none",
+    example: "VAL",
+  },
+  {
     code: "MOST",
     title: "Top movers",
     description: "Biggest gainers, losers and most active stocks",

@@ -256,6 +256,55 @@ export interface Mood {
   parts: MoodPart[];
 }
 
+/** What an index member adds to the index's P/E. An EPS is missing where Yahoo has none. */
+export interface MemberEarnings {
+  symbol: string;
+  price: number;
+  /** This share class's own count: Yahoo's market cap is the whole company's, across its classes. */
+  shares: number;
+  trailingEps?: number;
+  /** The consensus estimate for the current fiscal year. */
+  thisYearEps?: number;
+  /** The consensus estimate for the next fiscal year. */
+  nextYearEps?: number;
+}
+
+/** An index's P/E and EPS on one measure of earnings. Missing when its earnings don't add up to a profit. */
+export interface Multiple {
+  pe?: number;
+  /** In index points: the level over the P/E. */
+  eps?: number;
+  /** The share of the members' value with this EPS, from 0 to 1. */
+  coverage: number;
+}
+
+export interface IndexValuation {
+  name: string;
+  symbol: string;
+  level?: number;
+  /** How many members the index has, and how many Yahoo priced. */
+  members: number;
+  priced: number;
+  trailing: Multiple;
+  thisYear: Multiple;
+  nextYear: Multiple;
+  /** The middle member's P/E on next year's estimates. */
+  medianNextYearPe?: number;
+}
+
+/** An index VAL couldn't work out, and why. */
+export interface IndexFailure {
+  name: string;
+  symbol: string;
+  error: string;
+}
+
+export interface Valuation {
+  indices: (IndexValuation | IndexFailure)[];
+  /** The 10-year Treasury yield, in %. Missing when FRED isn't available. */
+  treasury?: Observation;
+}
+
 /** One option contract, as Yahoo quotes it, 15 minutes delayed. */
 export interface OptionContract {
   /** The OCC symbol, e.g. "AAPL261120C00275000". */

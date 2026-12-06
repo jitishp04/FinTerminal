@@ -1,0 +1,79 @@
+{
+  "data": {
+    "totalrecords": 101,
+    "limit": 101,
+    "offset": 0,
+    "date": "Dec 4, 2026",
+    "data": {
+      "asOf": null,
+      "headers": {
+        "symbol": "Symbol",
+        "companyName": "Name",
+        "marketCap": "Market Cap",
+        "lastSalePrice": "Last Sale",
+        "netChange": "Net Change",
+        "percentageChange": "Percentage Change"
+      },
+      "rows": [
+        {
+          "symbol": "AAPL",
+          "sector": "",
+          "companyName": "Apple Inc. Common Stock",
+          "marketCap": "5,023,629,995,580",
+          "lastSalePrice": "$345.69",
+          "netChange": "$1.16",
+          "percentageChange": "-0.33%",
+          "deltaIndicator": "down"
+        },
+        {
+          "symbol": "AMAT",
+          "sector": "",
+          "companyName": "Applied Materials, Inc. Common Stock",
+          "marketCap": "255,066,186,167",
+          "lastSalePrice": "$321.405",
+          "netChange": "$22.675",
+          "percentageChange": "-6.59%",
+          "deltaIndicator": "down"
+        },
+        {
+          "symbol": "AMGN",
+          "sector": "",
+          "companyName": "Amgen Inc. Common Stock",
+          "marketCap": "262,477,300,523",
+          "lastSalePrice": "$485.25",
+          "netChange": "$7.73",
+          "percentageChange": "+1.62%",
+          "deltaIndicator": "up"
+        },
+        {
+          "symbol": "CMCSA",
+          "sector": "",
+          "companyName": "Comcast Corporation Class A Common Stock",
+          "marketCap": "86,843,410,929",
+          "lastSalePrice": "$24.456",
+          "netChange": "$0.454",
+          "percentageChange": "-1.82%",
+          "deltaIndicator": "down"
+        },
+        {
+          "symbol": "INTC",
+          "sector": "",
+          "companyName": "Intel Corporation Common Stock",
+          "marketCap": "310,741,475,000",
+          "lastSalePrice": "$58.465",
+          "netChange": "$4.595",
+          "percentageChange": "-7.29%",
+          "deltaIndicator": "down"
+        }
+      ]
+    },
+    "filters": null,
+    "title": null
+  },
+  "message": null,
+  "status": {
+    "rCode": 200,
+    "bCodeMessage": null,
+    "developerMessage": null
+  }
+}

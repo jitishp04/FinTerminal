@@ -61,9 +61,9 @@ export const FUNCTIONS: FunctionDef[] = [
   },
   {
     code: "DCA",
-    title: "DCA backtest",
-    description: "How buying a fixed amount on a schedule would have done",
-    keywords: ["dca", "dollar cost averaging", "backtest", "regular investing", "lump sum"],
+    title: "DCA optimizer",
+    description: "This month's buy zone, 1X to 4X, and how following the zones did against plain DCA",
+    keywords: ["dca", "dollar cost averaging", "dca optimizer", "buy zone", "how much to buy", "buy the dip", "backtest", "regular investing"],
     group: "Security",
     symbol: "required",
     example: "SPY DCA",

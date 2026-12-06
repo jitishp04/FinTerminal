@@ -50,7 +50,7 @@ Type anywhere to search, then press Enter to open the result in the focused pane
 | `<SYM> FA` | Income statement, balance sheet and cash flow |
 | `<SYM> CF` | SEC filings |
 | `<SYM> INS` | Insider trades from Form 4s, and the Forms 3, 4 and 5 filed |
-| `<SYM> DCA` | Dollar-cost averaging backtest: every schedule against a lump sum |
+| `<SYM> DCA` | DCA optimizer: this month's buy zone (1X to 4X, or trim), and how following the zones did against plain monthly DCA |
 | `<SYM> DCF` | DCF valuation: a range of values per share, with every assumption shown |
 | `<SYM> THS` | Thesis check: weekly candles with the 40-week line, Bollinger Bands, relative strength, RSI and buy signals, with a summary table and Market mood |
 | `<SYM> OMON` | Options chain: calls and puts by strike for one expiration, around the price |

@@ -2,10 +2,6 @@
 
 A Bloomberg-style market terminal that runs on your own PC, built only on free data sources.
 
-![From FinTerminal's promo: price charts, the thesis check and DCA buy zones, each beside its headline](docs/promo.gif)
-
-The full one-minute promo:
-
 https://github.com/user-attachments/assets/83ba7b4a-5bfd-4a05-aa82-19bf9d3d610d
 
 **Covers:** US stocks and ETFs, world indices, FX, commodities, SEC fundamentals and filings, and US macro and rates.
@@ -145,9 +141,9 @@ npm run check:keys
 
 The roadmap lives in GitHub issues and milestones. Each issue gets its own branch and PR.
 
-### Making the promo
+### Making the demo
 
-The promo above is made by a script, so it can be made again after the UI changes. It needs Chrome and ffmpeg (`winget install Gyan.FFmpeg`). Stop `npm run dev` first: a second server would open a second Finnhub stream on the same key.
+The demo above is made by a script, so it can be made again after the UI changes. It needs Chrome and ffmpeg (`winget install Gyan.FFmpeg`). Stop `npm run dev` first: a second server would open a second Finnhub stream on the same key.
 
 ```bash
 npm run build
@@ -157,16 +153,16 @@ npm start
 Then, in a second terminal:
 
 ```bash
-npm run promo
+npm run demo
 ```
 
 It works in two steps:
-1. **Shooting.** It drives the terminal in headless Chrome, so your screen is left alone, and films a clip of each feature into `promo/public/clips`. The shots run once quickly first, to fill the server's caches.
-2. **Rendering.** [Remotion](https://www.remotion.dev) turns the clips into `docs/promo.mp4`, a one-minute promo encoded to fit the 10 MB GitHub takes. `docs/promo.gif` is its first three features.
+1. **Shooting.** It drives the terminal in headless Chrome, so your screen is left alone, and films a clip of each feature into `demo/public/clips`. The shots run once quickly first, to fill the server's caches.
+2. **Rendering.** [Remotion](https://www.remotion.dev) turns the clips into `docs/demo.mp4`, a one-minute demo encoded to fit the 10 MB GitHub takes.
 
-To change what the promo says, edit `promo/features.ts`. Its scenes and timing are in `promo/Promo.tsx`. Preview it with `npm run promo:studio` at http://localhost:3100. `npm run promo -- --render-only` renders again without reshooting. To change what the clips show, edit `shots()` in `scripts/promo.mjs`.
+To change what the demo says, edit `demo/features.ts`. Its scenes and timing are in `demo/Demo.tsx`. Preview it with `npm run demo:studio` at http://localhost:3100. `npm run demo -- --render-only` renders again without reshooting. To change what the clips show, edit `shots()` in `scripts/demo.mjs`.
 
-The MP4 isn't committed: the README plays a copy uploaded to GitHub, the only way GitHub plays a video in a README. To replace it, drag the new `docs/promo.mp4` into any comment box on github.com, copy the `user-attachments` link GitHub writes there (you don't have to post the comment), and swap it in at the top of this file. Stock prices only move during US market hours, but crypto moves around the clock.
+The MP4 isn't committed: the README plays a copy uploaded to GitHub, the only way GitHub plays a video in a README. To replace it, drag the new `docs/demo.mp4` into any comment box on github.com, copy the `user-attachments` link GitHub writes there (you don't have to post the comment), and swap it in at the top of this file. Stock prices only move during US market hours, but crypto moves around the clock.
 
 Remotion is free for individuals and companies of up to 3 people. Larger companies need a [company license](https://www.remotion.dev/docs/license/faq).
 

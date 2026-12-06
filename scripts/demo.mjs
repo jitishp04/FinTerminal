@@ -1,26 +1,24 @@
-// Makes the README's promo video in two steps:
+// Makes the README's demo video in two steps:
 // 1. Shoots clips of each feature from the running app in headless Chrome, keeping every frame Chrome paints.
 //    Start the app first: `npm run build`, then `npm start`. The shots run once quickly to fill the server's caches.
-// 2. Renders the promo (promo/Promo.tsx) with Remotion to docs/promo.mp4, and cuts docs/promo.gif from it.
-// `npm run promo -- --render-only` skips step 1 and renders with the clips already in promo/public/clips.
+// 2. Renders the demo (demo/Demo.tsx) with Remotion to docs/demo.mp4.
+// `npm run demo -- --render-only` skips step 1 and renders with the clips already in demo/public/clips.
 import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { chromium } from "playwright-core";
 
-const APP = process.env.PROMO_URL ?? "http://localhost:3000";
+const APP = process.env.DEMO_URL ?? "http://localhost:3000";
 const FFMPEG = process.env.FFMPEG ?? "ffmpeg";
 const CHROME = process.env.CHROME ?? "C:/Program Files/Google/Chrome/Application/chrome.exe";
-const CLIPS = "promo/public/clips";
+const CLIPS = "demo/public/clips";
 const OUT = "docs";
 // The page is laid out at 1440×810 and drawn at 4/3 scale: 1080p clips, with text big enough to read once scaled down.
 const VIEWPORT = { width: 1440, height: 810 };
 const SCALE = 4 / 3;
 const FPS = 30;
 const FFPROBE = process.env.FFPROBE ?? "ffprobe";
-// The stretch of the promo the GIF shows, in seconds: its first three features (see the scene lengths in promo/Promo.tsx).
-const GIF = { from: 12.2, to: 21.2 };
 // GitHub takes videos of up to 10 MB from a free account.
 const MP4_BYTES = 9.5e6;
 
@@ -215,7 +213,7 @@ async function newPage(browser) {
 
 /** Runs `act` while keeping every frame Chrome paints, with the time it was painted. */
 async function film(page, act) {
-  const dir = mkdtempSync(join(tmpdir(), "finterminal-promo-"));
+  const dir = mkdtempSync(join(tmpdir(), "finterminal-demo-"));
   const frames = [];
   let rolling = true;
   const cdp = await page.context().newCDPSession(page);
@@ -293,26 +291,22 @@ async function shoot() {
 }
 
 function render() {
-  console.log("Rendering the promo…");
-  const dir = mkdtempSync(join(tmpdir(), "finterminal-promo-"));
-  const master = join(dir, "promo.mp4");
+  console.log("Rendering the demo…");
+  const dir = mkdtempSync(join(tmpdir(), "finterminal-demo-"));
+  const master = join(dir, "demo.mp4");
   // Remotion would download its own Chrome; the installed one renders the same composition.
-  run(process.execPath, ["node_modules/@remotion/cli/remotion-cli.js", "render", "promo/index.ts", "Promo", master, "--public-dir=promo/public", `--browser-executable=${CHROME}`, "--crf=16", "--log=warn"]);
+  run(process.execPath, ["node_modules/@remotion/cli/remotion-cli.js", "render", "demo/index.ts", "Demo", master, "--public-dir=demo/public", `--browser-executable=${CHROME}`, "--crf=16", "--log=warn"]);
 
   mkdirSync(OUT, { recursive: true });
-  const mp4 = join(OUT, "promo.mp4");
-  const gif = join(OUT, "promo.gif");
+  const mp4 = join(OUT, "demo.mp4");
   // Two passes at the bitrate that fills MP4_BYTES: the sharpest text that still fits.
   const seconds = Number(spawnSync(FFPROBE, ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", master], { encoding: "utf8" }).stdout);
   if (!(seconds > 0)) throw new Error(`ffprobe couldn't read the render's length. Set FFPROBE to its path.`);
   const encode = ["-i", master, "-c:v", "libx264", "-preset", "slow", "-b:v", String(Math.floor((MP4_BYTES * 8) / seconds)), "-pix_fmt", "yuv420p", "-passlogfile", join(dir, "pass")];
   ffmpeg([...encode, "-pass", "1", "-an", "-f", "null", "-"]);
   ffmpeg([...encode, "-pass", "2", "-movflags", "+faststart", mp4]);
-  // Undithered: the drifting backdrop would otherwise change every pixel of every frame, which GIFs store badly.
-  const palette = "split[a][b];[a]palettegen=max_colors=128:stats_mode=diff[p];[b][p]paletteuse=dither=none:diff_mode=rectangle";
-  ffmpeg(["-ss", String(GIF.from), "-t", String(GIF.to - GIF.from), "-i", master, "-vf", `fps=10,scale=800:-1:flags=lanczos,${palette}`, gif]);
   rmSync(dir, { recursive: true, force: true });
-  console.log(`Wrote ${mp4} and ${gif}.`);
+  console.log(`Wrote ${mp4}.`);
 }
 
 async function main() {

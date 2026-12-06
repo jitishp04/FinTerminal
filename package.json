@@ -10,8 +10,8 @@
     "test": "vitest run",
     "typecheck": "next typegen && tsc --noEmit",
     "check:keys": "node scripts/check-keys.mjs",
-    "promo": "node scripts/promo.mjs",
-    "promo:studio": "remotion studio promo/index.ts --public-dir=promo/public --port=3100"
+    "demo": "node scripts/demo.mjs",
+    "demo:studio": "remotion studio demo/index.ts --public-dir=demo/public --port=3100"
   },
   "dependencies": {
     "@tanstack/react-query": "^5.105.0",

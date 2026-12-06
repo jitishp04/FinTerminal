@@ -1,6 +1,6 @@
-// The promo: a hook, the name, the command bar, a chapter on stocks and one on the market, a wall of the rest,
+// The demo: a hook, the name, the command bar, a chapter on stocks and one on the market, a wall of the rest,
 // the whole terminal, and where to find it. What it says about each function is in features.ts.
-// The app's clips come from `npm run promo`, which shoots them into promo/public/clips.
+// The app's clips come from `npm run demo`, which shoots them into demo/public/clips.
 import type { CSSProperties, ReactNode } from "react";
 import { AbsoluteFill, Easing, interpolate, Series, useCurrentFrame } from "remotion";
 import { CHAPTERS, type Feature, MORE } from "./features";
@@ -9,8 +9,7 @@ import { COLORS, MONO, SANS } from "./theme";
 
 export const FPS = 30;
 
-// Scene lengths, in frames. The first chapter's features start at frame 366 (12.2 s): scripts/promo.mjs makes the GIF
-// from its first three.
+// Scene lengths, in frames.
 const HOOK = 96;
 const LOGO = 90;
 const COMMAND = 130;
@@ -20,13 +19,13 @@ const WALL = 150;
 const GRID = 120;
 const END = 104;
 
-export const PROMO_FRAMES =
+export const DEMO_FRAMES =
   HOOK + LOGO + COMMAND + CHAPTERS.reduce((sum, chapter) => sum + CHAPTER + chapter.features.length * FEATURE, 0) + WALL + GRID + END;
 
 const headline = (size: number): CSSProperties => ({ fontSize: size, fontWeight: 800, letterSpacing: "-0.03em", lineHeight: 1.08 });
 const centered: CSSProperties = { justifyContent: "center", alignItems: "center" };
 
-export function Promo() {
+export function Demo() {
   return (
     <AbsoluteFill style={{ fontFamily: SANS, color: COLORS.foreground }}>
       <Backdrop />

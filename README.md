@@ -2,6 +2,8 @@
 
 A Bloomberg-style market terminal that runs on your own PC, built only on free data sources.
 
+![Opening NVDA's thesis check and DCA optimizer from the command bar, each maximized and pointed at](docs/demo.gif)
+
 **Covers:** US stocks and ETFs, world indices, FX, commodities, SEC fundamentals and filings, and US macro and rates.
 
 It's for personal use on your own machine. Don't host it publicly: Yahoo Finance's data is unofficial and limited to personal use.
@@ -138,6 +140,25 @@ npm run check:keys
 `check:keys` runs after a build. It fails if a value from `.env.local` reached the files sent to the browser.
 
 The roadmap lives in GitHub issues and milestones. Each issue gets its own branch and PR.
+
+### Recording the demo
+
+The demo above is recorded by a script, so it can be made again after the UI changes. It needs Chrome and ffmpeg (`winget install Gyan.FFmpeg`). Stop `npm run dev` first: a second server would open a second Finnhub stream on the same key.
+
+```bash
+npm run build
+npm start
+```
+
+Then, in a second terminal:
+
+```bash
+npm run demo
+```
+
+It drives the terminal in headless Chrome, so your screen is left alone, and writes `docs/demo.mp4` and `docs/demo.gif`. It goes through the storyboard once quickly to fill the server's caches, then again for the recording, which takes about 3 minutes in all. To change what it shows, edit `storyboard()` in `scripts/demo.mjs`.
+
+The MP4 isn't committed. To show it in the README, drag it into `README.md` in GitHub's editor, which hosts and plays it. Stock prices only move during US market hours; crypto moves around the clock.
 
 ## Data sources
 

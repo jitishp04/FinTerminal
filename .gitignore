@@ -24,3 +24,6 @@ Thumbs.db
 
 # Claude Code local-only settings
 .claude/settings.local.json
+
+# the demo video goes into the README through GitHub, not git (scripts/demo.mjs)
+/docs/demo.mp4

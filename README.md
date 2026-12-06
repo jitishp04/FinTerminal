@@ -2,7 +2,7 @@
 
 A Bloomberg-style market terminal that runs on your own PC, built only on free data sources.
 
-https://github.com/user-attachments/assets/83ba7b4a-5bfd-4a05-aa82-19bf9d3d610d
+https://github.com/user-attachments/assets/9ed9ea67-4b52-4a2b-b38a-f7f3ce52fda0
 
 **Covers:** US stocks and ETFs, world indices, FX, commodities, SEC fundamentals and filings, and US macro and rates.
 

@@ -4,6 +4,10 @@ A Bloomberg-style market terminal that runs on your own PC, built only on free d
 
 ![From FinTerminal's promo: price charts, the thesis check and DCA buy zones, each beside its headline](docs/promo.gif)
 
+The full one-minute promo:
+
+https://github.com/user-attachments/assets/83ba7b4a-5bfd-4a05-aa82-19bf9d3d610d
+
 **Covers:** US stocks and ETFs, world indices, FX, commodities, SEC fundamentals and filings, and US macro and rates.
 
 It's for personal use on your own machine. Don't host it publicly: Yahoo Finance's data is unofficial and limited to personal use.
@@ -162,7 +166,7 @@ It works in two steps:
 
 To change what the promo says, edit `promo/features.ts`. Its scenes and timing are in `promo/Promo.tsx`. Preview it with `npm run promo:studio` at http://localhost:3100. `npm run promo -- --render-only` renders again without reshooting. To change what the clips show, edit `shots()` in `scripts/promo.mjs`.
 
-The MP4 isn't committed. To show it in the README, drag it into `README.md` in GitHub's editor, which hosts and plays it. Stock prices only move during US market hours, but crypto moves around the clock.
+The MP4 isn't committed: the README plays a copy uploaded to GitHub, the only way GitHub plays a video in a README. To replace it, drag the new `docs/promo.mp4` into any comment box on github.com, copy the `user-attachments` link GitHub writes there (you don't have to post the comment), and swap it in at the top of this file. Stock prices only move during US market hours, but crypto moves around the clock.
 
 Remotion is free for individuals and companies of up to 3 people. Larger companies need a [company license](https://www.remotion.dev/docs/license/faq).
 

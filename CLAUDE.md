@@ -11,7 +11,7 @@ A Bloomberg-style market terminal that runs locally on one PC. Every data source
 ## How we work
 - Follow the `karpathy-guidelines` skill on every code change: think before coding, keep it simple, make surgical changes, define verifiable goals.
 - Use the agent-skills workflow: `/agent-skills:plan` → `/agent-skills:build` → `/agent-skills:test` → `/agent-skills:review`. Build in thin vertical slices: each slice is tested, checked in the browser, and committed.
-- Work is tracked as GitHub issues (private repo `jitishp04/FinTerminal`). One branch and one PR per issue (`feat/<issue#>-short-name`), and the PR body says `Closes #<n>`. Merge a PR only when the user says so (squash, delete the branch).
+- Work is tracked as GitHub issues (public repo `jitishp04/FinTerminal`). One branch and one PR per issue (`feat/<issue#>-short-name`), and the PR body says `Closes #<n>`. Merge a PR only when the user says so (squash, delete the branch).
 - Skills, agents and commands are vendored into `.claude/`, not installed as plugins, so local and cloud sessions load the same ones. See `.claude/VENDORED.md` for sources and how to update them.
 
 ## Local and cloud sessions
@@ -34,6 +34,7 @@ src/lib/providers/*.ts           one adapter per source → normalized types in 
 src/lib/cache.ts                 in-memory TTL cache + in-flight dedupe
 src/lib/commands.ts              parses "AAPL GP" → { symbol, fn, args }
 src/components/functions/*.tsx   one component per function code
+promo/                           the README's promo video in Remotion (copy in features.ts); scripts/promo.mjs shoots its clips
 ```
 
 ## Data sources
@@ -56,4 +57,5 @@ src/components/functions/*.tsx   one component per function code
 - `npm test`: Vitest
 - `npm run build` / `npm run lint` / `npm run typecheck` (runs `next typegen` first: route types like `LayoutProps` are generated)
 - `npm run check:keys`: after a build, fails if a value from `.env.local` reached the client files
+- `npm run promo`: with `npm start` running, shoots clips of the app (`scripts/promo.mjs`) and renders the promo with Remotion (`promo/Promo.tsx`) to `docs/promo.mp4` and `docs/promo.gif`; the MP4 and clips are not committed. `npm run promo:studio` previews it, `-- --render-only` skips the shoot
 - `FAIL_SOURCES=yahoo,sec,fred,finnhub,coinbase,cboe` in `.env.local` forces sources to fail, to try out the panels' failure states

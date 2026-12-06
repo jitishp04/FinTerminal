@@ -32,7 +32,8 @@ export function Promo() {
       <Backdrop />
       <Series>
         <Series.Sequence durationInFrames={HOOK / 2} name="Hook">
-          <Statement text="Markets move *fast.*" length={HOOK / 2} />
+          {/* Already in place on the first frame, which a player shows before it plays. */}
+          <Statement text="Markets move *fast.*" length={HOOK / 2} delay={-30} />
         </Series.Sequence>
         <Series.Sequence durationInFrames={HOOK / 2} name="Hook">
           <Statement text="Your terminal should *keep* *up.*" length={HOOK / 2} />
@@ -73,11 +74,11 @@ function Rise({ delay = 0, children }: { delay?: number; children: ReactNode }) 
   return <div style={{ opacity: t, transform: `translateY(${(1 - t) * 24}px)` }}>{children}</div>;
 }
 
-function Statement({ text, length, size = 132 }: { text: string; length: number; size?: number }) {
+function Statement({ text, length, size = 132, delay = 0 }: { text: string; length: number; size?: number; delay?: number }) {
   return (
     <FadeOut length={length} frames={6}>
       <AbsoluteFill style={centered}>
-        <Words text={text} style={{ ...headline(size), justifyContent: "center" }} />
+        <Words text={text} delay={delay} style={{ ...headline(size), justifyContent: "center" }} />
       </AbsoluteFill>
     </FadeOut>
   );

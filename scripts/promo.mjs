@@ -18,25 +18,63 @@ const OUT = "docs";
 const VIEWPORT = { width: 1440, height: 810 };
 const SCALE = 4 / 3;
 const FPS = 30;
+const FFPROBE = process.env.FFPROBE ?? "ffprobe";
 // The stretch of the promo the GIF shows, in seconds: its first three features (see the scene lengths in promo/Promo.tsx).
-const GIF = { from: 10.5, to: 21.5 };
+const GIF = { from: 12.2, to: 21.2 };
+// GitHub takes videos of up to 10 MB from a free account.
+const MP4_BYTES = 9.5e6;
 
 /** The clips, each a shot of the app once it has loaded. The app opens with HELP, AAPL GP, WEI and W in panels 1 to 4. */
 async function shots(d) {
   // Each feature fills the screen: panel 1, maximized, shows them in turn.
   await d.run("NVDA GP");
   await d.maximize();
-  await d.shot("gp", () => d.hoverChart(5000));
+  await d.shot("gp", () => d.hoverChart(4500));
   await d.run("THS");
-  await d.shot("ths", () => d.hoverChart(5000));
+  await d.shot("ths", () => d.hoverChart(4500));
   await d.run("DCA");
-  await d.shot("dca", () => d.hoverChart(5000));
-  await d.run("VAL");
-  await d.shot("val", () => d.sweep([0.08, 0.2], [0.45, 0.2], 5000));
+  await d.shot("dca", () => d.hoverChart(4500));
+  await d.run("AAPL DCF");
+  await d.shot("dcf", () => d.sweep([0.2, 0.55], [0.7, 0.55], 4500));
   await d.run("AAPL FA");
-  await d.shot("fa", () => d.sweep([0.15, 0.45], [0.6, 0.45], 5000));
+  await d.shot("fa", () => d.sweep([0.15, 0.45], [0.6, 0.45], 4500));
+  await d.run("NVDA INS");
+  await d.shot("ins", () => d.sweep([0.3, 0.3], [0.3, 0.7], 4500));
+  await d.run("VAL");
+  await d.shot("val", () => d.sweep([0.08, 0.2], [0.45, 0.2], 4500));
+  await d.run("SECT");
+  await d.shot("sect", () => d.sweep([0.15, 0.35], [0.8, 0.6], 4500));
+  await d.run("ROT");
+  await d.shot("rot", () => d.sweep([0.25, 0.3], [0.6, 0.6], 4500));
+  // The dashboard, then a row clicked open into its chart.
+  await d.run("ECO");
+  await d.shot("eco", async () => {
+    await d.hold(400);
+    await d.clickText("CPI, year on year");
+    await d.hoverChart(3000);
+  });
+  await d.run("CURV");
+  await d.shot("curv", () => d.hoverChart(4500));
   await d.run("CRYPTO");
-  await d.shot("crypto", () => d.sweep([0.95, 0.9], [0.9, 0.95], 5000));
+  await d.shot("crypto", () => d.sweep([0.95, 0.9], [0.9, 0.95], 4500));
+
+  // Shorter clips of the rest, for a wall of tiles, with the pointer out of the way.
+  await d.sweep([0.99, 0.97], [0.995, 0.99], 600);
+  for (const [name, command] of [
+    ["omon", "AAPL OMON"],
+    ["eqs", "EQS"],
+    ["most", "MOST"],
+    ["news", "N"],
+    ["wei", "WEI"],
+    ["fx", "FX"],
+    ["cmdty", "CMDTY"],
+    ["cf", "AAPL CF"],
+    ["w", "W"],
+  ]) {
+    await d.run(command);
+    // As long as the wall is on screen, so no tile runs out.
+    await d.shot(name, () => d.hold(5200));
+  }
   await d.restore();
 
   // Then all four panels, with one opened from the command bar.
@@ -132,6 +170,11 @@ function director(page, fast) {
       await page.keyboard.press("Enter");
       await settle();
       await pause(400);
+    },
+    /** Clicks the first thing in the focused panel reading `text`, and waits for what it opens. */
+    async clickText(text) {
+      await click(page.locator(focused).getByText(text, { exact: true }).first());
+      await settle();
     },
     async focus(panel) {
       await click(page.locator(`section[aria-label^="Panel ${panel}:"] header h2`));
@@ -259,8 +302,12 @@ function render() {
   mkdirSync(OUT, { recursive: true });
   const mp4 = join(OUT, "promo.mp4");
   const gif = join(OUT, "promo.gif");
-  // GitHub takes videos of up to 10 MB from a free account: 1.8 Mbit/s keeps 40 s under it, with the text still sharp.
-  ffmpeg(["-i", master, "-c:v", "libx264", "-preset", "slow", "-crf", "20", "-maxrate", "1.8M", "-bufsize", "3.6M", "-pix_fmt", "yuv420p", "-movflags", "+faststart", mp4]);
+  // Two passes at the bitrate that fills MP4_BYTES: the sharpest text that still fits.
+  const seconds = Number(spawnSync(FFPROBE, ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", master], { encoding: "utf8" }).stdout);
+  if (!(seconds > 0)) throw new Error(`ffprobe couldn't read the render's length. Set FFPROBE to its path.`);
+  const encode = ["-i", master, "-c:v", "libx264", "-preset", "slow", "-b:v", String(Math.floor((MP4_BYTES * 8) / seconds)), "-pix_fmt", "yuv420p", "-passlogfile", join(dir, "pass")];
+  ffmpeg([...encode, "-pass", "1", "-an", "-f", "null", "-"]);
+  ffmpeg([...encode, "-pass", "2", "-movflags", "+faststart", mp4]);
   // Undithered: the drifting backdrop would otherwise change every pixel of every frame, which GIFs store badly.
   const palette = "split[a][b];[a]palettegen=max_colors=128:stats_mode=diff[p];[b][p]paletteuse=dither=none:diff_mode=rectangle";
   ffmpeg(["-ss", String(GIF.from), "-t", String(GIF.to - GIF.from), "-i", master, "-vf", `fps=10,scale=800:-1:flags=lanczos,${palette}`, gif]);

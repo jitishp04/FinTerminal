@@ -65,6 +65,50 @@ export function Words({ text, delay = 0, stagger = 3, style }: { text: string; d
   );
 }
 
+/** A clip as a small tile labelled with its command and name, rising in at `delay` frames and drifting closer. */
+export function Tile({ clip, code, title, width, length, delay }: { clip: string; code: string; title: string; width: number; length: number; delay: number }) {
+  const frame = useCurrentFrame();
+  const t = useRise(delay);
+  // Close on the top left, where a panel's content starts; full size, most of a tile would be empty.
+  const drift = interpolate(frame, [0, length], [1.5, 1.65], CLAMP);
+  return (
+    <div
+      style={{
+        position: "relative",
+        width,
+        height: (width * 9) / 16,
+        borderRadius: 10,
+        overflow: "hidden",
+        border: `1px solid ${COLORS.border}`,
+        boxShadow: "0 20px 50px #000000cc",
+        opacity: t,
+        transform: `scale(${0.85 + 0.15 * t})`,
+      }}
+    >
+      <OffthreadVideo src={staticFile(`clips/${clip}.mp4`)} muted style={{ width: "100%", height: "100%", transform: `scale(${drift})`, transformOrigin: "0 0" }} />
+      <div
+        style={{
+          position: "absolute",
+          left: 12,
+          bottom: 12,
+          display: "flex",
+          alignItems: "baseline",
+          gap: 10,
+          padding: "6px 12px",
+          borderRadius: 6,
+          border: "1px solid #ffa02855",
+          backgroundColor: "#000000d9",
+          fontSize: 20,
+          fontWeight: 600,
+        }}
+      >
+        <span style={{ fontFamily: MONO, color: COLORS.amber }}>{code}</span>
+        <span>{title}</span>
+      </div>
+    </div>
+  );
+}
+
 export interface Zoom {
   /** The clip's scale at the start and end of the scene. */
   from: number;
@@ -77,7 +121,22 @@ export interface Zoom {
 }
 
 /** A browser window playing one of the clips shot from the app, zooming toward a point of interest. */
-export function AppWindow({ clip, width, length, zoom, style }: { clip: string; width: number; length: number; zoom: Zoom; style?: CSSProperties }) {
+export function AppWindow({
+  clip,
+  width,
+  length,
+  zoom,
+  trim,
+  style,
+}: {
+  clip: string;
+  width: number;
+  length: number;
+  zoom: Zoom;
+  /** Frames of the clip to skip. */
+  trim?: number;
+  style?: CSSProperties;
+}) {
   const frame = useCurrentFrame();
   const [start, end] = zoom.frames ?? [0, length];
   const scale = interpolate(frame, [start, end], [zoom.from, zoom.to], { ...CLAMP, easing: Easing.bezier(0.45, 0, 0.2, 1) });
@@ -105,6 +164,7 @@ export function AppWindow({ clip, width, length, zoom, style }: { clip: string; 
         <OffthreadVideo
           src={staticFile(`clips/${clip}.mp4`)}
           muted
+          trimBefore={trim}
           style={{ width: "100%", height: "100%", transform: `scale(${scale})`, transformOrigin: `${zoom.x * 100}% ${zoom.y * 100}%` }}
         />
       </div>

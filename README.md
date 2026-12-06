@@ -158,9 +158,9 @@ npm run promo
 
 It works in two steps:
 1. **Shooting.** It drives the terminal in headless Chrome, so your screen is left alone, and films a clip of each feature into `promo/public/clips`. The shots run once quickly first, to fill the server's caches.
-2. **Rendering.** [Remotion](https://www.remotion.dev) turns the clips into `docs/promo.mp4`, a 40-second promo under the 10 MB GitHub takes. `docs/promo.gif` is its first three features.
+2. **Rendering.** [Remotion](https://www.remotion.dev) turns the clips into `docs/promo.mp4`, a one-minute promo encoded to fit the 10 MB GitHub takes. `docs/promo.gif` is its first three features.
 
-To change the promo, edit `promo/Promo.tsx`, and preview it with `npm run promo:studio` at http://localhost:3100. `npm run promo -- --render-only` renders again without reshooting. To change what the clips show, edit `shots()` in `scripts/promo.mjs`.
+To change what the promo says, edit `promo/features.ts`. Its scenes and timing are in `promo/Promo.tsx`. Preview it with `npm run promo:studio` at http://localhost:3100. `npm run promo -- --render-only` renders again without reshooting. To change what the clips show, edit `shots()` in `scripts/promo.mjs`.
 
 The MP4 isn't committed. To show it in the README, drag it into `README.md` in GitHub's editor, which hosts and plays it. Stock prices only move during US market hours, but crypto moves around the clock.
 

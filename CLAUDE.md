@@ -34,7 +34,7 @@ src/lib/providers/*.ts           one adapter per source → normalized types in 
 src/lib/cache.ts                 in-memory TTL cache + in-flight dedupe
 src/lib/commands.ts              parses "AAPL GP" → { symbol, fn, args }
 src/components/functions/*.tsx   one component per function code
-promo/                           the README's promo video in Remotion; scripts/promo.mjs shoots its clips
+promo/                           the README's promo video in Remotion (copy in features.ts); scripts/promo.mjs shoots its clips
 ```
 
 ## Data sources

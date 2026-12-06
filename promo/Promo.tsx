@@ -1,76 +1,27 @@
-// The promo: a hook, the name, the command bar, six features, the whole terminal, and where to find it.
+// The promo: a hook, the name, the command bar, a chapter on stocks and one on the market, a wall of the rest,
+// the whole terminal, and where to find it. What it says about each function is in features.ts.
 // The app's clips come from `npm run promo`, which shoots them into promo/public/clips.
 import type { CSSProperties, ReactNode } from "react";
 import { AbsoluteFill, Easing, interpolate, Series, useCurrentFrame } from "remotion";
-import { AppWindow, Backdrop, FadeOut, useRise, Words, type Zoom } from "./parts";
+import { CHAPTERS, type Feature, MORE } from "./features";
+import { AppWindow, Backdrop, FadeOut, Tile, useRise, Words } from "./parts";
 import { COLORS, MONO, SANS } from "./theme";
 
 export const FPS = 30;
 
-// Scene lengths, in frames. The features start at frame 316 (10.5 s): scripts/promo.mjs makes the GIF from the first three.
+// Scene lengths, in frames. The first chapter's features start at frame 366 (12.2 s): scripts/promo.mjs makes the GIF
+// from its first three.
 const HOOK = 96;
 const LOGO = 90;
 const COMMAND = 130;
-const FEATURE = 110;
+const CHAPTER = 50;
+const FEATURE = 90;
+const WALL = 150;
 const GRID = 120;
 const END = 104;
 
-interface Feature {
-  clip: string;
-  /** The command that opened it, shown as a badge. */
-  code: string;
-  title: string;
-  line: string;
-  zoom: Zoom;
-}
-
-const FEATURES: Feature[] = [
-  {
-    clip: "gp",
-    code: "NVDA GP",
-    title: "Charts that keep up.",
-    line: "Candles, moving averages and volume, from one day to five years.",
-    zoom: { from: 1.05, to: 1.25, x: 0.5, y: 0.45 },
-  },
-  {
-    clip: "ths",
-    code: "NVDA THS",
-    title: "Check your thesis.",
-    line: "Weekly trend, relative strength, RSI and buy signals in one view.",
-    // Toward the right, where the summary sits beside the chart.
-    zoom: { from: 1.05, to: 1.25, x: 1, y: 0.35 },
-  },
-  {
-    clip: "dca",
-    code: "NVDA DCA",
-    title: "Know when to buy more.",
-    line: "Buy zones from 1X to 4X, backtested against plain monthly DCA.",
-    zoom: { from: 1.7, to: 1.15, x: 0, y: 0.1 },
-  },
-  {
-    clip: "val",
-    code: "VAL",
-    title: "Is the market expensive?",
-    line: "Trailing and forward P/E for the S&P 500 and Nasdaq-100.",
-    zoom: { from: 1.9, to: 1.75, x: 0, y: 0.08 },
-  },
-  {
-    clip: "fa",
-    code: "AAPL FA",
-    title: "Straight from the filings.",
-    line: "Income statement, balance sheet and cash flow from SEC EDGAR.",
-    zoom: { from: 1.15, to: 1.4, x: 0, y: 0.3 },
-  },
-  {
-    clip: "crypto",
-    code: "CRYPTO",
-    title: "Live, as it happens.",
-    line: "Prices stream in from Coinbase and Finnhub.",
-    zoom: { from: 1.4, to: 1.6, x: 0, y: 0.12 },
-  },
-];
-
-export const PROMO_FRAMES = HOOK + LOGO + COMMAND + FEATURES.length * FEATURE + GRID + END;
+export const PROMO_FRAMES =
+  HOOK + LOGO + COMMAND + CHAPTERS.reduce((sum, chapter) => sum + CHAPTER + chapter.features.length * FEATURE, 0) + WALL + GRID + END;
 
 const headline = (size: number): CSSProperties => ({ fontSize: size, fontWeight: 800, letterSpacing: "-0.03em", lineHeight: 1.08 });
 const centered: CSSProperties = { justifyContent: "center", alignItems: "center" };
@@ -92,11 +43,19 @@ export function Promo() {
         <Series.Sequence durationInFrames={COMMAND} name="Command bar">
           <CommandBar />
         </Series.Sequence>
-        {FEATURES.map((feature, i) => (
-          <Series.Sequence key={feature.clip} durationInFrames={FEATURE} name={feature.code}>
-            <FeatureScene feature={feature} index={i} />
-          </Series.Sequence>
-        ))}
+        {CHAPTERS.flatMap((chapter) => [
+          <Series.Sequence key={chapter.title} durationInFrames={CHAPTER} name={chapter.title.replaceAll("*", "")}>
+            <Statement text={chapter.title} length={CHAPTER} size={104} />
+          </Series.Sequence>,
+          ...chapter.features.map((feature, i) => (
+            <Series.Sequence key={feature.clip} durationInFrames={FEATURE} name={feature.code}>
+              <FeatureScene feature={feature} index={i} of={chapter.features.length} />
+            </Series.Sequence>
+          )),
+        ])}
+        <Series.Sequence durationInFrames={WALL} name="Everything else">
+          <Wall />
+        </Series.Sequence>
         <Series.Sequence durationInFrames={GRID} name="Whole terminal">
           <WholeTerminal />
         </Series.Sequence>
@@ -114,11 +73,11 @@ function Rise({ delay = 0, children }: { delay?: number; children: ReactNode }) 
   return <div style={{ opacity: t, transform: `translateY(${(1 - t) * 24}px)` }}>{children}</div>;
 }
 
-function Statement({ text, length }: { text: string; length: number }) {
+function Statement({ text, length, size = 132 }: { text: string; length: number; size?: number }) {
   return (
     <FadeOut length={length} frames={6}>
       <AbsoluteFill style={centered}>
-        <Words text={text} style={{ ...headline(132), justifyContent: "center" }} />
+        <Words text={text} style={{ ...headline(size), justifyContent: "center" }} />
       </AbsoluteFill>
     </FadeOut>
   );
@@ -190,7 +149,8 @@ function CommandBar() {
   );
 }
 
-function FeatureScene({ feature, index }: { feature: Feature; index: number }) {
+/** One feature: its command, headline and line beside a window of it. `index` of `of` places it in its chapter. */
+function FeatureScene({ feature, index, of }: { feature: Feature; index: number; of: number }) {
   const t = useRise(0);
   // The window alternates sides, turned toward the text.
   const side = index % 2 === 0 ? 1 : -1;
@@ -212,14 +172,33 @@ function FeatureScene({ feature, index }: { feature: Feature; index: number }) {
             width={1060}
             length={FEATURE}
             zoom={feature.zoom}
+            trim={feature.trim}
             style={{ opacity: t, transform: `translateX(${side * (1 - t) * 300}px) rotateY(${-side * (8 + 22 * (1 - t))}deg)` }}
           />
         </div>
       </AbsoluteFill>
       <AbsoluteFill style={{ justifyContent: "flex-end", alignItems: "center", paddingBottom: 48 }}>
         <div style={{ display: "flex", gap: 10 }}>
-          {FEATURES.map((each, i) => (
-            <span key={each.clip} style={{ width: 36, height: 4, borderRadius: 2, backgroundColor: i === index ? COLORS.amber : COLORS.border }} />
+          {Array.from({ length: of }, (_, i) => (
+            <span key={i} style={{ width: 36, height: 4, borderRadius: 2, backgroundColor: i === index ? COLORS.amber : COLORS.border }} />
+          ))}
+        </div>
+      </AbsoluteFill>
+    </FadeOut>
+  );
+}
+
+/** The functions without a scene of their own, as a wall of tiles that come in one after another. */
+function Wall() {
+  const columns = 3;
+  return (
+    <FadeOut length={WALL} frames={10}>
+      <AbsoluteFill style={{ alignItems: "center", paddingTop: 56 }}>
+        <Words text="And *everything* *else,* one command away." style={{ ...headline(64), justifyContent: "center" }} />
+        <div style={{ display: "grid", gridTemplateColumns: `repeat(${columns}, 480px)`, gap: 24, marginTop: 40 }}>
+          {MORE.map((each, i) => (
+            // Diagonal by diagonal, from the top left.
+            <Tile key={each.clip} clip={each.clip} code={each.code} title={each.title} width={480} length={WALL} delay={8 + 4 * ((i % columns) + Math.floor(i / columns))} />
           ))}
         </div>
       </AbsoluteFill>

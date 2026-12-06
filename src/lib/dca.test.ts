@@ -1,132 +1,234 @@
 import { describe, expect, it } from "vitest";
-import {
-  buyDates,
-  lookback,
-  luckCheck,
-  rank,
-  SCHEDULES,
-  scheduleLabel,
-  simulate,
-  xirr,
-  type Plan,
-} from "./dca";
-import type { DailyClose } from "./types";
+import { backtest, gradeMonths, type MonthVerdict, rankAmong, windowStats, type ZoneId, zoneFor, zoneStats, xirr } from "./dca";
+import type { DailyClose, Dividend } from "./types";
 
-/** Days with no dividends: the adjusted close is the close. */
-const days = (closes: Record<string, number>): DailyClose[] =>
-  Object.entries(closes).map(([date, close]) => ({ date, close, adjClose: close }));
+/** Months of 21 trading days each, every day at that month's close. Dates run from 2000-01. */
+function monthly(closes: number[]): DailyClose[] {
+  return closes.flatMap((close, m) => {
+    const month = `${2000 + Math.floor(m / 12)}-${String((m % 12) + 1).padStart(2, "0")}`;
+    return Array.from({ length: 21 }, (_, d) => ({ date: `${month}-${String(d + 1).padStart(2, "0")}`, close, adjClose: close }));
+  });
+}
 
-const plan: Plan = { amount: 100, fee: 1, reinvest: true };
+/** Days from closes, one a day from 2024-01-01, with no dividends. */
+const daily = (closes: number[]): DailyClose[] =>
+  closes.map((close, i) => ({ date: new Date(Date.UTC(2024, 0, 1 + i)).toISOString().slice(0, 10), close, adjClose: close }));
 
-describe("buyDates", () => {
-  it("steps a week or two from the first chosen weekday on or after the start", () => {
-    // 7 January 2026 is a Wednesday.
-    expect(buyDates({ frequency: "weekly", day: 1 }, "2026-01-07", "2026-02-02")).toEqual([
-      "2026-01-12",
-      "2026-01-19",
-      "2026-01-26",
-      "2026-02-02",
-    ]);
-    expect(buyDates({ frequency: "biweekly", day: 5 }, "2026-01-01", "2026-02-12")).toEqual([
-      "2026-01-02",
-      "2026-01-16",
-      "2026-01-30",
-    ]);
+/** A graded verdict for the day at `index`, as the backtest reads one. */
+const verdict = (index: number, zone: ZoneId, days: DailyClose[]): MonthVerdict => ({
+  month: days[index].date.slice(0, 7),
+  date: days[index].date,
+  index,
+  close: days[index].close,
+  drawdown: 0,
+  zone,
+  graded: true,
+  falling: false,
+});
+
+describe("rankAmong", () => {
+  it("is the share of past values below this one", () => {
+    expect(rankAmong(5, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10])).toBe(0.4);
   });
 
-  it("takes the chosen day of each month from the start on", () => {
-    expect(buyDates({ frequency: "monthly", day: 15 }, "2026-01-20", "2026-04-01")).toEqual(["2026-02-15", "2026-03-15"]);
-    expect(buyDates({ frequency: "monthly", day: 1 }, "2026-01-01", "2026-01-01")).toEqual(["2026-01-01"]);
+  it("doesn't count an equal value as below", () => {
+    expect(rankAmong(0, [0, 0, 0])).toBe(0);
+  });
+
+  it("is 0 with nothing to compare against", () => {
+    expect(rankAmong(3, [])).toBe(0);
   });
 });
 
-describe("simulate", () => {
-  // Monthly on the 1st, $100 a buy with a $1 fee. 1 January 2024 is a holiday, so the first buy is on the 2nd.
-  const fixture = days({ "2024-01-02": 10, "2024-02-01": 8, "2024-03-01": 12.5, "2024-03-28": 11 });
-  const dates = buyDates({ frequency: "monthly", day: 1 }, "2024-01-01", "2024-03-28");
-
-  it("matches the totals, shares, value and average cost worked out by hand", () => {
-    const outcome = simulate(fixture, [], plan, dates)!;
-
-    // $99 of each $100 buys shares: 99 / 10 + 99 / 8 + 99 / 12.5 = 9.9 + 12.375 + 7.92.
-    expect(outcome.shares).toBeCloseTo(30.195, 9);
-    expect(outcome).toMatchObject({ firstBuy: "2024-01-02", end: "2024-03-28", buys: 3, invested: 300 });
-    expect(outcome.value).toBeCloseTo(30.195 * 11, 9);
-    expect(outcome.averageCost).toBeCloseTo(300 / 30.195, 9);
+describe("zoneFor", () => {
+  it.each([
+    [0.95, 0, "4X"],
+    [0.949, 0, "3X"],
+    [0.85, 0, "3X"],
+    [0.849, 0, "2X"],
+    [0.7, 0, "2X"],
+    [0.699, 0.95, "STRONG_TRIM"],
+    [0.5, 0.949, "LIGHT_TRIM"],
+    [0.5, 0.85, "LIGHT_TRIM"],
+    [0.5, 0.849, "1X"],
+  ] as const)("a drawdown rank of %d and a premium rank of %d is %s", (drawdownRank, premiumRank, zone) => {
+    expect(zoneFor(drawdownRank, premiumRank)).toBe(zone);
   });
 
-  it("matches a spreadsheet's XIRR for the same buys", () => {
-    // LibreOffice: =XIRR({-100; -100; -100; 332.145}, {2024-01-02; 2024-02-01; 2024-03-01; 2024-03-28}).
-    expect(simulate(fixture, [], plan, dates)!.xirr).toBeCloseTo(92.2248352965486, 6);
+  it("puts a buy zone before a trim, as a deep drawdown can't be stretched", () => {
+    expect(zoneFor(0.9, 0.99)).toBe("3X");
+  });
+});
+
+describe("gradeMonths", () => {
+  it("gives one verdict a month, at its last trading day", () => {
+    const verdicts = gradeMonths(monthly([100, 110, 120]));
+    expect(verdicts.map(({ month, date, index, close }) => ({ month, date, index, close }))).toEqual([
+      { month: "2000-01", date: "2000-01-21", index: 20, close: 100 },
+      { month: "2000-02", date: "2000-02-21", index: 41, close: 110 },
+      { month: "2000-03", date: "2000-03-21", index: 62, close: 120 },
+    ]);
   });
 
-  it("measures the largest drop from the account's high plus money added since", () => {
-    // 1 Feb: $99 at 10 is worth 79.20 at 8; with the new $99, $178.20 against $198 put in is 10% down.
-    // 28 Mar: 30.195 shares fall from 12.50 to 11, 12% down from the high of $377.44.
-    expect(simulate(fixture, [], plan, dates)!.largestDrop).toBeCloseTo(12, 9);
-    expect(simulate(fixture.slice(0, 3), [], plan, dates)!.largestDrop).toBeCloseTo(10, 9);
+  it("measures the drawdown from the highest close of the last 252 trading days", () => {
+    expect(gradeMonths(monthly([100, 120, 90]))[2].drawdown).toBeCloseTo(0.25, 9);
   });
 
-  it("buys on the next trading day after a weekend or holiday", () => {
-    // Saturday 1 June 2024, and Juneteenth on Wednesday the 19th, from NVDA's real days.
-    const june = days({ "2024-06-03": 115, "2024-06-18": 135.58, "2024-06-20": 130.78, "2024-06-21": 126.57 });
-
-    expect(simulate(june, [], plan, ["2024-06-01"])!.firstBuy).toBe("2024-06-03");
-    const weekly = simulate(june, [], { ...plan, fee: 0 }, ["2024-06-19"])!;
-    expect(weekly.firstBuy).toBe("2024-06-20");
-    expect(weekly.shares).toBeCloseTo(100 / 130.78, 9);
+  it("lets a high older than 252 trading days drop out", () => {
+    const verdicts = gradeMonths(monthly([200, ...Array(12).fill(100)]));
+    // Month 11 ends on day 251, so month 0's high is still in its window; month 12's window starts after it.
+    expect(verdicts[11].drawdown).toBeCloseTo(0.5, 9);
+    expect(verdicts[12].drawdown).toBe(0);
   });
 
-  it("shows no jump across NVDA's 10-for-1 split in June 2024", () => {
-    // Yahoo's closes from 3 to 21 June 2024, already adjusted for the split on the 10th.
-    const nvda = days({
-      "2024-06-03": 115, "2024-06-04": 116.437, "2024-06-05": 122.44, "2024-06-06": 120.998, "2024-06-07": 120.888,
-      "2024-06-10": 121.79, "2024-06-11": 120.91, "2024-06-12": 125.2, "2024-06-13": 129.61, "2024-06-14": 131.88,
-      "2024-06-17": 130.98, "2024-06-18": 135.58, "2024-06-20": 130.78, "2024-06-21": 126.57,
+  it("measures the premium over the 10-month average from the 10th month", () => {
+    const verdicts = gradeMonths(monthly([...Array(9).fill(100), 110]));
+    expect(verdicts[8].premium).toBeUndefined();
+    expect(verdicts[9].premium).toBeCloseTo(110 / 101 - 1, 9);
+  });
+
+  it("grades a month once 36 earlier months have both measures", () => {
+    const verdicts = gradeMonths(monthly(Array(50).fill(100)));
+    expect(verdicts[44].graded).toBe(false);
+    expect(verdicts[45].graded).toBe(true);
+  });
+
+  it("calls a month 1X until it can be graded, whatever the price did", () => {
+    const verdicts = gradeMonths(monthly([...Array(20).fill(100), 40]));
+    expect(verdicts[20]).toMatchObject({ zone: "1X", graded: false });
+  });
+
+  it("makes a drop deeper than any before it 4X", () => {
+    const rising = Array.from({ length: 60 }, (_, m) => 100 + m);
+    const verdicts = gradeMonths(monthly([...rising, 110]));
+    expect(verdicts[60]).toMatchObject({ zone: "4X", graded: true, drawdownRank: 1 });
+  });
+
+  it("makes a stretch further above the 10-month average than any before it a strong trim", () => {
+    const verdicts = gradeMonths(monthly([...Array(60).fill(100), 150]));
+    expect(verdicts[60]).toMatchObject({ zone: "STRONG_TRIM", premiumRank: 1 });
+  });
+
+  it("never changes an earlier verdict for what happened later", () => {
+    const base = Array.from({ length: 80 }, (_, m) => 100 + 20 * Math.sin(m / 4) + m / 2);
+    const changed = [...base.slice(0, 70), 10, 500, 30, 400, 20, 300, 50, 250, 80, 200];
+    const before = gradeMonths(monthly(base)).slice(0, 70);
+    const after = gradeMonths(monthly(changed)).slice(0, 70);
+    expect(after).toEqual(before);
+  });
+
+  it("flags still falling below a falling 10-month average", () => {
+    const falling = gradeMonths(monthly(Array.from({ length: 20 }, (_, m) => 200 - 5 * m)));
+    const rising = gradeMonths(monthly(Array.from({ length: 20 }, (_, m) => 100 + 5 * m)));
+    expect(falling[9].falling).toBe(false);
+    expect(falling[10].falling).toBe(true);
+    expect(rising[15].falling).toBe(false);
+  });
+});
+
+describe("backtest", () => {
+  // Buys come the day after each verdict: at 20 and 40.
+  const days = daily([10, 20, 40, 40]);
+
+  it("buys the zone's multiple of the baseline on the next trading day, against the same money spread evenly", () => {
+    const result = backtest(days, [], [verdict(0, "4X", days), verdict(1, "1X", days)], 100, true)!;
+    // Zones: 400 at 20 and 100 at 40, 22.5 shares. Plain: 250 at each, 18.75 shares.
+    expect(result.zoned).toMatchObject({ invested: 500, buys: 2, shares: 22.5, value: 900 });
+    expect(result.zoned.averageCost).toBeCloseTo(500 / 22.5, 9);
+    expect(result.plain).toMatchObject({ invested: 500, buys: 2, shares: 18.75, value: 750 });
+    expect(result).toMatchObject({ from: days[1].date, end: days[3].date });
+  });
+
+  it("buys nothing in a trim month, and spreads the same money for plain DCA", () => {
+    const result = backtest(days, [], [verdict(0, "STRONG_TRIM", days), verdict(1, "2X", days)], 100, true)!;
+    expect(result.zoned).toMatchObject({ invested: 200, buys: 1, shares: 5 });
+    expect(result.plain).toMatchObject({ invested: 200, buys: 2, shares: 100 / 20 + 100 / 40 });
+  });
+
+  it("works out a yearly return for each", () => {
+    // A month apart, so the returns have a year to be spread over.
+    const months = monthly([10, 20, 40, 40]);
+    const result = backtest(months, [], [verdict(20, "4X", months), verdict(41, "1X", months)], 100, true)!;
+    expect(result.plain.xirr).toBeGreaterThan(0);
+    expect(result.zoned.xirr).toBeGreaterThan(result.plain.xirr!);
+  });
+
+  it("keeps dividends as cash, without reinvesting, for shares held before the ex-date", () => {
+    const dividends: Dividend[] = [{ date: days[2].date, amount: 1 }];
+    const result = backtest(days, dividends, [verdict(0, "4X", days), verdict(1, "1X", days)], 100, false)!;
+    // The 20 shares bought on day 1 get it; the 2.5 bought on day 2, its ex-date, don't.
+    expect(result.zoned.value).toBeCloseTo(22.5 * 40 + 20, 9);
+  });
+
+  it("buys at the adjusted close when reinvesting dividends", () => {
+    const adjusted = days.map((day, i) => ({ ...day, adjClose: day.close * (i < 3 ? 0.5 : 1) }));
+    const result = backtest(adjusted, [], [verdict(1, "1X", adjusted)], 100, true)!;
+    expect(result.zoned.shares).toBe(100 / 20);
+  });
+
+  it("starts from the first graded month", () => {
+    const result = backtest(days, [], [{ ...verdict(0, "1X", days), graded: false }, verdict(1, "1X", days)], 100, true)!;
+    expect(result.zoned).toMatchObject({ buys: 1, invested: 100 });
+  });
+
+  it("leaves out a verdict with no trading day after it", () => {
+    const result = backtest(days, [], [verdict(2, "1X", days), verdict(3, "4X", days)], 100, true)!;
+    expect(result.zoned).toMatchObject({ buys: 1, invested: 100 });
+  });
+
+  it("is undefined when the zones buy nothing", () => {
+    expect(backtest(days, [], [verdict(0, "LIGHT_TRIM", days)], 100, true)).toBeUndefined();
+    expect(backtest(days, [], [], 100, true)).toBeUndefined();
+  });
+});
+
+describe("windowStats", () => {
+  /** Monthly days, and a graded verdict at each month's end, 1X unless `zones` says otherwise. */
+  function setup(closes: number[], zones: Record<number, ZoneId> = {}) {
+    const days = monthly(closes);
+    const verdicts = closes.map((_, m) => verdict(m * 21 + 20, zones[m] ?? "1X", days));
+    return { days, verdicts };
+  }
+
+  it("compares every window of that many years that has a month after it to value on", () => {
+    const { days, verdicts } = setup(Array(24).fill(100));
+    expect(windowStats(days, [], verdicts, true, [1])).toEqual([{ years: 1, windows: 12, ahead: 0 }]);
+  });
+
+  it("counts a window as ahead only when following the zones ended with more", () => {
+    // A two-month dip: the 4X verdict in month 5 buys in month 6, still at 50.
+    const closes = Array.from({ length: 24 }, (_, m) => (m === 5 || m === 6 ? 50 : 100));
+    const { days, verdicts } = setup(closes, { 5: "4X" });
+    expect(windowStats(days, [], verdicts, true, [1])).toEqual([{ years: 1, windows: 12, ahead: 6 }]);
+  });
+
+  it("has no windows longer than the graded history", () => {
+    const { days, verdicts } = setup(Array(24).fill(100));
+    expect(windowStats(days, [], verdicts, true, [3])).toEqual([{ years: 3, windows: 0, ahead: 0 }]);
+  });
+
+  it("leaves out months that weren't graded", () => {
+    const { days, verdicts } = setup(Array(24).fill(100));
+    const partly = verdicts.map((v, m) => (m < 6 ? { ...v, graded: false } : v));
+    expect(windowStats(days, [], partly, true, [1])[0].windows).toBe(6);
+  });
+});
+
+describe("zoneStats", () => {
+  const days = daily(Array(10).fill(100));
+  const zones: ZoneId[] = ["1X", "2X", "3X", "1X", "4X", "4X", "4X", "1X", "LIGHT_TRIM", "STRONG_TRIM"];
+
+  it("counts graded months in each zone, and the average run of 2X to 4X months", () => {
+    const verdicts = [{ ...verdict(0, "4X", days), graded: false }, ...zones.map((zone, i) => verdict(i, zone, days))];
+    expect(zoneStats(verdicts)).toEqual({
+      graded: 10,
+      counts: { "4X": 3, "3X": 1, "2X": 1, "1X": 3, LIGHT_TRIM: 1, STRONG_TRIM: 1 },
+      averageBuyRun: 2.5,
     });
-    const weekly = buyDates({ frequency: "weekly", day: 1 }, "2024-06-03", "2024-06-21");
-
-    // The real worst stretch: 135.58 on the 18th to 126.57 on the 21st.
-    expect(simulate(nvda, [], plan, weekly)!.largestDrop).toBeLessThan(7);
-    // Pre-split prices as they traded, ten times higher, would make the first week's shares lose 90% on the 10th:
-    // 99 / 1150 = 0.0861 shares fall from $105.40 to $10.48. With the 10th's 99 / 121.79 = 0.8129 shares,
-    // 0.8990 shares close at 120.91 on the 11th: $108.69 against the $105.40 high plus $99 added, 46.8% down.
-    const unadjusted = nvda.map((d) => (d.date < "2024-06-10" ? { ...d, close: d.close * 10, adjClose: d.close * 10 } : d));
-    expect(simulate(unadjusted, [], plan, weekly)!.largestDrop).toBeCloseTo(46.82, 2);
   });
 
-  describe("dividends", () => {
-    // $0.50 a share goes ex on 15 January. Yahoo's adjusted close before it is 10 × (1 − 0.5 / 10) = 9.5.
-    const history: DailyClose[] = [
-      { date: "2024-01-12", close: 10, adjClose: 9.5 },
-      { date: "2024-01-15", close: 9.5, adjClose: 9.5 },
-      { date: "2024-01-31", close: 10, adjClose: 10 },
-    ];
-    const dividends = [{ date: "2024-01-15", amount: 0.5 }];
-    const once = { amount: 100, fee: 0 };
-
-    it("pays them out as cash when not reinvested, on shares held the day before", () => {
-      const outcome = simulate(history, dividends, { ...once, reinvest: false }, ["2024-01-12"])!;
-      // 10 shares at $10, $5 of dividends, and the shares worth $100 again at the end.
-      expect(outcome.shares).toBeCloseTo(10, 9);
-      expect(outcome.value).toBeCloseTo(105, 9);
-    });
-
-    it("doesn't pay them on shares bought on the ex-date", () => {
-      const outcome = simulate(history, dividends, { ...once, reinvest: false }, ["2024-01-15"])!;
-      expect(outcome.value).toBeCloseTo((100 / 9.5) * 10, 9);
-    });
-
-    it("buys more shares with them when reinvested, through the adjusted close", () => {
-      const outcome = simulate(history, dividends, { ...once, reinvest: true }, ["2024-01-12"])!;
-      // $100 at 9.5 is 10.526 shares: the 10 bought, and $5 reinvested at the ex-date's 9.5.
-      expect(outcome.shares).toBeCloseTo(100 / 9.5, 9);
-      expect(outcome.value).toBeCloseTo((100 / 9.5) * 10, 9);
-    });
-  });
-
-  it("is undefined with no buys in range", () => {
-    expect(simulate(fixture, [], plan, ["2024-04-01"])).toBeUndefined();
+  it("has no average run without buy zones", () => {
+    expect(zoneStats([verdict(0, "1X", days)]).averageBuyRun).toBeUndefined();
   });
 });
 
@@ -146,75 +248,18 @@ describe("xirr", () => {
     expect(xirr([{ date: "2023-01-02", amount: -100 }, { date: "2025-01-01", amount: 81 }])).toBeCloseTo(-10, 9);
   });
 
+  it("finds the rate over decades of steep growth, where Newton's method creeps", () => {
+    // 100 a year for 40 years, each growing at 25% a year to the end, as a long-held winner does.
+    const start = Date.UTC(1985, 0, 1);
+    const end = start + 40 * 365 * 864e5;
+    const buys = Array.from({ length: 40 }, (_, i) => start + i * 365 * 864e5);
+    const value = buys.reduce((sum, time) => sum + 100 * 1.25 ** ((end - time) / 864e5 / 365), 0);
+    const iso = (time: number) => new Date(time).toISOString().slice(0, 10);
+    const flows = [...buys.map((time) => ({ date: iso(time), amount: -100 })), { date: iso(end), amount: value }];
+    expect(xirr(flows)).toBeCloseTo(25, 6);
+  });
+
   it("is undefined when everything happens on one day", () => {
     expect(xirr([{ date: "2024-01-02", amount: -100 }, { date: "2024-01-02", amount: 100 }])).toBeUndefined();
-  });
-});
-
-describe("lookback", () => {
-  const history = days({ "2016-03-01": 1, "2021-10-29": 2, "2023-11-01": 3, "2026-10-30": 4 });
-
-  it("starts the chosen number of years before the last day", () => {
-    expect(lookback(history, 3)).toEqual({ from: "2023-10-30", days: history.slice(2), short: false });
-  });
-
-  it("starts at the first day for Max, or when the history is younger than the lookback", () => {
-    expect(lookback(history, undefined)).toEqual({ from: "2016-03-01", days: history, short: false });
-    expect(lookback(history, 20)).toEqual({ from: "2016-03-01", days: history, short: true });
-  });
-});
-
-/** Two years of weekdays from Monday 6 January 2025, with a price that wanders. */
-const wandering = (): DailyClose[] => {
-  const out: DailyClose[] = [];
-  for (let t = Date.UTC(2025, 0, 6), i = 0; t <= Date.UTC(2026, 11, 31); t += 864e5, i++) {
-    const weekday = new Date(t).getUTCDay();
-    if (weekday === 0 || weekday === 6) continue;
-    const close = 100 + 10 * Math.sin(i / 9) + i / 20;
-    out.push({ date: new Date(t).toISOString().slice(0, 10), close, adjClose: close });
-  }
-  return out;
-};
-
-describe("rank", () => {
-  it("tries every weekday for weekly and every 2 weeks, and every day 1–28 for monthly", () => {
-    expect(SCHEDULES).toHaveLength(5 + 5 + 28);
-  });
-
-  it("orders every schedule by its yearly return, best first", () => {
-    const history = wandering();
-    const ranked = rank(history, [], plan, history[0].date);
-
-    expect(ranked).toHaveLength(38);
-    for (let i = 1; i < ranked.length; i++) expect(ranked[i - 1].outcome.xirr!).toBeGreaterThanOrEqual(ranked[i].outcome.xirr!);
-  });
-});
-
-describe("luckCheck", () => {
-  it("ranks the first half's best schedule on the second half", () => {
-    const history = wandering();
-    const check = luckCheck(history, [], plan, history[0].date)!;
-
-    // Halfway between 6 January 2025 and 31 December 2026.
-    expect(check.middle).toBe("2026-01-03");
-    const first = rank(history.filter((d) => d.date < check.middle), [], plan, history[0].date);
-    const second = rank(history.filter((d) => d.date >= check.middle), [], plan, check.middle);
-    expect(check.firstBest).toEqual(first[0].schedule);
-    expect(check.secondBest).toEqual(second[0].schedule);
-    expect(second[check.laterRank - 1].schedule).toEqual(first[0].schedule);
-    expect(check.count).toBe(38);
-  });
-});
-
-describe("scheduleLabel", () => {
-  it("names a schedule in words", () => {
-    expect(scheduleLabel({ frequency: "weekly", day: 1 })).toBe("Every week on Monday");
-    expect(scheduleLabel({ frequency: "biweekly", day: 5 })).toBe("Every 2 weeks on Friday");
-    expect(scheduleLabel({ frequency: "monthly", day: 1 })).toBe("Every month on the 1st");
-    expect(scheduleLabel({ frequency: "monthly", day: 22 })).toBe("Every month on the 22nd");
-    expect(scheduleLabel({ frequency: "monthly", day: 11 })).toBe("Every month on the 11th");
-    expect(scheduleLabel({ frequency: "monthly", day: 12 })).toBe("Every month on the 12th");
-    expect(scheduleLabel({ frequency: "monthly", day: 13 })).toBe("Every month on the 13th");
-    expect(scheduleLabel({ frequency: "monthly", day: 23 })).toBe("Every month on the 23rd");
   });
 });

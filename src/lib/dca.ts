@@ -1,24 +1,262 @@
-// DCA: what investing a fixed amount on a schedule would have done, on real daily closes.
-// Past results only: nothing here predicts which schedule will do best.
-import { monthsBefore } from "./macro";
+// DCA: a buy zone for each month, a multiple of your normal amount, and how following them did against plain monthly DCA.
+// Each month is graded only on what was known at its last close. Past results only: nothing here predicts.
 import type { DailyClose, Dividend } from "./types";
 
-export const FREQUENCIES = ["weekly", "biweekly", "monthly"] as const;
-export type Frequency = (typeof FREQUENCIES)[number];
+export type ZoneId = "4X" | "3X" | "2X" | "1X" | "LIGHT_TRIM" | "STRONG_TRIM";
 
-export interface Schedule {
-  frequency: Frequency;
-  /** 1 (Monday) to 5 (Friday) for weekly and biweekly; the day of the month, 1 to 28, for monthly. */
-  day: number;
+/** Each zone's name and its multiple of the baseline amount. A trim buys nothing. */
+export const ZONES: Record<ZoneId, { label: string; multiple: number }> = {
+  "4X": { label: "4X Extreme buy", multiple: 4 },
+  "3X": { label: "3X Strong buy", multiple: 3 },
+  "2X": { label: "2X Buy", multiple: 2 },
+  "1X": { label: "1X Add", multiple: 1 },
+  LIGHT_TRIM: { label: "Light trim", multiple: 0 },
+  STRONG_TRIM: { label: "Strong trim", multiple: 0 },
+};
+
+/** The trading days that count toward the 52-week high. */
+const YEAR_DAYS = 252;
+const AVERAGE_MONTHS = 10;
+/** Earlier month-ends a month is compared against before it's graded. */
+export const GRADE_AFTER = 36;
+
+export interface MonthVerdict {
+  /** "2026-11". */
+  month: string;
+  /** The month's last trading day in the data. */
+  date: string;
+  /** That day's place in the days. */
+  index: number;
+  close: number;
+  /** How far the close is below the highest close of the last 252 trading days, as a fraction. */
+  drawdown: number;
+  /** How far the close is above the average of the last 10 month-end closes, as a fraction. From the 10th month. */
+  premium?: number;
+  /** The share of earlier month-ends with a shallower drawdown. Once graded. */
+  drawdownRank?: number;
+  /** The share of earlier month-ends with a smaller premium. Once graded. */
+  premiumRank?: number;
+  zone: ZoneId;
+  /** Whether there were enough earlier month-ends to grade it. Until then it's 1X. */
+  graded: boolean;
+  /** Below a falling 10-month average: a caution, not a zone. */
+  falling: boolean;
 }
 
-export interface Plan {
-  /** Put in at each buy, the fee included. */
+/** The share of `past` below `value`. */
+export function rankAmong(value: number, past: number[]): number {
+  if (past.length === 0) return 0;
+  return past.filter((earlier) => earlier < value).length / past.length;
+}
+
+/** The zone for a month's ranks. A drawdown deep enough for a buy zone comes first. */
+export function zoneFor(drawdownRank: number, premiumRank: number): ZoneId {
+  if (drawdownRank >= 0.95) return "4X";
+  if (drawdownRank >= 0.85) return "3X";
+  if (drawdownRank >= 0.7) return "2X";
+  if (premiumRank >= 0.95) return "STRONG_TRIM";
+  if (premiumRank >= 0.85) return "LIGHT_TRIM";
+  return "1X";
+}
+
+/** The last trading day of each month, in order, as places in `days`. */
+function monthEnds(days: DailyClose[]): number[] {
+  const ends: number[] = [];
+  days.forEach((day, i) => {
+    if (i === days.length - 1 || days[i + 1].date.slice(0, 7) !== day.date.slice(0, 7)) ends.push(i);
+  });
+  return ends;
+}
+
+/** Each month's verdict, from its last close and only what came before it. */
+export function gradeMonths(days: DailyClose[]): MonthVerdict[] {
+  const ends = monthEnds(days);
+  const closes = ends.map((i) => days[i].close);
+  const averages = closes.map((_, m) =>
+    m < AVERAGE_MONTHS - 1 ? undefined : closes.slice(m - AVERAGE_MONTHS + 1, m + 1).reduce((a, b) => a + b) / AVERAGE_MONTHS,
+  );
+  const pastDrawdowns: number[] = [];
+  const pastPremiums: number[] = [];
+
+  return ends.map((index, m) => {
+    const close = closes[m];
+    let high = 0;
+    for (let i = Math.max(0, index - YEAR_DAYS + 1); i <= index; i++) high = Math.max(high, days[i].close);
+    const drawdown = 1 - close / high;
+    const average = averages[m];
+    const premium = average === undefined ? undefined : close / average - 1;
+    const previous = averages[m - 1];
+    const falling = average !== undefined && previous !== undefined && average < previous && close < average;
+
+    const graded = premium !== undefined && pastDrawdowns.length >= GRADE_AFTER;
+    const verdict: MonthVerdict = { month: days[index].date.slice(0, 7), date: days[index].date, index, close, drawdown, zone: "1X", graded, falling };
+    if (premium !== undefined) verdict.premium = premium;
+    if (graded) {
+      verdict.drawdownRank = rankAmong(drawdown, pastDrawdowns);
+      verdict.premiumRank = rankAmong(premium, pastPremiums);
+      verdict.zone = zoneFor(verdict.drawdownRank, verdict.premiumRank);
+    }
+    // Only months with both measures are compared against, so each rank has the same months behind it.
+    if (premium !== undefined) {
+      pastDrawdowns.push(drawdown);
+      pastPremiums.push(premium);
+    }
+    return verdict;
+  });
+}
+
+export interface PlanResult {
+  /** Buys that put money in. */
+  buys: number;
+  invested: number;
+  shares: number;
+  /** The shares at the last close, plus any dividends kept as cash. */
+  value: number;
+  /** Money put in per share owned. */
+  averageCost: number;
+  /** Money-weighted return a year, in %. */
+  xirr?: number;
+}
+
+export interface Backtest {
+  /** The first buy's day, and the day the plans are valued at. */
+  from: string;
+  end: string;
+  /** Buying each graded month's multiple of the baseline. */
+  zoned: PlanResult;
+  /** The same money in equal amounts, over the same months. */
+  plain: PlanResult;
+}
+
+interface Buy {
+  /** The day bought on, at its close. */
+  day: number;
   amount: number;
-  /** Taken from each buy before it buys shares. */
-  fee: number;
-  /** Dividends buy more shares, through Yahoo's adjusted close. Otherwise they're paid out and kept as cash. */
-  reinvest: boolean;
+}
+
+/** What a share bought at one day's close is worth at another's. Kept dividends are paid on the ex-dates in between. */
+function valuer(days: DailyClose[], dividends: Dividend[], reinvest: boolean) {
+  const price = days.map((day) => (reinvest ? day.adjClose : day.close));
+  const paid: number[] = [];
+  let total = 0;
+  let next = 0;
+  for (const day of days) {
+    for (; next < dividends.length && dividends[next].date <= day.date; next++) total += dividends[next].amount;
+    paid.push(total);
+  }
+  return {
+    price,
+    worth: (bought: number, at: number) => price[at] + (reinvest ? 0 : paid[at] - paid[bought]),
+  };
+}
+
+function run(buys: Buy[], end: number, days: DailyClose[], { price, worth }: ReturnType<typeof valuer>, withReturn: boolean): PlanResult {
+  let invested = 0;
+  let shares = 0;
+  let value = 0;
+  const flows: Flow[] = [];
+  for (const { day, amount } of buys) {
+    if (amount <= 0) continue;
+    const bought = amount / price[day];
+    invested += amount;
+    shares += bought;
+    value += bought * worth(day, end);
+    if (withReturn) flows.push({ date: days[day].date, amount: -amount });
+  }
+  const result: PlanResult = { buys: flows.length || buys.filter((buy) => buy.amount > 0).length, invested, shares, value, averageCost: invested / shares };
+  if (withReturn && flows.length > 0) {
+    const rate = xirr([...flows, { date: days[end].date, amount: value }]);
+    if (rate !== undefined) result.xirr = rate;
+  }
+  return result;
+}
+
+/** The buys for graded months that have a trading day after them, each the zone's multiple of `baseline`. */
+function zonedBuys(verdicts: MonthVerdict[], days: DailyClose[], baseline: number): Buy[] {
+  return verdicts
+    .filter((verdict) => verdict.graded && verdict.index + 1 < days.length)
+    .map((verdict) => ({ day: verdict.index + 1, amount: ZONES[verdict.zone].multiple * baseline }));
+}
+
+/** The same total in equal amounts on the same days. */
+const evenly = (buys: Buy[]): Buy[] => {
+  const total = buys.reduce((sum, buy) => sum + buy.amount, 0);
+  return buys.map(({ day }) => ({ day, amount: total / buys.length }));
+};
+
+/**
+ * Following the zones from the first graded month, each verdict acted on at the next trading day's close,
+ * against the same money spread evenly over the same months. Both are valued at the last close.
+ * Undefined when the zones buy nothing.
+ */
+export function backtest(days: DailyClose[], dividends: Dividend[], verdicts: MonthVerdict[], baseline: number, reinvest: boolean): Backtest | undefined {
+  const buys = zonedBuys(verdicts, days, baseline);
+  if (!buys.some((buy) => buy.amount > 0)) return undefined;
+  const end = days.length - 1;
+  const prices = valuer(days, dividends, reinvest);
+  return {
+    from: days[buys[0].day].date,
+    end: days[end].date,
+    zoned: run(buys, end, days, prices, true),
+    plain: run(evenly(buys), end, days, prices, true),
+  };
+}
+
+export interface WindowResult {
+  years: number;
+  /** Windows of that many years in the graded history. */
+  windows: number;
+  /** Those in which following the zones ended with more than plain DCA. */
+  ahead: number;
+}
+
+/**
+ * For each length in years, every window of that many graded months: did following the zones end with more than
+ * the same money spread evenly? Each is valued at the end of the month after it, when its last buy has been made.
+ */
+export function windowStats(days: DailyClose[], dividends: Dividend[], verdicts: MonthVerdict[], reinvest: boolean, lengths: number[]): WindowResult[] {
+  // The last graded month can't buy, as no day follows it, but it can be the month a window is valued at.
+  const graded = verdicts.filter((verdict) => verdict.graded);
+  const buys = graded.map((verdict) => ({ day: verdict.index + 1, amount: ZONES[verdict.zone].multiple }));
+  const prices = valuer(days, dividends, reinvest);
+  return lengths.map((years) => {
+    const months = 12 * years;
+    let windows = 0;
+    let ahead = 0;
+    for (let start = 0; start + months < graded.length; start++) {
+      const window = buys.slice(start, start + months);
+      if (!window.some((buy) => buy.amount > 0)) continue;
+      const end = graded[start + months].index;
+      windows += 1;
+      const zoned = run(window, end, days, prices, false).value;
+      const plain = run(evenly(window), end, days, prices, false).value;
+      // A hair's difference is the same result, not a win.
+      if (zoned > plain * (1 + 1e-9)) ahead += 1;
+    }
+    return { years, windows, ahead };
+  });
+}
+
+/** How many graded months fell in each zone, and how long a run of 2X to 4X months lasted on average. */
+export function zoneStats(verdicts: MonthVerdict[]): { graded: number; counts: Record<ZoneId, number>; averageBuyRun?: number } {
+  const counts: Record<ZoneId, number> = { "4X": 0, "3X": 0, "2X": 0, "1X": 0, LIGHT_TRIM: 0, STRONG_TRIM: 0 };
+  const runs: number[] = [];
+  let run = 0;
+  const graded = verdicts.filter((verdict) => verdict.graded);
+  for (const { zone } of graded) {
+    counts[zone] += 1;
+    if (ZONES[zone].multiple >= 2) run += 1;
+    else if (run > 0) {
+      runs.push(run);
+      run = 0;
+    }
+  }
+  if (run > 0) runs.push(run);
+  return {
+    graded: graded.length,
+    counts,
+    ...(runs.length > 0 && { averageBuyRun: runs.reduce((a, b) => a + b) / runs.length }),
+  };
 }
 
 export interface Flow {
@@ -27,89 +265,7 @@ export interface Flow {
   amount: number;
 }
 
-export interface Outcome {
-  firstBuy: string;
-  /** The last day: the value is taken at its close. */
-  end: string;
-  buys: number;
-  invested: number;
-  shares: number;
-  /** The shares at the last close, plus any dividends kept as cash. */
-  value: number;
-  /** Money put in per share owned. */
-  averageCost: number;
-  /** Money-weighted return a year, in %, with a spreadsheet's XIRR conventions. */
-  xirr: number | undefined;
-  /** The most the account fell below its high plus money added since, in %. */
-  largestDrop: number;
-}
-
 const DAY_MS = 864e5;
-const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
-
-const addDays = (date: string, days: number) => new Date(Date.parse(date) + days * DAY_MS).toISOString().slice(0, 10);
-
-/** The dates a schedule calls for from `from` to `to`, before moving any off weekends and holidays. */
-export function buyDates({ frequency, day }: Schedule, from: string, to: string): string[] {
-  const dates: string[] = [];
-  if (frequency === "monthly") {
-    for (let month = from.slice(0, 7); `${month}-01` <= to; month = addDays(`${month}-28`, 4).slice(0, 7)) {
-      const date = `${month}-${String(day).padStart(2, "0")}`;
-      if (date >= from && date <= to) dates.push(date);
-    }
-    return dates;
-  }
-  const first = addDays(from, (day - new Date(from).getUTCDay() + 7) % 7);
-  for (let date = first; date <= to; date = addDays(date, frequency === "weekly" ? 7 : 14)) dates.push(date);
-  return dates;
-}
-
-/**
- * Buys at the close of the first trading day on or after each date in `dates`, from
- * `days` onward, and values the account at the last day's close. Undefined with no buys.
- */
-export function simulate(days: DailyClose[], dividends: Dividend[], plan: Plan, dates: string[]): Outcome | undefined {
-  const flows: Flow[] = [];
-  let shares = 0;
-  let cash = 0;
-  let value = 0;
-  let high = 0;
-  let largestDrop = 0;
-  let next = 0;
-  let dividend = 0;
-  for (const day of days) {
-    // A dividend goes to the shares held at the previous close, before today's buys.
-    for (; dividend < dividends.length && dividends[dividend].date <= day.date; dividend++) {
-      if (!plan.reinvest) cash += shares * dividends[dividend].amount;
-    }
-    const price = plan.reinvest ? day.adjClose : day.close;
-    let added = 0;
-    for (; next < dates.length && dates[next] <= day.date; next++) {
-      shares += (plan.amount - plan.fee) / price;
-      added += plan.amount - plan.fee;
-      flows.push({ date: day.date, amount: -plan.amount });
-    }
-    if (flows.length === 0) continue;
-    value = shares * price + cash;
-    high = Math.max(high + added, value);
-    largestDrop = Math.max(largestDrop, 1 - value / high);
-  }
-  if (flows.length === 0) return undefined;
-
-  const end = days[days.length - 1].date;
-  const invested = flows.length * plan.amount;
-  return {
-    firstBuy: flows[0].date,
-    end,
-    buys: flows.length,
-    invested,
-    shares,
-    value,
-    averageCost: invested / shares,
-    xirr: xirr([...flows, { date: end, amount: value }]),
-    largestDrop: 100 * largestDrop,
-  };
-}
 
 /**
  * The yearly rate, in %, at which the money put in would grow to the end value, counting days
@@ -119,106 +275,17 @@ export function simulate(days: DailyClose[], dividends: Dividend[], plan: Plan, 
 export function xirr(flows: Flow[]): number | undefined {
   const end = Date.parse(flows[flows.length - 1].date);
   const years = flows.map((flow) => (end - Date.parse(flow.date)) / DAY_MS / 365);
-  // Everything's worth at the end, and its slope, at a growth of e^u a year. Worth falls as u rises, so there's one root.
-  const worth = (u: number) => {
-    let sum = 0;
-    let slope = 0;
-    flows.forEach((flow, i) => {
-      const grown = flow.amount * Math.exp(years[i] * u);
-      sum += grown;
-      slope += grown * years[i];
-    });
-    return [sum, slope];
-  };
+  // Everything's worth at the end at a growth of e^u a year. It falls as u rises, so there's one root.
+  const worth = (u: number) => flows.reduce((sum, flow, i) => sum + flow.amount * Math.exp(years[i] * u), 0);
 
   let low = -20;
   let high = 20;
-  if (!(worth(low)[0] > 0 && worth(high)[0] < 0)) return undefined;
-  // Newton's method, halving the bracket instead when a step would leave it.
-  let u = 0;
-  for (let i = 0; i < 100; i++) {
-    const [sum, slope] = worth(u);
-    if (sum > 0) low = u;
-    else high = u;
-    const newton = u - sum / slope;
-    const next = newton > low && newton < high ? newton : (low + high) / 2;
-    if (Math.abs(next - u) < 1e-12) return 100 * (Math.exp(next) - 1);
-    u = next;
+  if (!(worth(low) > 0 && worth(high) < 0)) return undefined;
+  // Halving the bracket every step. Newton's method creeps over decades of steep growth, where the curve is a wall.
+  while (high - low > 1e-13) {
+    const middle = (low + high) / 2;
+    if (worth(middle) > 0) low = middle;
+    else high = middle;
   }
-  return 100 * (Math.exp(u) - 1);
-}
-
-/** The days from `years` before the last one, or all of them. `short` when the history doesn't reach back that far. */
-export function lookback(days: DailyClose[], years: number | undefined): { from: string; days: DailyClose[]; short: boolean } {
-  const first = days[0].date;
-  const wanted = years === undefined ? first : monthsBefore(days[days.length - 1].date, 12 * years);
-  if (wanted <= first) return { from: first, days, short: wanted < first };
-  return { from: wanted, days: days.filter((day) => day.date >= wanted), short: false };
-}
-
-/** Every schedule the comparison tries: each weekday every week and every 2 weeks, and each day 1–28 every month. */
-export const SCHEDULES: Schedule[] = [
-  ...[1, 2, 3, 4, 5].map((day) => ({ frequency: "weekly" as const, day })),
-  ...[1, 2, 3, 4, 5].map((day) => ({ frequency: "biweekly" as const, day })),
-  ...Array.from({ length: 28 }, (_, i) => ({ frequency: "monthly" as const, day: i + 1 })),
-];
-
-export interface Ranked {
-  schedule: Schedule;
-  outcome: Outcome;
-}
-
-/** Every schedule over the same days from `from`, best yearly return first. */
-export function rank(days: DailyClose[], dividends: Dividend[], plan: Plan, from: string): Ranked[] {
-  const to = days[days.length - 1].date;
-  return SCHEDULES.flatMap((schedule) => {
-    const outcome = simulate(days, dividends, plan, buyDates(schedule, from, to));
-    return outcome ? [{ schedule, outcome }] : [];
-  }).sort((a, b) => (b.outcome.xirr ?? -Infinity) - (a.outcome.xirr ?? -Infinity));
-}
-
-export interface LuckCheck {
-  /** The first day of the second half. */
-  middle: string;
-  /** The best schedule on the first half. */
-  firstBest: Schedule;
-  /** Where it ranked on the second half, from 1. */
-  laterRank: number;
-  /** How many schedules were ranked. */
-  count: number;
-  secondBest: Schedule;
-}
-
-/**
- * Finds the best schedule on the first half of the days and where it ranked on the second.
- * A schedule with a real edge would stay near the top; one that was lucky needn't.
- */
-export function luckCheck(days: DailyClose[], dividends: Dividend[], plan: Plan, from: string): LuckCheck | undefined {
-  const middle = new Date((Date.parse(from) + Date.parse(days[days.length - 1].date)) / 2).toISOString().slice(0, 10);
-  const firstHalf = days.filter((day) => day.date < middle);
-  const secondHalf = days.filter((day) => day.date >= middle);
-  if (firstHalf.length === 0 || secondHalf.length === 0) return undefined;
-  const first = rank(firstHalf, dividends, plan, from);
-  const second = rank(secondHalf, dividends, plan, middle);
-  if (first.length === 0 || second.length === 0) return undefined;
-  const same = (s: Schedule) => s.frequency === first[0].schedule.frequency && s.day === first[0].schedule.day;
-  return {
-    middle,
-    firstBest: first[0].schedule,
-    laterRank: second.findIndex((r) => same(r.schedule)) + 1,
-    count: second.length,
-    secondBest: second[0].schedule,
-  };
-}
-
-/** "1st", "22nd", "13th". */
-export const ordinal = (n: number) => {
-  const suffix = n % 10 === 1 && n !== 11 ? "st" : n % 10 === 2 && n !== 12 ? "nd" : n % 10 === 3 && n !== 13 ? "rd" : "th";
-  return `${n}${suffix}`;
-};
-
-/** "Every week on Monday", "Every 2 weeks on Friday", "Every month on the 1st". */
-export function scheduleLabel({ frequency, day }: Schedule): string {
-  if (frequency === "monthly") return `Every month on the ${ordinal(day)}`;
-  return `${frequency === "weekly" ? "Every week" : "Every 2 weeks"} on ${WEEKDAYS[day]}`;
+  return 100 * (Math.exp((low + high) / 2) - 1);
 }

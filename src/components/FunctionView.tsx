@@ -27,7 +27,7 @@ const FilingsList = dynamic(() => import("./functions/FilingsList").then((m) => 
   ssr: false,
   loading: () => <p className="text-muted">Loading filings…</p>,
 });
-const DcaBacktest = dynamic(() => import("./functions/DcaBacktest").then((m) => m.DcaBacktest), {
+const DcaOptimizer = dynamic(() => import("./functions/DcaOptimizer").then((m) => m.DcaOptimizer), {
   ssr: false,
   loading: () => <p className="text-muted">Loading price history…</p>,
 });
@@ -95,7 +95,7 @@ export function FunctionView({ command, onOpen }: { command: Command; onOpen: (c
   if (command.fn === "FA" && command.symbol) return <FinancialStatements symbol={command.symbol} />;
   if (command.fn === "CF" && command.symbol) return <FilingsList symbol={command.symbol} filters={FILING_FILTERS} />;
   if (command.fn === "INS" && command.symbol) return <InsiderActivity symbol={command.symbol} />;
-  if (command.fn === "DCA" && command.symbol) return <DcaBacktest symbol={command.symbol} />;
+  if (command.fn === "DCA" && command.symbol) return <DcaOptimizer symbol={command.symbol} />;
   if (command.fn === "DCF" && command.symbol) return <DcfValuation symbol={command.symbol} />;
   // Keyed, so another symbol starts from its own first view.
   if (command.fn === "THS" && command.symbol) return <ThesisCheck key={command.symbol} symbol={command.symbol} />;

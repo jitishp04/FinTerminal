@@ -21,6 +21,7 @@ import type {
   Profile,
   Quote,
   Screen,
+  MemberEarnings,
   ScreenRow,
   Weekly,
 } from "../types";
@@ -45,6 +46,11 @@ const NEWS_FEED = "https://feeds.finance.yahoo.com/rss/2.0/headline";
 const HISTORY_TTL = 4 * 60 * MINUTE;
 // Under the THS panel's 10-minute refresh, for the same reason as quotes.
 const WEEKLY_TTL = 9 * MINUTE;
+// Under the VAL panel's 10-minute refresh, for the same reason.
+const MEMBERS_TTL = 9 * MINUTE;
+const MEMBER_FIELDS = ["regularMarketPrice", "sharesOutstanding", "epsTrailingTwelveMonths", "epsCurrentYear", "epsForward"];
+// Yahoo answers this many symbols in one quote request.
+const MEMBER_BATCH = 250;
 // Under the options panel's 60 s poll, for the same reason as quotes.
 const OPTIONS_TTL = 50 * SECOND;
 // Under the screener's 5-minute refresh.
@@ -129,6 +135,41 @@ export function movers(type: MoverType): Promise<Quote[]> {
 function screenerQuote(row: { regularMarketTime?: number }): Quote | undefined {
   const time = row.regularMarketTime;
   return toQuote({ ...row, regularMarketTime: time && new Date(time * 1000) } as unknown as YahooQuote);
+}
+
+/** A number Yahoo sent, or undefined for one it left out. */
+const known = (value: unknown) => (typeof value === "number" && Number.isFinite(value) ? value : undefined);
+
+/**
+ * Each index member's price, its own share class's count, trailing EPS and this and next fiscal year's
+ * consensus estimates. A member without a price or share count can't be weighed, so it's left out.
+ */
+export function memberEarnings(symbols: string[]): Promise<MemberEarnings[]> {
+  return cached(`member-earnings:${symbols.join(",")}`, MEMBERS_TTL, () =>
+    tracked("yahoo", async () => {
+      const rows: YahooQuote[] = [];
+      for (let i = 0; i < symbols.length; i += MEMBER_BATCH) {
+        // Not validated, for the same reason as quote().
+        const batch = (await yahoo.quote(symbols.slice(i, i + MEMBER_BATCH), { fields: MEMBER_FIELDS }, { validateResult: false })) as YahooQuote[];
+        rows.push(...batch);
+      }
+      return rows.flatMap((row) => {
+        const [price, shares] = [known(row.regularMarketPrice), known(row.sharesOutstanding)];
+        if (!price || !shares) return [];
+        const [trailingEps, thisYearEps, nextYearEps] = [row.epsTrailingTwelveMonths, row.epsCurrentYear, row.epsForward].map(known);
+        return [
+          {
+            symbol: row.symbol,
+            price,
+            shares,
+            ...(trailingEps !== undefined && { trailingEps }),
+            ...(thisYearEps !== undefined && { thisYearEps }),
+            ...(nextYearEps !== undefined && { nextYearEps }),
+          },
+        ];
+      });
+    }),
+  );
 }
 
 /** The first 250 stocks one of Yahoo's predefined screens finds, in its order. */

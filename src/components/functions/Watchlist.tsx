@@ -2,10 +2,16 @@
 
 import { useMemo, useState, useSyncExternalStore } from "react";
 import { type Command, tickerCommand } from "@/lib/commands";
-import { formatCompact, formatPrice, priceDecimals } from "@/lib/format";
+import { formatCompact } from "@/lib/format";
 import type { Quote } from "@/lib/types";
 import { addSymbol, parseWatchlist, removeSymbol, watchlistStore } from "@/lib/watchlist";
 import { QUOTE_TABLE, QuoteCells, QuotesError, useQuotes } from "./quotes";
+
+/** The functions each row has a button for, opened as if "<SYM> <fn>" were typed. */
+const ROW_FUNCTIONS = [
+  { fn: "THS", title: "Thesis check" },
+  { fn: "DCA", title: "DCA optimizer" },
+];
 
 /** Your symbols, refreshed by one batched request. W panels share the list and the request. */
 export function Watchlist({ onOpen }: { onOpen: (command: Command) => void }) {
@@ -79,8 +85,8 @@ export function Watchlist({ onOpen }: { onOpen: (command: Command) => void }) {
               <th scope="col" className="hidden @md:table-cell">
                 Volume
               </th>
-              <th scope="col" className="hidden @lg:table-cell">
-                Day range
+              <th scope="col">
+                <span className="sr-only">Open in</span>
               </th>
               <th scope="col">
                 <span className="sr-only">Remove</span>
@@ -95,7 +101,7 @@ export function Watchlist({ onOpen }: { onOpen: (command: Command) => void }) {
                 quote={quotes.get(symbol)}
                 loading={loading}
                 missing={error ? "—" : "No data"}
-                onOpen={() => onOpen(tickerCommand(symbol))}
+                onOpen={onOpen}
                 onRemove={() => save(removeSymbol(symbols, symbol))}
               />
             ))}
@@ -112,13 +118,13 @@ interface RowProps {
   loading: boolean;
   /** Shown as the last price when there's no quote. */
   missing: string;
-  onOpen: () => void;
+  onOpen: (command: Command) => void;
   onRemove: () => void;
 }
 
 function Row({ symbol, quote, loading, missing, onOpen, onRemove }: RowProps) {
   return (
-    <tr onClick={onOpen} className="cursor-pointer hover:bg-border">
+    <tr onClick={() => onOpen(tickerCommand(symbol))} className="cursor-pointer hover:bg-border">
       <td className="text-left">
         {/* Tells screen readers the row opens something; the click bubbles up to the row. */}
         <button
@@ -131,7 +137,25 @@ function Row({ symbol, quote, loading, missing, onOpen, onRemove }: RowProps) {
       </td>
       <QuoteCells quote={quote} loading={loading} missing={missing} />
       <td className="hidden @md:table-cell">{quote?.volume ? formatCompact(quote.volume) : "—"}</td>
-      <td className="hidden @lg:table-cell">{dayRange(quote)}</td>
+      <td className="w-px">
+        <div className="flex gap-0.5">
+          {ROW_FUNCTIONS.map(({ fn, title }) => (
+            <button
+              key={fn}
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onOpen({ fn, symbol, args: [] });
+              }}
+              aria-label={`${title} for ${symbol}`}
+              title={`${title} for ${symbol}`}
+              className="rounded-sm border border-border px-1 text-xs text-muted hover:border-amber hover:text-amber focus-visible:outline focus-visible:outline-amber"
+            >
+              {fn}
+            </button>
+          ))}
+        </div>
+      </td>
       <td className="w-px">
         <button
           type="button"
@@ -148,10 +172,4 @@ function Row({ symbol, quote, loading, missing, onOpen, onRemove }: RowProps) {
       </td>
     </tr>
   );
-}
-
-function dayRange(quote?: Quote) {
-  if (quote?.dayLow === undefined || quote.dayHigh === undefined) return "—";
-  const decimals = priceDecimals(quote.price);
-  return `${formatPrice(quote.dayLow, decimals)} – ${formatPrice(quote.dayHigh, decimals)}`;
 }

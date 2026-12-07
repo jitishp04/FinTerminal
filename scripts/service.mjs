@@ -179,7 +179,8 @@ function stamp(file) {
 
 /** The ids of the node processes serving it. */
 function serving() {
-  const script = `Get-CimInstance Win32_Process -Filter "Name='node.exe'" | Where-Object { $_.CommandLine -like '*"${LAUNCHER.replaceAll("'", "''")}" serve' } | ForEach-Object ProcessId`;
+  // conhost passes node the path without its quotes.
+  const script = `Get-CimInstance Win32_Process -Filter "Name='node.exe'" | Where-Object { $_.CommandLine -like '*${LAUNCHER.replaceAll("'", "''")}*serve' } | ForEach-Object ProcessId`;
   return powershell(script).split(/\s+/).filter(Boolean).map(Number);
 }
 

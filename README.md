@@ -29,6 +29,26 @@ npm run dev
 
 Open http://localhost:3000.
 
+### Keep it running (Windows)
+
+To have it at http://localhost:3000 without starting it each time, run it in the background:
+
+```bash
+npm run service install
+```
+
+It starts now and whenever you sign in to Windows, with no window. Open it from a bookmark, or install it as an app from your browser's menu. Your watchlist and layout stay, because they're saved in the browser for that address.
+
+It serves a production build of `main` from its own copy of the repo in `%LOCALAPPDATA%\FinTerminal`, so switching branches or running `npm ci` here doesn't touch it. The copy has its own `node_modules`. The first start installs and builds it, which takes a few minutes. Keys come from this folder's `.env.local`. It answers only on this PC, and its output goes to `%LOCALAPPDATA%\FinTerminal\server.log`.
+
+| Command | What it does |
+|---|---|
+| `npm run service restart` | Starts it again, to pick up a changed `.env.local`, or `main` after you pull. It builds again only if `main` moved. |
+| `npm run service stop` | Stops it until `npm run service start` or your next sign-in. |
+| `npm run service uninstall` | Stops it, takes it out of sign-in, and deletes `%LOCALAPPDATA%\FinTerminal`. |
+
+While it runs, `npm run dev` finds port 3000 taken and moves to 3001. Both servers then stream from Finnhub on the same key, which can drop one stream: if `LIVE` flickers, close one of the two tabs, or stop the background one while you work.
+
 ### Free keys
 
 Everything is free and none of it needs a credit card. Quotes and charts work with nothing filled in, so you can add these as you go. Keys stay in `.env.local`, which git ignores.
@@ -99,7 +119,7 @@ On a wide enough window, each source has a dot and the time it last answered.
 
 ## Troubleshooting
 
-Panels show the message in the first column. Fuller errors appear in the terminal running `npm run dev`.
+Panels show the message in the first column. Fuller errors appear in the terminal running `npm run dev`, or in `server.log` for the background one.
 
 | Message | What to do |
 |---|---|
@@ -107,14 +127,14 @@ Panels show the message in the first column. Fuller errors appear in the termina
 | `FRED refused FRED_API_KEY.` | The key is mistyped. Copy it again from your FRED account. |
 | `SEC_USER_AGENT isn't set.` | Add your name and email, as above. |
 | `SEC EDGAR isn't responding`, and the terminal says `The SEC answered 403` | The SEC refused the request. Check that `SEC_USER_AGENT` isn't blank. The other cause is too many requests, and the SEC's page for that is titled "Request Rate Threshold Exceeded": wait a few minutes before trying again. |
-| `Yahoo Finance isn't responding`, and the terminal mentions a crumb, such as `Failed to get crumb` | The session the app keeps with Yahoo failed. Restart `npm run dev`. If the status in the message is 429, Yahoo is limiting your connection, so wait a while first. If `Could not find crumb` persists, Yahoo may have changed something: run `npm install yahoo-finance2@latest`. With a Finnhub key, US stock quotes keep working in the meantime. |
+| `Yahoo Finance isn't responding`, and the terminal mentions a crumb, such as `Failed to get crumb` | The session the app keeps with Yahoo failed. Restart `npm run dev`, or `npm run service restart`. If the status in the message is 429, Yahoo is limiting your connection, so wait a while first. If `Could not find crumb` persists, Yahoo may have changed something: run `npm install yahoo-finance2@latest`. With a Finnhub key, US stock quotes keep working in the meantime. |
 | Finnhub shows `DOWN`, there's no `LIVE` in the status bar, and the terminal says `Finnhub's stream failed before it opened` | The live stream can't reach Finnhub. It retries by itself, waiting longer each time, up to a minute, and meanwhile prices refresh every 10 seconds. Check `FINNHUB_API_KEY`, and that your network lets through `ws.finnhub.io`. |
 | `THS` shows Market mood with `(4/7)` or fewer | Each input needs its source. Five have one, so `(5/7)` is the most it shows: there's no free history of NYSE highs and lows or of up and down volume. Fewer means a source is failing, or `FRED_API_KEY` is missing. Point at the score to see which inputs it used. |
 | Coinbase shows `DOWN`, and the terminal says `Coinbase's stream failed before it opened` | The live crypto stream can't reach Coinbase. It retries the same way, and crypto prices refresh every 10 seconds meanwhile. Check that your network lets through `ws-feed.exchange.coinbase.com`. |
-| `Can't reach the FinTerminal server.` | `npm run dev` has stopped. Start it again. |
+| `Can't reach the FinTerminal server.` | The server has stopped. Start `npm run dev` again, or `npm run service start`. If the background one won't stay up, the end of `%LOCALAPPDATA%\FinTerminal\server.log` says why. |
 | Something is failing that shouldn't be | Check whether `FAIL_SOURCES` is set in `.env.local`. See below. |
 | `is not a function` in the terminal, or old behavior after switching git branches | The dev server is holding old code. Restart `npm run dev`. |
-| Port 3000 is in use | `npm run dev -- -p 3001` |
+| Port 3000 is in use | `npm run dev` moves to the next free port and says which. If the background server holds 3000 and you want it back, `npm run service stop`. |
 | `npm ci` reports moderate vulnerabilities | They're in development tools, not the running app: `npm audit --omit=dev` finds none. Don't run `npm audit fix --force`, which makes breaking changes. |
 
 ### Trying out a failure
@@ -125,7 +145,7 @@ To see what the panels do when a source fails, add this to `.env.local`, using a
 FAIL_SOURCES=yahoo
 ```
 
-Set it back to empty to turn it off, because deleting the line can leave the old value in place until you restart the server.
+Set it back to empty to turn it off, because deleting the line can leave the old value in place until you restart the server. The background server ignores it.
 
 ## Development
 
@@ -143,7 +163,7 @@ The roadmap lives in GitHub issues and milestones. Each issue gets its own branc
 
 ### Making the demo
 
-The demo above is made by a script, so it can be made again after the UI changes. It needs Chrome and ffmpeg (`winget install Gyan.FFmpeg`). Stop `npm run dev` first: a second server would open a second Finnhub stream on the same key.
+The demo above is made by a script, so it can be made again after the UI changes. It needs Chrome and ffmpeg (`winget install Gyan.FFmpeg`). Stop `npm run dev` first, and the background server (`npm run service stop`): a second server would open a second Finnhub stream on the same key.
 
 ```bash
 npm run build

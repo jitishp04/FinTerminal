@@ -19,6 +19,7 @@ Work moves between the user's Windows PC and cloud sessions (claude.ai/code, the
 - **Before switching**, commit and push the branch. A cloud session clones from GitHub; uncommitted or unpushed local work isn't there.
 - **Picking up cloud work locally**: `git fetch` and check out the branch the cloud session pushed (`claude --teleport` also brings the conversation).
 - **Dependencies**: a SessionStart hook (`.claude/hooks/install-deps.mjs`) runs `npm ci` whenever `package.json` or `package-lock.json` changed since the last install, in both places. Keep the lockfile in sync: change dependencies only with `npm install`, and commit `package-lock.json` alongside `package.json`.
+- **Background server (the user's PC)**: `npm run service install` serves a production build of local `main` at http://localhost:3000, from a worktree in `%LOCALAPPDATA%\FinTerminal\app` that Windows starts at sign-in (HKCU Run entry). Leave that worktree alone. So local previews use port 3001 (`.claude/launch.json`). After a merge and `git pull` on `main`, `npm run service restart` serves it. Claude's app redirects its writes to `%LOCALAPPDATA%` and HKCU into a private copy, so `install` and `uninstall` refuse to run from a session: ask the user to run them in their own terminal. `start`, `stop` and `restart` work from a session. Its Finnhub stream and a dev server's share one key, so stop it when testing `LIVE`.
 - **Detecting the cloud**: `CLAUDE_CODE_REMOTE=true`. There, no one can open the browser preview, so verify with `npm test`, `npm run typecheck`, `npm run build`, and `curl` against `npm run dev`, and say in the PR that the browser check is still to do.
 - **Cloud environment** (the user sets it once at claude.ai/code): network access **Custom** with the default list plus `*.yahoo.com`, `*.sec.gov`, `api.stlouisfed.org`, `finnhub.io`, `ws.finnhub.io`, `ws-feed.exchange.coinbase.com`, `cdn.cboe.com`, `en.wikipedia.org`, `api.nasdaq.com`. Keys go in as environment variables with the same names as `.env.local`, which Next.js reads either way.
 
@@ -34,6 +35,7 @@ src/lib/providers/*.ts           one adapter per source → normalized types in 
 src/lib/cache.ts                 in-memory TTL cache + in-flight dedupe
 src/lib/commands.ts              parses "AAPL GP" → { symbol, fn, args }
 src/components/functions/*.tsx   one component per function code
+scripts/service.mjs              `npm run service`: serves `main` in the background from Windows sign-in
 demo/                            the README's demo video in Remotion (copy in features.ts); scripts/demo.mjs shoots its clips
 ```
 
@@ -53,7 +55,8 @@ demo/                            the README's demo video in Remotion (copy in fe
 `<SYM> GP` chart · `<SYM> DES` description · `<SYM> FA` financials · `<SYM> CF` filings · `<SYM> INS` insiders · `<SYM> DCA` DCA optimizer · `<SYM> DCF` DCF valuation · `<SYM> THS` thesis check · `<SYM> OMON` options chain · `W` watchlist · `WEI` world indices · `SECT` sectors · `ROT` sector rotation · `VAL` index valuation · `MOST` movers · `EQS` stock screener · `N` / `<SYM> N` news · `FX` currencies · `CRYPTO` crypto · `CMDTY` commodities · `ECO [FRED_ID]` macro · `CURV` yield curve · `HELP`
 
 ## Commands
-- `npm run dev`: start at http://localhost:3000
+- `npm run dev`: start at http://localhost:3000, or 3001 while the background server holds 3000
+- `npm run service install|uninstall|start|stop|restart`: the background server (Windows), see the README's "Keep it running"
 - `npm test`: Vitest
 - `npm run build` / `npm run lint` / `npm run typecheck` (runs `next typegen` first: route types like `LayoutProps` are generated)
 - `npm run check:keys`: after a build, fails if a value from `.env.local` reached the client files

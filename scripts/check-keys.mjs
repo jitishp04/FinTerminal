@@ -1,15 +1,23 @@
 // Fails if a value from .env.local reached the files sent to the browser. Run it after `npm run build`.
 // It reports names and paths, never a value.
+// Sent to the browser: everything in .next/static, and the pages prerendered at build time, which Next writes
+// under .next/server: .html, .rsc (with the segment payloads used for prefetching), a static route's .body, and
+// the .meta that holds their response headers. The rest of .next/server is server code and manifests.
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 const NAMES = ["FRED_API_KEY", "FINNHUB_API_KEY", "SEC_USER_AGENT"];
-const CLIENT_FILES = ".next/static";
+const PRERENDERED = /\.(html|rsc|body|meta)$/;
 
-if (!existsSync(CLIENT_FILES)) {
+if (!existsSync(".next/static") || !existsSync(".next/server")) {
   console.error("Nothing to check: run `npm run build` first.");
   process.exit(1);
 }
+
+const filesIn = (dir) =>
+  readdirSync(dir, { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.isFile())
+    .map((entry) => join(entry.parentPath, entry.name));
 
 const env = existsSync(".env.local") ? readFileSync(".env.local", "utf8") : "";
 const secrets = NAMES.flatMap((name) => {
@@ -17,9 +25,7 @@ const secrets = NAMES.flatMap((name) => {
   return value ? [{ name, value }] : [];
 });
 
-const files = readdirSync(CLIENT_FILES, { recursive: true, withFileTypes: true })
-  .filter((entry) => entry.isFile())
-  .map((entry) => join(entry.parentPath, entry.name));
+const files = [...filesIn(".next/static"), ...filesIn(".next/server").filter((file) => PRERENDERED.test(file))];
 
 const leaks = files.flatMap((file) => {
   const contents = readFileSync(file);

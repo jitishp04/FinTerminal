@@ -59,7 +59,7 @@ demo/                            the README's demo video in Remotion (copy in fe
 - `npm run service install|uninstall|start|stop|restart`: the background server (Windows), see the README's "Keep it running"
 - `npm test`: Vitest
 - `npm run build` / `npm run lint` / `npm run typecheck` (runs `next typegen` first: route types like `LayoutProps` are generated)
-- `npm run check:keys`: after a build, fails if a value from `.env.local` reached the client files
+- `npm run check:keys`: after a build, fails if a value from `.env.local` reached the files sent to the browser (`.next/static`, and the prerendered `.html`/`.rsc`/`.body`/`.meta` under `.next/server`)
 - CI (`.github/workflows/ci.yml`, GitHub Actions) runs `npm ci`, lint, typecheck, test, build and `check:keys` on every PR and push to `main`, with no secrets: it writes a `.env.local` of fake canary keys before the build. Keep tests and the build off the network (stub `fetch`), so CI never depends on live data
 - `npm run demo`: with `npm start` running, shoots clips of the app (`scripts/demo.mjs`) and renders the demo with Remotion (`demo/Demo.tsx`) to `docs/demo.mp4`; the MP4 and clips are not committed. `npm run demo:studio` previews it, `-- --render-only` skips the shoot
 - `FAIL_SOURCES=yahoo,sec,fred,finnhub,coinbase,cboe` in `.env.local` forces sources to fail, to try out the panels' failure states

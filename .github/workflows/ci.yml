@@ -1,0 +1,38 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      # Fake keys, so check:keys has values to look for. The build needs no real key and calls no data source.
+      - name: Write canary .env.local
+        run: |
+          cat > .env.local <<'EOF'
+          FRED_API_KEY=ci-canary-fred-0d5b7e
+          FINNHUB_API_KEY=ci-canary-finnhub-93c1fa
+          SEC_USER_AGENT=ci-canary-sec-4a72d8 ci@example.invalid
+          EOF
+      - run: npm run build
+      - run: npm run check:keys

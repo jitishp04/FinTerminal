@@ -151,7 +151,7 @@ npm run eval -- --only quote-aapl,advice
 npm run eval -- --url http://localhost:3001 --model sonnet
 ```
 
-Use `--url` to try a branch on a dev server, and `--model` to compare models. The questions and their checks are in `evals/cases.mjs`, the graders in `evals/grade.mjs`, and the agent's instructions in `evals/agent.md`. Change the tools' descriptions or the agent's instructions, then run it again to see whether answers got better.
+It asks Haiku, the cheapest model, which passes every case: Opus 5.5 and Haiku 5.5 both scored 10/10. Use `--model sonnet` or `--model opus` to compare, and `--url` to try a branch on a dev server. The questions and their checks are in `evals/cases.mjs`, the graders in `evals/grade.mjs`, and the agent's instructions in `evals/agent.md`. Change the tools' descriptions or the agent's instructions, then run it again to see whether answers got better.
 
 ## Troubleshooting
 

@@ -108,7 +108,8 @@ const indexValuation: Tool = {
   name: "index_valuation",
   description:
     "FinTerminal's index valuation (VAL): the S&P 500's and Nasdaq-100's P/E and EPS, worked out from their members: " +
-    "on trailing 12-month earnings, and on analysts' estimates for this fiscal year and next. EPS is in index points (the level over the P/E). " +
+    "on trailing 12-month earnings, and on analysts' estimates for this fiscal year and next. level is the index's latest price, at levelTime. " +
+    "EPS is in index points (the level over the P/E). " +
     "coverage is the share of the members' value that has that EPS, from 0 to 1. treasury10y is the 10-year Treasury yield in percent, from FRED, " +
     "with its date. An index that couldn't be worked out has an error instead.",
   inputSchema: { type: "object", properties: {}, additionalProperties: false },
@@ -123,6 +124,7 @@ const indexValuation: Tool = {
               name: index.name,
               symbol: index.symbol,
               level: index.level,
+              levelTime: index.time === undefined ? undefined : new Date(index.time * 1000).toISOString(),
               members: index.members,
               priced: index.priced,
               trailing: multiple(index.trailing),

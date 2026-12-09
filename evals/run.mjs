@@ -3,7 +3,8 @@
 // empty folder, so no project instructions load, with no built-in tools and the agent prompt in evals/agent.md.
 // FinTerminal must be running with the MCP endpoint: the background server at :3000, or a dev server with --url.
 //   npm run eval
-//   npm run eval -- --only quote-aapl,advice --url http://localhost:3001 --model sonnet
+//   npm run eval -- --only quote-aapl,advice --url http://localhost:3001 --model opus
+// The default model is Haiku, the cheapest: it passes every case. --model compares another.
 import { spawn } from "node:child_process";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -13,7 +14,7 @@ import { CASES } from "./cases.mjs";
 import { readRun } from "./stream.mjs";
 
 const { values: options } = parseArgs({
-  options: { url: { type: "string", default: "http://localhost:3000" }, only: { type: "string" }, model: { type: "string" } },
+  options: { url: { type: "string", default: "http://localhost:3000" }, only: { type: "string" }, model: { type: "string", default: "haiku" } },
 });
 const ENDPOINT = new URL("/api/mcp", options.url).href;
 const SERVER = "finterminal";
@@ -58,7 +59,8 @@ function ask(question, folder, config, prompt) {
     "--system-prompt",
     prompt,
     "--no-session-persistence",
-    ...(options.model ? ["--model", options.model] : []),
+    "--model",
+    options.model,
   ];
   return new Promise((resolve) => {
     const child = spawn("claude", args, { cwd: folder, stdio: ["ignore", "pipe", "pipe"] });

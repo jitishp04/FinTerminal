@@ -37,8 +37,9 @@ export async function loadValuation(): Promise<Valuation> {
     INDICES.map(async ({ name, symbol, members }): Promise<IndexValuation | IndexFailure> => {
       try {
         const list = await members();
-        const level = levels.find((quote) => quote.symbol === symbol)?.price;
-        return valueIndex({ name, symbol }, list, await yahoo.memberEarnings(list), level);
+        const quote = levels.find((each) => each.symbol === symbol);
+        const valued = valueIndex({ name, symbol }, list, await yahoo.memberEarnings(list), quote?.price);
+        return quote?.time === undefined ? valued : { ...valued, time: quote.time };
       } catch (error) {
         return { name, symbol, error: error instanceof ApiError ? error.message : "The data source failed. Try again shortly." };
       }

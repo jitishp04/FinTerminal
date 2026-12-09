@@ -77,13 +77,14 @@ describe("thesis_check", () => {
 });
 
 describe("index_valuation", () => {
-  it("rounds the multiples, keeps an index's error, and dates the Treasury yield", async () => {
+  it("rounds the multiples, times the level, keeps an index's error, and dates the Treasury yield", async () => {
     vi.mocked(loadValuation).mockResolvedValue({
       indices: [
         {
           name: "S&P 500",
           symbol: "^GSPC",
           level: 6000,
+          time: 1_765_000_000,
           members: 503,
           priced: 500,
           trailing: { pe: 24.123456, eps: 248.7654, coverage: 0.98765 },
@@ -97,7 +98,7 @@ describe("index_valuation", () => {
     });
     expect(await tool("index_valuation").run({})).toMatchObject({
       indices: [
-        { name: "S&P 500", trailing: { pe: 24.12, eps: 248.77, coverage: 0.988 }, nextYear: { coverage: 0 }, medianNextYearPe: 18.04 },
+        { name: "S&P 500", level: 6000, levelTime: "2025-12-06T05:46:40.000Z", trailing: { pe: 24.12, eps: 248.77, coverage: 0.988 }, nextYear: { coverage: 0 }, medianNextYearPe: 18.04 },
         { name: "Nasdaq-100", error: "Nasdaq isn't responding" },
       ],
       treasury10y: { percent: 4.12, date: "2026-12-04" },

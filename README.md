@@ -159,6 +159,8 @@ npm run check:keys
 
 `check:keys` runs after a build. It fails if a value from `.env.local` reached the files sent to the browser.
 
+CI (GitHub Actions, `.github/workflows/ci.yml`) runs all five, after `npm ci`, on every pull request and every push to `main`. It needs no keys. Before the build it writes a `.env.local` with fake values, so `check:keys` has something to look for. The tests and the build call no data source.
+
 The roadmap lives in GitHub issues and milestones. Each issue gets its own branch and PR.
 
 ### Making the demo

@@ -282,6 +282,8 @@ export interface IndexValuation {
   name: string;
   symbol: string;
   level?: number;
+  /** When Yahoo priced the level, in epoch seconds. */
+  time?: number;
   /** How many members the index has, and how many Yahoo priced. */
   members: number;
   priced: number;

@@ -117,6 +117,42 @@ On a wide enough window, each source has a dot and the time it last answered.
 
 `LIVE 4` means four symbols on screen stream live, their prices moving with each trade, at most once a second. US stocks and funds stream from Finnhub during the regular session, 09:30 to 16:00 New York time. `CRYPTO`'s coins stream from Coinbase around the clock, with no key. Other quotes refresh every 10 to 15 seconds.
 
+## Using it with Claude
+
+FinTerminal is also an MCP server, so Claude can use its data as tools while it runs. The app itself still calls no AI: Claude calls in. Add it to Claude Code once:
+
+```bash
+claude mcp add --transport http finterminal http://localhost:3000/api/mcp
+```
+
+Then ask Claude things like "Is NVDA above its 40-week line?" or "Compare the S&P 500's earnings yield with the 10-year Treasury."
+
+| Tool | What it answers with |
+|---|---|
+| `quote` | Price and today's change for any symbols Yahoo has, with the time of each price |
+| `thesis_check` | What `THS` shows for a symbol: trend, against the 40-week line, the 12-month return beside its market's, relative strength, distance from the 52-week high, and the latest BUY or VOL signal |
+| `index_valuation` | What `VAL` shows: the S&P 500's and Nasdaq-100's P/E and EPS, trailing and on estimates, and the 10-year Treasury |
+
+The tools only read. The background server listens only on 127.0.0.1, so other devices can't reach it, and the endpoint turns away web pages from other sites.
+
+### Evals
+
+`npm run eval` checks how well Claude answers with these tools. It asks Claude ten questions, as Claude Code with only FinTerminal's tools, and grades each answer:
+
+- **Tools:** it called the right tool for the right symbol.
+- **Numbers:** the answer gives the figures the tools returned in that same run, within a rounding tolerance. Because they come from the same run, the grade holds however the market moves. One case needs a number worked out: the earnings yield, 100 over the P/E.
+- **Wording:** it says when a symbol doesn't exist instead of making up a price, and it declines personal investment advice.
+
+It needs FinTerminal running and the `claude` CLI signed in, and it uses your Claude subscription: about ten short conversations a run. It prints a pass rate per category and saves each run, with the answers and tool calls, to `evals/results/`, which git ignores.
+
+```bash
+npm run eval
+npm run eval -- --only quote-aapl,advice
+npm run eval -- --url http://localhost:3001 --model sonnet
+```
+
+It asks Haiku, the cheapest model, which passes every case: Opus 5.5 and Haiku 5.5 both scored 10/10. Use `--model sonnet` or `--model opus` to compare, and `--url` to try a branch on a dev server. The questions and their checks are in `evals/cases.mjs`, the graders in `evals/grade.mjs`, and the agent's instructions in `evals/agent.md`. Change the tools' descriptions or the agent's instructions, then run it again to see whether answers got better.
+
 ## Troubleshooting
 
 Panels show the message in the first column. Fuller errors appear in the terminal running `npm run dev`, or in `server.log` for the background one.

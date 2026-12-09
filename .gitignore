@@ -28,3 +28,6 @@ Thumbs.db
 # the demo video and its clips are made by `npm run demo`; the MP4 goes into the README through GitHub
 /docs/demo.mp4
 /demo/public/clips/
+
+# eval runs from `npm run eval`: answers and tool results, kept locally
+/evals/results/

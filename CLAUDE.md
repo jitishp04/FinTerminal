@@ -6,7 +6,7 @@ A Bloomberg-style market terminal that runs locally on one PC. Every data source
 - **Free data only.** Never add a paid API, a paid tier, or a source that needs a credit card. Free-key tiers (FRED, Finnhub) are fine.
 - **Never deployed.** The app runs at localhost for personal use, on the user's PC or inside a cloud session's VM. It is never hosted publicly. (Yahoo Finance is unofficial and limited to personal use.)
 - **Secrets stay in `.env.local`** (gitignored). Read keys only in server code (`src/app/api/**`, `src/lib/providers/**`). Never expose them to the client bundle, and never commit them.
-- **No in-app LLM calls.** The Claude subscription does not cover API usage.
+- **No in-app LLM calls.** The Claude subscription does not cover API usage. Claude calling in is fine: `/api/mcp` serves FinTerminal's data as MCP tools, and `npm run eval` runs Claude Code (`claude -p`) on the subscription.
 
 ## How we work
 - Follow the `karpathy-guidelines` skill on every code change: think before coding, keep it simple, make surgical changes, define verifiable goals.
@@ -34,8 +34,11 @@ src/app/api/*/route.ts           server routes; the only place that calls data p
 src/lib/providers/*.ts           one adapter per source → normalized types in src/lib/types.ts
 src/lib/cache.ts                 in-memory TTL cache + in-flight dedupe
 src/lib/commands.ts              parses "AAPL GP" → { symbol, fn, args }
+src/lib/mcp.ts, mcpTools.ts      the MCP server at /api/mcp (Streamable HTTP, stateless, tools only) and its read-only tools
+src/lib/load.ts                  THS's and VAL's data loading, shared by their routes and the MCP tools
 src/components/functions/*.tsx   one component per function code
 scripts/service.mjs              `npm run service`: serves `main` in the background from Windows sign-in
+evals/                           `npm run eval`: questions for Claude with the MCP tools (cases.mjs), graders, agent prompt
 demo/                            the README's demo video in Remotion (copy in features.ts); scripts/demo.mjs shoots its clips
 ```
 
@@ -61,5 +64,6 @@ demo/                            the README's demo video in Remotion (copy in fe
 - `npm run build` / `npm run lint` / `npm run typecheck` (runs `next typegen` first: route types like `LayoutProps` are generated)
 - `npm run check:keys`: after a build, fails if a value from `.env.local` reached the files sent to the browser (`.next/static`, and the prerendered `.html`/`.rsc`/`.body`/`.meta` under `.next/server`)
 - CI (`.github/workflows/ci.yml`, GitHub Actions) runs `npm ci`, lint, typecheck, test, build and `check:keys` on every PR and push to `main`, with no secrets: it writes a `.env.local` of fake canary keys before the build. Keep tests and the build off the network (stub `fetch`), so CI never depends on live data
+- `npm run eval`: with FinTerminal running, asks Claude Code (headless, signed in, on the subscription) each question in `evals/cases.mjs` with only the MCP tools, and grades the answers against the tools' results from the same run. `--only <ids>`, `--url http://localhost:3001` for a dev server, `--model` (default `haiku`, which passes every case; `opus` and `sonnet` to compare). Runs go to `evals/results/` (gitignored). It spends subscription usage, so it is not in CI
 - `npm run demo`: with `npm start` running, shoots clips of the app (`scripts/demo.mjs`) and renders the demo with Remotion (`demo/Demo.tsx`) to `docs/demo.mp4`; the MP4 and clips are not committed. `npm run demo:studio` previews it, `-- --render-only` skips the shoot
 - `FAIL_SOURCES=yahoo,sec,fred,finnhub,coinbase,cboe` in `.env.local` forces sources to fail, to try out the panels' failure states

@@ -10,6 +10,7 @@
     "test": "vitest run",
     "typecheck": "next typegen && tsc --noEmit",
     "check:keys": "node scripts/check-keys.mjs",
+    "eval": "node evals/run.mjs",
     "service": "node scripts/service.mjs",
     "demo": "node scripts/demo.mjs",
     "demo:studio": "remotion studio demo/index.ts --public-dir=demo/public --port=3100"

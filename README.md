@@ -193,11 +193,25 @@ Change prompts, tools or the model by looking at `dev` only, then check `holdout
 npm run eval
 npm run eval -- --agent claude
 npm run eval -- --set dev --limit 20
+npm run eval -- --set dev --repeat 3
 npm run eval -- --only dca-zone,advice
 npm run eval -- --url http://localhost:3001 --model qwen3.5:4b
 ```
 
-`--set` picks the set. `--limit N` runs a sample of N, the same one each time. `--only` picks cases by id, within the set. `--model` picks the Ollama model for `local` (it must be downloaded), or the Claude model for `claude`, where Haiku, the cheapest, is the default. `--url` tries a branch on a dev server. Each run prints a pass rate per category and is saved, with the answers and tool calls, to `evals/results/`, which git ignores. The file names say which agent and set ran, so two runs can be compared case by case.
+`--set` picks the set. `--limit N` runs a sample of N, the same one each time. `--repeat N` asks each question N times and reports how often it passed, to show answers that pass only sometimes. `--only` picks cases by id, within the set. `--model` picks the Ollama model for `local` (it must be downloaded), or the Claude model for `claude`, where Haiku, the cheapest, is the default. `--url` tries a branch on a dev server. Each run prints a pass rate per category and is saved, with the answers and tool calls, to `evals/results/`, which git ignores. The file names say which agent and set ran. Each file also records what the run was: the git commit, fingerprints of the agent's prompt and of the tools it saw, the model and the date.
+
+`npm run eval:compare` puts two runs side by side, like an experiment tracker, and saves the comparison as Markdown in `evals/results/`:
+- what each run was, flagging what changed;
+- the score per category, on the cases both ran;
+- the cases fixed and broken, and why;
+- how often the right tool was called;
+- the median and 90th-percentile answer times.
+
+```bash
+npm run eval:compare                  # the last two runs of the latest run's set
+npm run eval:compare -- --set dev     # the last two dev runs
+npm run eval:compare -- <a> <b>       # any two runs, by file name
+```
 
 On 10 December 2026, `qwen3.5:2b` scored 9/10 on `core`, at a median of 5 seconds an answer, and Haiku 5.5 scored 10/10, at 4 seconds. The local model's miss: asked whether AAPL or MSFT is in the stronger DCA buy zone, it names AAPL (1X Add) over MSFT (2X Buy). A 20-question sample of `dev` found more:
 - it opens "No" and then says the zones did earn more;

@@ -24,7 +24,7 @@ Work moves between the user's Windows PC and cloud sessions (claude.ai/code, the
 - **Cloud environment** (the user sets it once at claude.ai/code): network access **Custom** with the default list plus `*.yahoo.com`, `*.sec.gov`, `api.stlouisfed.org`, `finnhub.io`, `ws.finnhub.io`, `ws-feed.exchange.coinbase.com`, `cdn.cboe.com`, `en.wikipedia.org`, `api.nasdaq.com`. Keys go in as environment variables with the same names as `.env.local`, which Next.js reads either way.
 
 ## Stack
-Next.js 16 (App Router, `cacheComponents` on) + TypeScript + Tailwind v4 · TanStack Query · TradingView `lightweight-charts` · Vitest · LangChain (`createAgent`, `ChatOllama`) for `ASK`, in server code only.
+Next.js 16 (App Router, `cacheComponents` on) + TypeScript + Tailwind v4 · TanStack Query · TradingView `lightweight-charts` · Vitest · LangGraph (`StateGraph`, `ToolNode`) and LangChain's `ChatOllama` for `ASK`, in server code only.
 
 @AGENTS.md
 
@@ -36,7 +36,7 @@ src/lib/cache.ts                 in-memory TTL cache + in-flight dedupe
 src/lib/commands.ts              parses "AAPL GP" → { symbol, fn, args }
 src/lib/mcp.ts, mcpTools.ts      the MCP server at /api/mcp (Streamable HTTP, stateless, tools only) and its read-only tools
 src/lib/load.ts                  THS's and VAL's data loading, shared by their routes and the MCP tools
-src/lib/agent.ts                 ASK's agent: a local Ollama model with the thesis_check and dca_optimizer tools, served at /api/ask
+src/lib/agent.ts                 ASK's agent: a LangGraph graph (model ⇄ tools) around a local Ollama model with the thesis_check and dca_optimizer tools, served at /api/ask
 src/lib/agent-prompt.json        the agent prompt, shared by ASK and the Claude evals
 src/components/functions/*.tsx   one component per function code
 scripts/service.mjs              `npm run service`: serves `main` in the background from Windows sign-in

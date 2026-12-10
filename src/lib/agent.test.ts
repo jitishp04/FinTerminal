@@ -1,7 +1,7 @@
 import { AIMessage, FakeToolCallingModel } from "langchain";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "./api";
-import { ask, ASK_TOOLS, plain, serveAsk, systemPrompt, warm } from "./agent";
+import { ask, askGraph, ASK_TOOLS, plain, serveAsk, systemPrompt, warm } from "./agent";
 import { health, resetHealth } from "./providers/health";
 import { type AskAnswer, MAX_QUESTION } from "./types";
 
@@ -93,6 +93,35 @@ describe("the agent's setup", () => {
 
   it("keeps every LangChain and LangSmith tracing switch off, so nothing leaves the PC", () => {
     for (const name of ["LANGSMITH_TRACING", "LANGSMITH_TRACING_V2", "LANGCHAIN_TRACING", "LANGCHAIN_TRACING_V2"]) expect(process.env[name]).toBe("false");
+  });
+});
+
+describe("askGraph", () => {
+  it("runs the model, the tools it asks for, and the model again, until it answers", () => {
+    const { nodes, edges } = askGraph(callsThenAnswers(), [], "Instructions").getGraph();
+    expect(Object.keys(nodes).sort()).toEqual(["__end__", "__start__", "model", "tools"]);
+    expect(edges.map(({ source, target, conditional }) => `${source} ${conditional ? "-?->" : "-->"} ${target}`).sort()).toEqual([
+      "__start__ --> model",
+      "model -?-> __end__",
+      "model -?-> tools",
+      "tools --> model",
+    ]);
+  });
+
+  it("hands the model the question's signal, so cancelling it stops Ollama's answer too", async () => {
+    const page = new AbortController();
+    const seen: (boolean | undefined)[] = [];
+    const chat = new ScriptedModel(() => new AIMessage("Hi"));
+    // While the model answers, the page closes: the signal the model was given must abort with it.
+    vi.spyOn(chat, "_generate").mockImplementation(async (...args: unknown[]) => {
+      const { signal } = args[1] as { signal?: AbortSignal };
+      seen.push(signal?.aborted);
+      page.abort();
+      seen.push(signal?.aborted);
+      return { generations: [{ text: "Hi", message: new AIMessage("Hi") }] };
+    });
+    await expect(ask("Hi", { chat, signal: page.signal })).rejects.toMatchObject({ status: 499 });
+    expect(seen).toEqual([false, true]);
   });
 });
 

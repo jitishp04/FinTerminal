@@ -1,9 +1,13 @@
 // ASK's agent: a small model on this PC, run by Ollama, answering with FinTerminal's thesis_check and dca_optimizer
-// tools through LangChain's createAgent. Server code only. Nothing leaves the PC: the model is local, and LangChain's
+// tools, as a LangGraph graph (askGraph). Server code only. Nothing leaves the PC: the model is local, and LangChain's
 // LangSmith tracing is forced off below.
 import type { BaseChatModel } from "@langchain/core/language_models/chat_models";
+import { SystemMessage } from "@langchain/core/messages";
+import type { StructuredToolInterface } from "@langchain/core/tools";
+import { END, MessagesAnnotation, START, StateGraph } from "@langchain/langgraph";
+import { ToolNode, toolsCondition } from "@langchain/langgraph/prebuilt";
 import { ChatOllama } from "@langchain/ollama";
-import { createAgent, tool } from "langchain";
+import { tool } from "langchain";
 import PROMPT from "./agent-prompt.json";
 import { ApiError, respond } from "./api";
 import { isLocalOrigin, runTool, type Tool } from "./mcp";
@@ -59,6 +63,28 @@ function ollama(model: string): ChatOllama {
   return new ChatOllama({ model, baseUrl: url, temperature: 0, think: false, numCtx: NUM_CTX, numGpu });
 }
 
+/**
+ * ASK's graph: the model answers, or asks for tools; the tools run and hand their results back to the model; it ends
+ * when the model answers without asking for one.
+ *
+ *     START → model ⇄ tools
+ *               ↓
+ *              END
+ *
+ * The run's config reaches the model, so cancelling the question cancels Ollama's answer too.
+ */
+export function askGraph(chat: BaseChatModel, tools: StructuredToolInterface[], instructions: string) {
+  if (!chat.bindTools) throw new Error("ASK needs a chat model that can call tools.");
+  const model = chat.bindTools(tools);
+  return new StateGraph(MessagesAnnotation)
+    .addNode("model", async ({ messages }, config) => ({ messages: [await model.invoke([new SystemMessage(instructions), ...messages], config)] }))
+    .addNode("tools", new ToolNode(tools))
+    .addEdge(START, "model")
+    .addConditionalEdges("model", toolsCondition, ["tools", END])
+    .addEdge("tools", "model")
+    .compile();
+}
+
 /** An Ollama model name, e.g. `qwen3.5:2b` or `library/qwen3.5:4b`. */
 const MODEL_NAME = /^[\w.:/-]{1,100}$/;
 /** Ollama's cloud models, e.g. `gpt-oss:120b-cloud`, which run on ollama.com rather than this PC. */
@@ -103,12 +129,12 @@ export async function ask(
   if (CLOUD.test(model)) throw new ApiError(400, `${model} runs on ollama.com, not this PC. ASK only uses local models.`);
   const started = Date.now();
   const calls: AskCall[] = [];
-  const agent = createAgent({ model: chat ?? ollama(model), tools: ASK_TOOLS.map((each) => asLangChain(each, calls)), systemPrompt: systemPrompt() });
+  const graph = askGraph(chat ?? ollama(model), ASK_TOOLS.map((each) => asLangChain(each, calls)), systemPrompt());
   const timeout = AbortSignal.timeout(TIMEOUT_MS);
   // Only an Ollama that can't be reached counts against it in the status bar. Any other failure means it answered.
   const outcome = await tracked("ollama", async () => {
     try {
-      const { messages } = await agent.invoke(
+      const { messages } = await graph.invoke(
         { messages: [{ role: "user", content: question }] },
         { recursionLimit: MAX_STEPS, signal: signal ? AbortSignal.any([signal, timeout]) : timeout },
       );

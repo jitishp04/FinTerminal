@@ -75,7 +75,7 @@ describe("yearReturns", () => {
 });
 
 describe("opening", () => {
-  it("drops leading markdown, and the bullet ASK writes for one", () => {
+  it("drops leading markdown and bullets", () => {
     expect(opening("**No** — it lagged")).toMatch(/^No/);
     expect(opening("## Yes")).toBe("Yes");
     expect(opening("• No, KO lagged")).toMatch(/^No\b/);

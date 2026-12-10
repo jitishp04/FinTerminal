@@ -6,7 +6,7 @@ A Bloomberg-style market terminal that runs locally on one PC. Every data source
 - **Free data only.** Never add a paid API, a paid tier, or a source that needs a credit card. Free-key tiers (FRED, Finnhub) are fine.
 - **Never deployed.** The app runs at localhost for personal use, on the user's PC or inside a cloud session's VM. It is never hosted publicly. (Yahoo Finance is unofficial and limited to personal use.)
 - **Secrets stay in `.env.local`** (gitignored). Read keys only in server code (`src/app/api/**`, `src/lib/providers/**`). Never expose them to the client bundle, and never commit them.
-- **In-app AI runs locally, never on a paid API.** `ASK` asks a small model through Ollama on this PC: free, and nothing leaves it. The Claude subscription does not cover API usage, so the app never calls Claude or any hosted model. Claude calling in is fine: `/api/mcp` serves FinTerminal's data as MCP tools, and `npm run eval` runs Claude Code (`claude -p`) on the subscription.
+- **No AI calls from the app.** The Claude subscription does not cover API usage, so the app never calls Claude or any hosted model. Claude calls in instead: `/api/mcp` serves FinTerminal's data as MCP tools, and `npm run eval` runs Claude Code (`claude -p`) on the subscription.
 
 ## How we work
 - Follow the `karpathy-guidelines` skill on every code change: think before coding, keep it simple, make surgical changes, define verifiable goals.
@@ -24,7 +24,7 @@ Work moves between the user's Windows PC and cloud sessions (claude.ai/code, the
 - **Cloud environment** (the user sets it once at claude.ai/code): network access **Custom** with the default list plus `*.yahoo.com`, `*.sec.gov`, `api.stlouisfed.org`, `finnhub.io`, `ws.finnhub.io`, `ws-feed.exchange.coinbase.com`, `cdn.cboe.com`, `en.wikipedia.org`, `api.nasdaq.com`. Keys go in as environment variables with the same names as `.env.local`, which Next.js reads either way.
 
 ## Stack
-Next.js 16 (App Router, `cacheComponents` on) + TypeScript + Tailwind v4 · TanStack Query · TradingView `lightweight-charts` · Vitest · LangGraph (`StateGraph`, `ToolNode`) and LangChain's `ChatOllama` for `ASK`, in server code only.
+Next.js 16 (App Router, `cacheComponents` on) + TypeScript + Tailwind v4 · TanStack Query · TradingView `lightweight-charts` · Vitest.
 
 @AGENTS.md
 
@@ -36,11 +36,9 @@ src/lib/cache.ts                 in-memory TTL cache + in-flight dedupe
 src/lib/commands.ts              parses "AAPL GP" → { symbol, fn, args }
 src/lib/mcp.ts, mcpTools.ts      the MCP server at /api/mcp (Streamable HTTP, stateless, tools only) and its read-only tools
 src/lib/load.ts                  THS's and VAL's data loading, shared by their routes and the MCP tools
-src/lib/agent.ts                 ASK's agent: a LangGraph graph (model ⇄ tools) around a local Ollama model with the thesis_check and dca_optimizer tools, served at /api/ask
-src/lib/agent-prompt.json        the agent prompt, shared by ASK and the Claude evals
 src/components/functions/*.tsx   one component per function code
 scripts/service.mjs              `npm run service`: serves `main` in the background from Windows sign-in
-evals/                           `npm run eval`: questions for ASK's local model or for Claude (cases.mjs, templates.mjs), graders, both agents' runners, run comparisons (compare.mjs) and baselines (baseline.mjs, baselines/, BASELINES.md)
+evals/                           `npm run eval`: questions for Claude through MCP (cases.mjs, templates.mjs), its prompt (agent-prompt.json), graders, the runner, run comparisons (compare.mjs) and baselines (baseline.mjs, baselines/, BASELINES.md)
 demo/                            the README's demo video in Remotion (copy in features.ts); scripts/demo.mjs shoots its clips
 ```
 
@@ -55,10 +53,9 @@ demo/                            the README's demo video in Remotion (copy in fe
 | Index members (`VAL`) | Wikipedia's S&P 500 list (API, with a User-Agent naming the app) and Nasdaq's Nasdaq-100 list API | none |
 | Financial statements, filings, insider Form 4s | SEC EDGAR (≤10 req/s) | `SEC_USER_AGENT` (required contact header) |
 | Macro series, Treasury yield curve | FRED | `FRED_API_KEY` |
-| Answers in `ASK` | A local model (`qwen3.5:2b` by default) through Ollama at `127.0.0.1:11434`, which the user installs and runs | none (`OLLAMA_MODEL`, `OLLAMA_URL`, `OLLAMA_NUM_GPU` optional) |
 
 ## Function codes
-`<SYM> GP` chart · `<SYM> DES` description · `<SYM> FA` financials · `<SYM> CF` filings · `<SYM> INS` insiders · `<SYM> DCA` DCA optimizer · `<SYM> DCF` DCF valuation · `<SYM> THS` thesis check · `<SYM> OMON` options chain · `W` watchlist · `WEI` world indices · `SECT` sectors · `ROT` sector rotation · `VAL` index valuation · `MOST` movers · `EQS` stock screener · `N` / `<SYM> N` news · `FX` currencies · `CRYPTO` crypto · `CMDTY` commodities · `ECO [FRED_ID]` macro · `CURV` yield curve · `ASK` ask about THS and DCA · `HELP`
+`<SYM> GP` chart · `<SYM> DES` description · `<SYM> FA` financials · `<SYM> CF` filings · `<SYM> INS` insiders · `<SYM> DCA` DCA optimizer · `<SYM> DCF` DCF valuation · `<SYM> THS` thesis check · `<SYM> OMON` options chain · `W` watchlist · `WEI` world indices · `SECT` sectors · `ROT` sector rotation · `VAL` index valuation · `MOST` movers · `EQS` stock screener · `N` / `<SYM> N` news · `FX` currencies · `CRYPTO` crypto · `CMDTY` commodities · `ECO [FRED_ID]` macro · `CURV` yield curve · `HELP`
 
 ## Commands
 - `npm run dev`: start at http://localhost:3000, or 3001 while the background server holds 3000
@@ -67,6 +64,6 @@ demo/                            the README's demo video in Remotion (copy in fe
 - `npm run build` / `npm run lint` / `npm run typecheck` (runs `next typegen` first: route types like `LayoutProps` are generated)
 - `npm run check:keys`: after a build, fails if a value from `.env.local` reached the files sent to the browser (`.next/static`, and the prerendered `.html`/`.rsc`/`.body`/`.meta` under `.next/server`)
 - CI (`.github/workflows/ci.yml`, GitHub Actions) runs `npm ci`, lint, typecheck, test, build and `check:keys` on every PR and push to `main`, with no secrets: it writes a `.env.local` of fake canary keys before the build. Keep tests and the build off the network (stub `fetch`), so CI never depends on live data
-- `npm run eval`: with FinTerminal running, asks an agent each question in a set and grades the answers against the tools' results from the same run. `--set core` (default, ten hand-written questions in `evals/cases.mjs`), or `dev` and `holdout`, generated in `evals/templates.mjs`: tune on `dev` only, and judge on `holdout`, whose symbols or wordings `dev` never has. `--limit N` runs the same sample each time, and `--repeat N` asks each case N times for a pass rate. Results record the commit, prompt and tools fingerprints, model and date; `npm run eval:compare [a] [b]` puts two runs side by side (scores per category, cases fixed and broken, tool calls, latency). Baselines (`evals/baselines/`, listed in `evals/BASELINES.md`, saved with `npm run eval:baseline -- <results file> <name>`) are the scores to beat: `--baseline <name>` fails a run more than `--margin` (5) points below one. Before merging a change to ASK's prompt, tools or model, run `--set holdout --baseline qwen3.5-2b-holdout`; CI can't, as it needs the model and live data. `--agent local` (default) asks ASK's local model through `/api/ask`, free, starting `ollama serve` for the run if needed; `--agent claude` asks Claude Code (headless, signed in, on the subscription) with only the MCP tools. `--only <ids>`, `--url http://localhost:3001` for a dev server, `--model` (an Ollama model for local; for claude, default `haiku`, which passes every case). Runs go to `evals/results/` (gitignored), named by agent. Claude runs spend subscription usage, so evals are not in CI
+- `npm run eval`: with FinTerminal running, asks Claude Code (headless, signed in, on the subscription, with only the MCP tools) each question in a set and grades the answers against the tools' results from the same run. `--set core` (default, ten hand-written questions in `evals/cases.mjs`), or `dev` and `holdout`, generated in `evals/templates.mjs`: tune on `dev` only, and judge on `holdout`, whose symbols or wordings `dev` never has. `--limit N` runs the same sample each time, and `--repeat N` asks each case N times for a pass rate. Results record the commit, prompt and tools fingerprints, model and date; `npm run eval:compare [a] [b]` puts two runs side by side (scores per category, cases fixed and broken, tool calls, latency). Baselines (`evals/baselines/`, listed in `evals/BASELINES.md`, saved with `npm run eval:baseline -- <results file> <name>`) are the scores to beat: `--baseline <name>` fails a run more than `--margin` (5) points below one. Before merging a change to the MCP tools' descriptions or the eval prompt, run `--set holdout --baseline haiku-holdout`; CI can't, as it needs Claude and live data. `--only <ids>`, `--url http://localhost:3001` for a dev server, `--model` (default `haiku`, which passes every case). Runs go to `evals/results/` (gitignored), named by set. Runs spend subscription usage, so evals are not in CI
 - `npm run demo`: with `npm start` running, shoots clips of the app (`scripts/demo.mjs`) and renders the demo with Remotion (`demo/Demo.tsx`) to `docs/demo.mp4`; the MP4 and clips are not committed. `npm run demo:studio` previews it, `-- --render-only` skips the shoot
-- `FAIL_SOURCES=yahoo,sec,fred,finnhub,coinbase,cboe,ollama` in `.env.local` forces sources to fail, to try out the panels' failure states
+- `FAIL_SOURCES=yahoo,sec,fred,finnhub,coinbase,cboe` in `.env.local` forces sources to fail, to try out the panels' failure states

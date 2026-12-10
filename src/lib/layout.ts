@@ -59,6 +59,19 @@ export function serializeLayout(layout: Layout): string {
   });
 }
 
+/**
+ * Functions FinTerminal no longer has, as a layout saved before stored them. Without this, "ASK" would read as a
+ * ticker and open its chart. A ticker of that name is stored with its function, e.g. "ASK GP", so it isn't caught.
+ */
+const RETIRED = new Set(["ASK"]);
+
+/** A stored panel or history entry as a command, or null if it doesn't parse or names a retired function. */
+function restore(stored: unknown): Command | null {
+  if (typeof stored !== "string" || RETIRED.has(stored.trim().toUpperCase())) return null;
+  const result = parseCommand(stored);
+  return result.ok ? result.command : null;
+}
+
 /** Parses a stored layout. Anything malformed falls back to the default, slot by slot, and a history entry that doesn't parse is dropped. */
 export function parseLayout(raw: string | null): Layout {
   let data: unknown;
@@ -69,10 +82,7 @@ export function parseLayout(raw: string | null): Layout {
   }
   if (!isRecord(data) || !Array.isArray(data.panels) || data.panels.length !== PANEL_COUNT) return DEFAULT_LAYOUT;
 
-  const panels = data.panels.map((stored, i) => {
-    const result = typeof stored === "string" ? parseCommand(stored) : null;
-    return result?.ok ? result.command : DEFAULT_LAYOUT.panels[i];
-  });
+  const panels = data.panels.map((stored, i) => restore(stored) ?? DEFAULT_LAYOUT.panels[i]);
   const f = data.focused;
   const focused = typeof f === "number" && Number.isInteger(f) && f >= 0 && f < PANEL_COUNT ? f : 0;
   // Saved before panels had a history, or damaged: start each panel's afresh.
@@ -82,8 +92,8 @@ export function parseLayout(raw: string | null): Layout {
     if (!Array.isArray(past)) return [];
     return past
       .flatMap((entry) => {
-        const result = typeof entry === "string" ? parseCommand(entry) : null;
-        return result?.ok ? [result.command] : [];
+        const command = restore(entry);
+        return command ? [command] : [];
       })
       .slice(-HISTORY_LIMIT);
   });

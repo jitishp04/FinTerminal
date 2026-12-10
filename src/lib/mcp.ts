@@ -58,7 +58,6 @@ export async function handle(message: unknown, tools: Tool[]): Promise<object | 
 
 /**
  * Runs a tool for a model: its answer as JSON text, or a failure's message, so the model can say what went wrong.
- * MCP and ASK both call tools this way.
  */
 export async function runTool(tool: Tool, args: Record<string, unknown>): Promise<{ output: unknown; text: string; isError: boolean }> {
   try {

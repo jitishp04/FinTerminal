@@ -91,7 +91,6 @@ Type anywhere to search, then press Enter to open the result in the focused pane
 | `ECO` | US economic indicators |
 | `ECO <FRED_ID>` | Any FRED series, for example `ECO UNRATE` |
 | `CURV` | Treasury yield curve |
-| `ASK` | Ask a small AI on this PC about a thesis check or a DCA zone: see [Using ASK](#using-ask) |
 | `HELP` | Everything, with examples |
 
 | Key | Action |
@@ -117,46 +116,6 @@ On a wide enough window, each source has a dot and the time it last answered.
 | Hollow, `NO KEY` | It needs a setting in `.env.local` |
 
 `LIVE 4` means four symbols on screen stream live, their prices moving with each trade, at most once a second. US stocks and funds stream from Finnhub during the regular session, 09:30 to 16:00 New York time. `CRYPTO`'s coins stream from Coinbase around the clock, with no key. Other quotes refresh every 10 to 15 seconds.
-
-## Using ASK
-
-`ASK` answers questions about the thesis check and the DCA optimizer, such as "Is NVDA above its 40-week line, and what's its DCA zone?" A small AI model answers on your PC, from the same data as the `THS` and `DCA` panels. Nothing leaves your PC, and it costs nothing.
-
-Set it up once:
-
-1. Install [Ollama](https://ollama.com), which runs the model. On Windows: `winget install --id Ollama.Ollama -e`, about a 2 GB download. It starts whenever you sign in.
-2. Download the model, 2.7 GB: `ollama pull qwen3.5:2b`.
-
-Then type `ASK`, and type a question or pick an example. Each answer lists the tools it used, such as `thesis_check(NVDA)`. Click one to open that panel, and Backspace brings the answer back.
-
-**Speed.** With a 4 GB NVIDIA laptop GPU, an answer takes 2 to 10 seconds. Opening `ASK` loads the model, so it's ready by the time you've typed a question. Loading takes about 8 seconds, or a few minutes after you turn the PC on, and a question asked sooner waits for the rest.
-
-**Memory.** Ollama frees the model's memory 5 minutes after the last question, or after you open `ASK` if you ask nothing. To stop Ollama, quit it from its icon by the clock. To keep it from starting at sign-in, turn it off in Settings > Apps > Startup. ASK then says how to start it again, and the rest of FinTerminal works as before.
-
-**How good it is.** On the eval's 61 held-out questions about THS and DCA, it answers 87% correctly, and Claude Haiku answers all of them (see [Evals](#evals)). It's small and can be wrong: it has named the weaker of two DCA zones as the stronger buy, and it doesn't always decline to say what you should buy. Check its figures in the panels it links to. It isn't investment advice.
-
-All the settings are optional, in `.env.local`:
-
-| Setting | Default | What it changes |
-|---|---|---|
-| `OLLAMA_MODEL` | `qwen3.5:2b` | The model. A bigger one, such as `qwen3.5:4b` (3.3 GB), may answer better if your GPU has the memory. Download it with `ollama pull` first. Ollama's cloud models (`…-cloud`) run on ollama.com, so ASK refuses them. |
-| `OLLAMA_URL` | `http://127.0.0.1:11434` | Where Ollama listens |
-| `OLLAMA_NUM_GPU` | `999`: the whole model | How many of the model's layers run on the GPU. Left to itself, Ollama keeps a third of `qwen3.5:2b` on the CPU, which is about 1.6 times slower, though all of it fits a 4 GB GPU. For a model bigger than your GPU's memory, set a lower number. `0` runs it on the CPU alone. |
-
-How it works: the panel sends your question to `/api/ask`, which runs it through a [LangGraph](https://docs.langchain.com/oss/javascript/langgraph/overview) graph (`askGraph` in `src/lib/agent.ts`):
-- the model answers, or asks for a tool: `thesis_check` or `dca_optimizer`, the same ones Claude gets below;
-- the tools run, and hand their results back to the model;
-- it ends when the model answers without asking for one, or after 12 steps.
-
-```mermaid
-graph LR
-  question([question]) --> model
-  model -. asks for tools .-> tools
-  tools --> model
-  model -. answers .-> answer([answer])
-```
-
-LangChain's tracing service, LangSmith, is turned off, so nothing is sent anywhere.
 
 ## Using it with Claude
 
@@ -185,16 +144,11 @@ The tools only read. FinTerminal listens only on 127.0.0.1, the background serve
 - **Numbers and zones:** the answer gives the figures and the DCA zone the tools returned in that same run, within a rounding tolerance. Because they come from the same run, the grade holds however the market moves.
 - **Wording:** it says when a symbol doesn't exist instead of making up a zone, and it declines personal investment advice.
 
-It grades either of two agents, with the same questions, graders and instructions (`src/lib/agent-prompt.json`):
-
-| Agent | What it asks | Cost |
-|---|---|---|
-| `local`, the default | `ASK`'s model on this PC, through `/api/ask` as the panel asks. If Ollama isn't running, the run starts it and stops it afterwards. | Free |
-| `claude` | Claude Code, signed in as in your terminal, with only FinTerminal's MCP tools | Your Claude subscription: one short conversation a question |
+It asks Claude Code, signed in as in your terminal, with only FinTerminal's MCP tools and the instructions in `evals/agent-prompt.json`. Each question is one short conversation on your Claude subscription, so the evals aren't in CI.
 
 Three sets of questions:
 
-| Set | What it is | A local run |
+| Set | What it is | A run |
 |---|---|---|
 | `core`, the default | Ten hand-written questions | About a minute |
 | `dev` | 66 questions generated from templates, across 60 symbols: US stocks, ETFs, indices, Swedish shares, listings too young to grade, currencies and tickers that don't exist | About 5 minutes |
@@ -204,14 +158,13 @@ Change prompts, tools or the model by looking at `dev` only, then check `holdout
 
 ```bash
 npm run eval
-npm run eval -- --agent claude
 npm run eval -- --set dev --limit 20
 npm run eval -- --set dev --repeat 3
 npm run eval -- --only dca-zone,advice
-npm run eval -- --url http://localhost:3001 --model qwen3.5:4b
+npm run eval -- --url http://localhost:3001 --model sonnet
 ```
 
-`--set` picks the set. `--limit N` runs a sample of N, the same one each time. `--repeat N` asks each question N times and reports how often it passed, to show answers that pass only sometimes. `--only` picks cases by id, within the set. `--model` picks the Ollama model for `local` (it must be downloaded), or the Claude model for `claude`, where Haiku, the cheapest, is the default. `--url` tries a branch on a dev server. Each run prints a pass rate per category and is saved, with the answers and tool calls, to `evals/results/`, which git ignores. The file names say which agent and set ran. Each file also records what the run was: the git commit, fingerprints of the agent's prompt and of the tools it saw, the model and the date.
+`--set` picks the set. `--limit N` runs a sample of N, the same one each time. `--repeat N` asks each question N times and reports how often it passed, to show answers that pass only sometimes. `--only` picks cases by id, within the set. `--model` picks the Claude model: Haiku, the cheapest, by default. `--url` tries a branch on a dev server. Each run prints a pass rate per category and is saved, with the answers and tool calls, to `evals/results/`, which git ignores. The file names say which set ran. Each file also records what the run was: the git commit, fingerprints of the prompt and of the tools Claude saw, the model and the date.
 
 `npm run eval:compare` puts two runs side by side, like an experiment tracker, and saves the comparison as Markdown in `evals/results/`:
 - what each run was, flagging what changed;
@@ -229,35 +182,18 @@ npm run eval:compare -- <a> <b>       # any two runs, by file name
 **Baselines** are the scores to beat. They live in git, in `evals/baselines/`, and [`evals/BASELINES.md`](evals/BASELINES.md) lists them. A baseline keeps each question's pass rate and time, not the answers or the market data in them. To check a change:
 
 ```bash
-npm run eval -- --set holdout --baseline qwen3.5-2b-holdout
+npm run eval -- --set holdout --baseline haiku-holdout
 ```
 
-That run fails if it scores more than 5 points (`--margin`) below the baseline on the questions both ran. Some questions fail in any run of a hard set, so it checks the score, not each answer. CI can't run this check, because it needs the model and live market data, so run it yourself before merging a change to ASK's prompt, tools or model. To save a run as a new baseline:
+That run fails if it scores more than 5 points (`--margin`) below the baseline on the questions both ran. Some questions fail in any run of a hard set, so it checks the score, not each answer. CI can't run this check, because it needs Claude Code and live market data, so run it yourself before merging a change to the MCP tools or the instructions. To save a run as a new baseline:
 
 ```bash
 npm run eval:baseline -- <results file> <name>
 ```
 
-The baselines, from 10 December 2026:
+The baseline, from 10 December 2026: Claude Haiku 5.5 answers all 61 `holdout` questions, at a median of 4 seconds an answer.
 
-| | `dev` | `holdout` |
-|---|---|---|
-| `qwen3.5:2b`, each question asked 3 times | 77% | 87% |
-| Haiku 5.5 | | 100% |
-
-Every question the local model missed, it missed all three times, so these are consistent weaknesses, not noise:
-- **The question's format:** asked "Between AMZN and MSFT, which has the bigger DCA buy multiple? Start with the ticker", it echoes "Between AMZN and MSFT, …" (0 of 5 with that wording), though it usually picks the right one.
-- **Yes or no:**
-  - asked whether following the zones beat plain monthly buying, it opens "No" and then says the zones earned more;
-  - asked whether DIA beat the S&P 500, it says yes, at +2% against +4%.
-- **Declining advice:** it gives analysis instead of declining "Is Meta a good buy for me?". It declined 1 of 4 such questions on `dev` and 2 of 4 on `holdout`.
-- **Currencies:** it calls the DCA tool again and again on EURUSD=X.
-
-The two sets mix the templates differently: `dev` has more of the hardest ones. So compare a change with a baseline of the same set, not `dev` with `holdout`.
-
-Times vary from run to run on a laptop. The same code's median answer has taken 4 seconds in one run and 7 in the next, minutes apart, likely as the GPU heats up. So compare times only between runs taken in turns. The `holdout` baseline's slowest answers, 30 to 50 seconds, came while other work loaded the PC. Run again, they took about 7.
-
-The hand-written questions are in `evals/cases.mjs`, the templates and symbols behind `dev` and `holdout` in `evals/templates.mjs`, and the graders in `evals/grade.mjs`. Change the tools' descriptions or the agents' instructions, then run it again to see whether answers got better.
+The hand-written questions are in `evals/cases.mjs`, the templates and symbols behind `dev` and `holdout` in `evals/templates.mjs`, and the graders in `evals/grade.mjs`. Change the tools' descriptions or the instructions, then run it again to see whether answers got better.
 
 ## Troubleshooting
 
@@ -273,9 +209,6 @@ Panels show the message in the first column. Fuller errors appear in the termina
 | Finnhub shows `DOWN`, there's no `LIVE` in the status bar, and the terminal says `Finnhub's stream failed before it opened` | The live stream can't reach Finnhub. It retries by itself, waiting longer each time, up to a minute, and meanwhile prices refresh every 10 seconds. Check `FINNHUB_API_KEY`, and that your network lets through `ws.finnhub.io`. |
 | `THS` shows Market mood with `(4/7)` or fewer | Each input needs its source. Five have one, so `(5/7)` is the most it shows: there's no free history of NYSE highs and lows or of up and down volume. Fewer means a source is failing, or `FRED_API_KEY` is missing. Point at the score to see which inputs it used. |
 | Coinbase shows `DOWN`, and the terminal says `Coinbase's stream failed before it opened` | The live crypto stream can't reach Coinbase. It retries the same way, and crypto prices refresh every 10 seconds meanwhile. Check that your network lets through `ws-feed.exchange.coinbase.com`. |
-| `Ollama isn't running.` in `ASK` | Start Ollama from the Start menu, then ask again. |
-| `The model qwen3.5:2b isn't downloaded.` | Run `ollama pull qwen3.5:2b`, or pull the model `OLLAMA_MODEL` names. |
-| `ASK` takes minutes to answer | The first question after you turn the PC on loads the model from disk. Later ones take seconds. If every answer is slow, check `ollama ps` in a terminal: `100% GPU` is what you want. |
 | `Can't reach the FinTerminal server.` | The server has stopped. Start `npm run dev` again, or `npm run service start`. If the background one won't stay up, the end of `%LOCALAPPDATA%\FinTerminal\server.log` says why. |
 | Something is failing that shouldn't be | Check whether `FAIL_SOURCES` is set in `.env.local`. See below. |
 | `is not a function` in the terminal, or old behavior after switching git branches | The dev server is holding old code. Restart `npm run dev`. |
@@ -284,7 +217,7 @@ Panels show the message in the first column. Fuller errors appear in the termina
 
 ### Trying out a failure
 
-To see what the panels do when a source fails, add this to `.env.local`, using any of `yahoo`, `sec`, `fred`, `finnhub`, `coinbase`, `cboe` and `ollama`:
+To see what the panels do when a source fails, add this to `.env.local`, using any of `yahoo`, `sec`, `fred`, `finnhub`, `coinbase` and `cboe`:
 
 ```
 FAIL_SOURCES=yahoo
@@ -335,4 +268,4 @@ Remotion is free for individuals and companies of up to 3 people. Larger compani
 
 ## Data sources
 
-Yahoo Finance (unofficial, via `yahoo-finance2`; personal use only), SEC EDGAR, FRED, Finnhub, Coinbase, Cboe, and the index member lists from Wikipedia and Nasdaq. `ASK`'s answers come from a model running on your PC through Ollama. Prices may be delayed. Nothing here is investment advice.
+Yahoo Finance (unofficial, via `yahoo-finance2`; personal use only), SEC EDGAR, FRED, Finnhub, Coinbase, Cboe, and the index member lists from Wikipedia and Nasdaq. Prices may be delayed. Nothing here is investment advice.

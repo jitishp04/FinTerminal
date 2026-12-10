@@ -12,6 +12,15 @@ describe("parseLayout", () => {
     expect(parseLayout(JSON.stringify({ panels: ["HELP"], focused: 0 }))).toEqual(DEFAULT_LAYOUT);
   });
 
+  it("starts a panel afresh, and drops it from history, if it showed a function FinTerminal no longer has", () => {
+    const saved = JSON.stringify({ panels: ["ASK", "AAPL GP", "WEI", "W"], focused: 0, history: [["HELP", "ASK"], [], [], []] });
+    const layout = parseLayout(saved);
+    expect(layout.panels[0]).toEqual(DEFAULT_LAYOUT.panels[0]);
+    expect(layout.history[0]).toEqual([{ fn: "HELP", args: [] }]);
+    // A ticker named ASK is saved with its function, and still opens.
+    expect(parseLayout(JSON.stringify({ panels: ["ASK GP", "AAPL GP", "WEI", "W"], focused: 0 })).panels[0]).toEqual({ fn: "GP", symbol: "ASK", args: [] });
+  });
+
   it("round-trips a saved layout, history and all", () => {
     const layout: Layout = {
       panels: [

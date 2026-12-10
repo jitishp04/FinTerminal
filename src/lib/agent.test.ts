@@ -1,7 +1,7 @@
 import { AIMessage, FakeToolCallingModel } from "langchain";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "./api";
-import { ask, ASK_TOOLS, plain, serveAsk, systemPrompt } from "./agent";
+import { ask, ASK_TOOLS, plain, serveAsk, systemPrompt, warm } from "./agent";
 import { health, resetHealth } from "./providers/health";
 import { type AskAnswer, MAX_QUESTION } from "./types";
 
@@ -54,14 +54,27 @@ const failing = (failure: unknown) =>
 const callsThenAnswers = (...calls: { name: string; args: Record<string, unknown> }[]) =>
   new FakeToolCallingModel({ toolCalls: [calls.map((call, i) => ({ ...call, id: String(i) })), []] });
 
+/** Stands in for Ollama's /api/chat, answering `reply` as it answers a request to load the model. */
+const ollamaLoads = (reply: () => Promise<Response> = async () => Response.json({ done: true, done_reason: "load" })) => {
+  const fetch = vi.fn<(url: string, init: RequestInit) => Promise<Response>>(() => reply());
+  vi.stubGlobal("fetch", fetch);
+  return fetch;
+};
+
+/** The JSON body of the last request to `fetch`. */
+const sentTo = (fetch: ReturnType<typeof ollamaLoads>) => JSON.parse(String(fetch.mock.lastCall?.[1].body));
+
 beforeEach(() => {
   vi.stubEnv("FAIL_SOURCES", "");
   vi.stubEnv("OLLAMA_MODEL", "");
+  vi.stubEnv("OLLAMA_URL", "");
+  vi.stubEnv("OLLAMA_NUM_GPU", "");
   resetHealth();
 });
 
 afterEach(() => {
   vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
 
@@ -204,6 +217,58 @@ describe("ask", () => {
   });
 });
 
+describe("warm", () => {
+  it("loads the model with a question's options, or Ollama would load it again for the question", async () => {
+    ChatOllama.mockImplementation(function () {
+      return callsThenAnswers();
+    });
+    await ask("Hi");
+    expect(ChatOllama).toHaveBeenLastCalledWith(expect.objectContaining({ model: "qwen3.5:2b", baseUrl: "http://127.0.0.1:11434", numCtx: 8192, numGpu: 999 }));
+    const ollama = ollamaLoads();
+    await warm();
+    expect(ollama).toHaveBeenCalledWith("http://127.0.0.1:11434/api/chat", expect.objectContaining({ method: "POST", headers: { "content-type": "application/json" } }));
+    // No messages: Ollama only loads the model.
+    expect(sentTo(ollama)).toEqual({ model: "qwen3.5:2b", messages: [], stream: false, options: { num_ctx: 8192, num_gpu: 999 } });
+  });
+
+  it("follows OLLAMA_URL, OLLAMA_MODEL and OLLAMA_NUM_GPU", async () => {
+    vi.stubEnv("OLLAMA_URL", "http://127.0.0.1:11500");
+    vi.stubEnv("OLLAMA_MODEL", "qwen3.5:4b");
+    vi.stubEnv("OLLAMA_NUM_GPU", "0");
+    const ollama = ollamaLoads();
+    await warm();
+    expect(ollama.mock.lastCall?.[0]).toBe("http://127.0.0.1:11500/api/chat");
+    expect(sentTo(ollama)).toMatchObject({ model: "qwen3.5:4b", options: { num_ctx: 8192, num_gpu: 0 } });
+  });
+
+  it("waits as long as a question does, since Ollama stops loading when the request is cut short", async () => {
+    const clock = new AbortController();
+    const timeout = vi.spyOn(AbortSignal, "timeout").mockReturnValue(clock.signal);
+    const ollama = ollamaLoads();
+    await warm();
+    expect(timeout).toHaveBeenCalledWith(240_000);
+    expect(ollama.mock.lastCall?.[1].signal).toBe(clock.signal);
+  });
+
+  it.each([
+    ["an Ollama that's off", () => Promise.reject(new TypeError("fetch failed", { cause: { code: "ECONNREFUSED" } }))],
+    ["a model that isn't downloaded", async () => Response.json({ error: "model 'qwen3.5:2b' not found" }, { status: 404 })],
+    ["a load that takes too long", () => Promise.reject(new DOMException("The operation timed out.", "TimeoutError"))],
+  ])("ignores %s, and leaves it for the question to report", async (_, reply) => {
+    const ollama = ollamaLoads(reply);
+    await expect(warm()).resolves.toBeUndefined();
+    expect(ollama).toHaveBeenCalledOnce();
+    expect(ollamaState()).toBe("idle");
+  });
+
+  it("leaves a cloud model alone, which would run on ollama.com", async () => {
+    vi.stubEnv("OLLAMA_MODEL", "gpt-oss:120b-cloud");
+    const ollama = ollamaLoads();
+    await warm();
+    expect(ollama).not.toHaveBeenCalled();
+  });
+});
+
 describe("plain", () => {
   it("drops Markdown's marks, and keeps the text and line breaks", () => {
     expect(plain("## Zone\n\nNVDA is in **2X Buy**.\n\n\n*   **Reason:** 44% below\n- falling")).toBe("Zone\n\nNVDA is in 2X Buy.\n\n• Reason: 44% below\n• falling");
@@ -255,6 +320,23 @@ describe("POST /api/ask", () => {
     const response = await serveAsk(post(body), async () => ANSWER);
     expect(response.status).toBe(400);
     expect(await response.json()).toEqual({ error: expect.any(String) });
+  });
+
+  it("loads the model for { warm: true }, then answers with nothing", async () => {
+    const ollama = ollamaLoads();
+    const answer = vi.fn(async () => ANSWER);
+    const response = await serveAsk(post({ warm: true }, { origin: "http://localhost:3000" }), answer);
+    expect(response.status).toBe(204);
+    expect(ollama).toHaveBeenCalledOnce();
+    expect(answer).not.toHaveBeenCalled();
+  });
+
+  it("loads the model for FinTerminal's own pages only, and from JSON", async () => {
+    const ollama = ollamaLoads();
+    expect((await serveAsk(post({ warm: true }, { origin: "https://evil.example" }))).status).toBe(403);
+    expect((await serveAsk(post({ warm: true }, { origin: "http://localhost:3100" }))).status).toBe(403);
+    expect((await serveAsk(post({ warm: true }, { "content-type": "text/plain" }))).status).toBe(415);
+    expect(ollama).not.toHaveBeenCalled();
   });
 
   it("passes on a failure's message and status", async () => {

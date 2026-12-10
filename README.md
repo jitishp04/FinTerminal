@@ -129,9 +129,9 @@ Set it up once:
 
 Then type `ASK`, and type a question or pick an example. Each answer lists the tools it used, such as `thesis_check(NVDA)`. Click one to open that panel, and Backspace brings the answer back.
 
-**Speed.** With a 4 GB NVIDIA laptop GPU, an answer takes 2 to 10 seconds. The first question in a while loads the model, which adds a few seconds, or a few minutes after you turn the PC on.
+**Speed.** With a 4 GB NVIDIA laptop GPU, an answer takes 2 to 10 seconds. Opening `ASK` loads the model, so it's ready by the time you've typed a question. Loading takes about 8 seconds, or a few minutes after you turn the PC on, and a question asked sooner waits for the rest.
 
-**Memory.** Ollama frees the model's memory 5 minutes after the last question. To stop Ollama, quit it from its icon by the clock. To keep it from starting at sign-in, turn it off in Settings > Apps > Startup. ASK then says how to start it again, and the rest of FinTerminal works as before.
+**Memory.** Ollama frees the model's memory 5 minutes after the last question, or after you open `ASK` if you ask nothing. To stop Ollama, quit it from its icon by the clock. To keep it from starting at sign-in, turn it off in Settings > Apps > Startup. ASK then says how to start it again, and the rest of FinTerminal works as before.
 
 **How good it is.** In a test on the ten eval questions about THS and DCA, it answered 9 correctly, each time. Claude Haiku answers all 10. It's small and can be wrong: it has named the weaker of two DCA zones as the stronger buy. Check its figures in the panels it links to. It isn't investment advice, and it declines questions about what you should buy.
 

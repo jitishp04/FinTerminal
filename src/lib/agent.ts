@@ -21,6 +21,8 @@ export const ASK_TOOLS = TOOLS.filter(({ name }) => name === "thesis_check" || n
 const TIMEOUT_MS = 4 * 60_000;
 /** Model and tool steps before giving up: two tool calls and an answer take about five. */
 const MAX_STEPS = 12;
+/** The model's context length. Warming it up uses the same, or Ollama would load it again for the question. */
+const NUM_CTX = 8192;
 
 /** ASK's settings, all optional in .env.local. None is a secret. */
 export function settings() {
@@ -54,7 +56,7 @@ function asLangChain(each: Tool, calls: AskCall[]) {
 /** Ollama's chat model, with the answers kept steady (temperature 0) and thinking off: it doubles the time. */
 function ollama(model: string): ChatOllama {
   const { url, numGpu } = settings();
-  return new ChatOllama({ model, baseUrl: url, temperature: 0, think: false, numCtx: 8192, numGpu });
+  return new ChatOllama({ model, baseUrl: url, temperature: 0, think: false, numCtx: NUM_CTX, numGpu });
 }
 
 /** An Ollama model name, e.g. `qwen3.5:2b` or `library/qwen3.5:4b`. */
@@ -131,16 +133,44 @@ export async function ask(
 }
 
 /**
+ * Loads OLLAMA_MODEL into memory as the ASK panel opens, so the first question in a while doesn't wait for it: about
+ * 8 s, or minutes after sign-in. Its options match `ollama()`'s, or Ollama would load it again for the question. Never
+ * throws: a question reports an Ollama that's off.
+ */
+export async function warm(): Promise<void> {
+  const { model, url, numGpu } = settings();
+  if (CLOUD.test(model)) return;
+  try {
+    const response = await fetch(new URL("/api/chat", url).href, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      // No messages: Ollama only loads the model.
+      body: JSON.stringify({ model, messages: [], stream: false, options: { num_ctx: NUM_CTX, num_gpu: numGpu } }),
+      // Ollama stops loading when the request is cut short, so this waits as long as a question does.
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    });
+    await response.text();
+  } catch {
+    // Off, or too slow: the question says so.
+  }
+}
+
+/**
  * Answers one POST to /api/ask, `{ question, model? }`, from this PC only. `model` is for the evals: the panel leaves
- * it out, for OLLAMA_MODEL's. `answer` replaces `ask` in tests.
+ * it out, for OLLAMA_MODEL's. `{ warm: true }`, from the panel as it opens, loads the model and answers with nothing.
+ * `answer` replaces `ask` in tests.
  */
 export async function serveAsk(request: Request, answer: typeof ask = ask): Promise<Response> {
   if (!isLocalOrigin(request.headers.get("origin"), request.headers.get("host"))) return Response.json({ error: "Only FinTerminal on this PC may ask." }, { status: 403 });
   if (!request.headers.get("content-type")?.startsWith("application/json")) {
     return Response.json({ error: 'Send JSON: { "question": "…" }' }, { status: 415 });
   }
+  const body: unknown = await request.json().catch(() => undefined);
+  if (typeof body === "object" && body !== null && "warm" in body && body.warm === true) {
+    await warm();
+    return new Response(null, { status: 204 });
+  }
   return respond(async () => {
-    const body: unknown = await request.json().catch(() => undefined);
     const raw = typeof body === "object" && body !== null && "question" in body ? body.question : undefined;
     const question = typeof raw === "string" ? raw.trim() : "";
     if (!question) throw new ApiError(400, "Ask a question, e.g. What's NVDA's DCA zone this month?");

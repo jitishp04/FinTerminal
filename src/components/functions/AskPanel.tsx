@@ -20,6 +20,17 @@ const PANEL_OF: Record<string, string> = { thesis_check: "THS", dca_optimizer: "
 const LAST = ["ask", "last"];
 /** ASK's questions to the model, kept by the query client so one goes on, and shows, if the panel changes meanwhile. */
 const ASKING = ["ask"];
+/** Loading the model as ASK opens, kept by the query client so opening ASK again soon after doesn't ask again. */
+const WARM = ["ask", "warm"];
+/** Ollama keeps the model 5 minutes, so opening ASK again after 2 asks again, which keeps it longer. */
+const WARM_FOR = 2 * 60_000;
+
+/** Asks the server to load the model. Nothing to show: a question says if Ollama is off. */
+const warm = () =>
+  fetch("/api/ask", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ warm: true }) }).then(
+    () => null,
+    () => null,
+  );
 
 type Last = { question: string; answer: AskAnswer };
 
@@ -28,6 +39,8 @@ const BUTTON = "rounded-sm px-1 py-0.5 text-left hover:bg-border focus-visible:b
 /** ASK: a question about a thesis check or a DCA zone, answered by a small model on this PC with those tools. */
 export function AskPanel({ onOpen }: { onOpen: (command: Command) => void }) {
   const client = useQueryClient();
+  // Loads the model while a question is typed, so the first in a while doesn't wait for it. Not on focus: only opening ASK.
+  useQuery({ queryKey: WARM, queryFn: warm, staleTime: WARM_FOR, refetchOnWindowFocus: false });
   // Kept for the session, not the cache's usual 5 minutes, since nothing else holds it.
   const { data: last } = useQuery<Last>({ queryKey: LAST, queryFn: skipToken, staleTime: Infinity, gcTime: Infinity });
   // The latest question, asked here or before the panel last changed: still being answered, failed, or answered.

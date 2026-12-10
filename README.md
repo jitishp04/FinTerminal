@@ -125,7 +125,7 @@ FinTerminal is also an MCP server, so Claude can use its data as tools while it 
 claude mcp add --transport http finterminal http://localhost:3000/api/mcp
 ```
 
-Then ask Claude things like "Is NVDA above its 40-week line?" or "Compare the S&P 500's earnings yield with the 10-year Treasury."
+Then ask Claude things like "Is NVDA above its 40-week line?", "Give me today's table for my watchlist" or "Compare the S&P 500's earnings yield with the 10-year Treasury."
 
 | Tool | What it answers with |
 |---|---|
@@ -133,12 +133,13 @@ Then ask Claude things like "Is NVDA above its 40-week line?" or "Compare the S&
 | `thesis_check` | What `THS` shows for a symbol: trend, against the 40-week line, the 12-month return beside its market's, relative strength, distance from the 52-week high, and the latest BUY or VOL signal |
 | `index_valuation` | What `VAL` shows: the S&P 500's and Nasdaq-100's P/E and EPS, trailing and on estimates, and the 10-year Treasury |
 | `dca_optimizer` | What `DCA` shows for a symbol: this month's zone and why, the last twelve months' zones, the backtest against plain DCA, and in how many 1, 3, 5 and 10-year windows the zones came out ahead |
+| `watchlist_report` | One row a symbol on your watchlist, or for the symbols asked about: `THS`'s summary, latest week and signal, and `DCA`'s zone this month and why. A symbol that can't be checked, such as a currency for `DCA`, shows why on its own row. 20 symbols take a few seconds, and moments once cached. |
 
 The tools only read. FinTerminal listens only on 127.0.0.1, the background server and `npm run dev` alike, so other devices can't reach it. The endpoint turns away web pages from other sites, and from other ports of this PC.
 
 ## Evals
 
-`npm run eval` checks how well an AI answers questions about the thesis check and the DCA optimizer, using FinTerminal's tools. It asks a set of questions and grades each answer:
+`npm run eval` checks how well an AI answers questions about the thesis check and the DCA optimizer, and makes the table of both for several symbols, using FinTerminal's tools. It asks a set of questions and grades each answer:
 
 - **Tools:** it called the right tool for the right symbol. One case needs both: TSLA's trend and its DCA zone.
 - **Numbers and zones:** the answer gives the figures and the DCA zone the tools returned in that same run, within a rounding tolerance. Because they come from the same run, the grade holds however the market moves.
@@ -150,7 +151,7 @@ Three sets of questions:
 
 | Set | What it is | A run |
 |---|---|---|
-| `core`, the default | Ten hand-written questions | About a minute |
+| `core`, the default | Twelve hand-written questions, two of them for the table: your watchlist's, and four symbols' | About a minute |
 | `dev` | 66 questions generated from templates, across 60 symbols: US stocks, ETFs, indices, Swedish shares, listings too young to grade, currencies and tickers that don't exist | About 5 minutes |
 | `holdout` | 61 more, each with a symbol or a wording that `dev` never uses | About 5 minutes |
 

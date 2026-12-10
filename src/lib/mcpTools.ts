@@ -10,6 +10,7 @@ import { quotes } from "./providers/quotes";
 import * as yahoo from "./providers/yahoo";
 import { readWeeks, summaryRows } from "./thesis";
 import { type History, MAX_QUOTE_SYMBOLS, type Quote, type Thesis } from "./types";
+import { readWatchlist } from "./watchlistFile";
 
 const YAHOO = "Yahoo Finance (unofficial). Prices may be delayed.";
 
@@ -208,4 +209,82 @@ const dcaOptimizer: Tool = {
   run: async ({ symbol }) => dcaOut(await yahoo.history(readSymbol(symbol))),
 };
 
-export const TOOLS: Tool[] = [quote, thesisCheck, indexValuation, dcaOptimizer];
+/** How many symbols the report works on at once, so Yahoo isn't asked about a whole watchlist in one go. */
+const REPORT_AT_ONCE = 4;
+
+/** `work` on each item, at most `limit` at a time, with the results in the items' order. */
+async function atMost<T, R>(limit: number, items: T[], work: (item: T) => Promise<R>): Promise<R[]> {
+  const results: R[] = [];
+  let next = 0;
+  const worker = async () => {
+    while (next < items.length) {
+      const i = next++;
+      results[i] = await work(items[i]);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
+  return results;
+}
+
+/** Half a report row that couldn't be worked out, in the words a failed tool would give. */
+function rowError(error: unknown) {
+  if (!(error instanceof ApiError)) console.error(error);
+  return { error: error instanceof ApiError ? error.message : "The data source failed. Try again shortly." };
+}
+
+/** A symbol's row: thesis_check's latest week and dca_optimizer's month, as those tools give them, or each one's error. */
+export async function reportRow(symbol: string) {
+  const [thesis, dca] = await Promise.all([
+    loadThesis(symbol)
+      .then((loaded) => {
+        const { week, close, currency, summary, line40wRising, latestSignal } = thesisOut(loaded);
+        return { week, close, currency, summary, line40wRising, latestSignal };
+      })
+      .catch(rowError),
+    yahoo
+      .history(symbol)
+      .then((history) => {
+        const { asOf, thisMonth } = dcaOut(history);
+        return { asOf, ...thisMonth };
+      })
+      .catch(rowError),
+  ]);
+  return { symbol, thesis, dca };
+}
+
+/** The report on `symbols`, or on the watchlist the server keeps, a few symbols at a time. */
+export async function watchlistReport(symbols?: string[]) {
+  const list = symbols ? { symbols, saved: true } : await readWatchlist();
+  return {
+    from: symbols ? "the symbols asked for" : list.saved ? "the user's watchlist" : "FinTerminal's default list: the user hasn't saved a watchlist yet",
+    generatedAt: new Date().toISOString(),
+    rows: await atMost(REPORT_AT_ONCE, list.symbols, reportRow),
+    source: `${YAHOO} Past results, not a recommendation or a forecast.`,
+  };
+}
+
+const watchlistReportTool: Tool = {
+  name: "watchlist_report",
+  description:
+    "Today's table for the user's watchlist, the symbols they hold or follow: one row a symbol with FinTerminal's thesis check (THS) and " +
+    "DCA optimizer (DCA), worked out as thesis_check and dca_optimizer do. Use it for \"my watchlist\", \"my positions\", \"today's brief\" or a " +
+    "table of several symbols, rather than calling those tools once a symbol. Leave out symbols for the watchlist; from says whose list it is. " +
+    "Each row's thesis is the latest week (its Monday; it may still be trading), its close, THS's summary table (Trend, the close against the " +
+    "40-week line, the 12-month return beside its market's, relative strength, the distance from the 52-week high, earnings weeks against the " +
+    "market), whether the 40-week line is rising, and the last BUY or VOL signal. Its dca is this month's zone and multiple (how much to buy, " +
+    "as a multiple of a normal monthly amount), the reason, and stillFalling (below a falling 10-month average, a caution). A half that couldn't " +
+    "be worked out, such as DCA for a currency, has an error instead.",
+  inputSchema: {
+    type: "object",
+    properties: { symbols: { type: "array", items: { type: "string" }, minItems: 1, maxItems: MAX_QUOTE_SYMBOLS } },
+    additionalProperties: false,
+  },
+  async run({ symbols }) {
+    if (symbols === undefined) return watchlistReport();
+    if (!Array.isArray(symbols) || symbols.length === 0) throw new ApiError(400, "Give symbols as a list, e.g. [\"AAPL\"], or none for the watchlist");
+    if (symbols.length > MAX_QUOTE_SYMBOLS) throw new ApiError(400, `At most ${MAX_QUOTE_SYMBOLS} symbols at a time`);
+    return watchlistReport([...new Set(symbols.map(readSymbol))]);
+  },
+};
+
+export const TOOLS: Tool[] = [quote, thesisCheck, indexValuation, dcaOptimizer, watchlistReportTool];

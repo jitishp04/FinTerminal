@@ -1,5 +1,7 @@
 # Implementation plan: ASK for the thesis check and DCA, with a local model, and evals for both agents
 
+> **Status, 10 December 2026:** Phases 1–4 are done (#105–#107, PRs #108–#110). Phase 5's optional tasks haven't started. The next plan, for ASK's model quality, is `tasks/plan-ask-quality.md`.
+
 ## Overview
 
 **What you'll check:** the thesis check (`THS`) and the DCA optimizer (`DCA`). The other functions come later.

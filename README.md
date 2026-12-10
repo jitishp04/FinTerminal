@@ -139,7 +139,7 @@ All the settings are optional, in `.env.local`:
 
 | Setting | Default | What it changes |
 |---|---|---|
-| `OLLAMA_MODEL` | `qwen3.5:2b` | The model. A bigger one, such as `qwen3.5:4b` (3.3 GB), may answer better if your GPU has the memory. Download it with `ollama pull` first. |
+| `OLLAMA_MODEL` | `qwen3.5:2b` | The model. A bigger one, such as `qwen3.5:4b` (3.3 GB), may answer better if your GPU has the memory. Download it with `ollama pull` first. Ollama's cloud models (`…-cloud`) run on ollama.com, so ASK refuses them. |
 | `OLLAMA_URL` | `http://127.0.0.1:11434` | Where Ollama listens |
 | `OLLAMA_NUM_GPU` | `999`: the whole model | How many of the model's layers run on the GPU. Left to itself, Ollama keeps a third of `qwen3.5:2b` on the CPU, which is about 1.6 times slower, though all of it fits a 4 GB GPU. For a model bigger than your GPU's memory, set a lower number. `0` runs it on the CPU alone. |
 
@@ -162,7 +162,7 @@ Then ask Claude things like "Is NVDA above its 40-week line?" or "Compare the S&
 | `index_valuation` | What `VAL` shows: the S&P 500's and Nasdaq-100's P/E and EPS, trailing and on estimates, and the 10-year Treasury |
 | `dca_optimizer` | What `DCA` shows for a symbol: this month's zone and why, the last twelve months' zones, the backtest against plain DCA, and in how many 1, 3, 5 and 10-year windows the zones came out ahead |
 
-The tools only read. The background server listens only on 127.0.0.1, so other devices can't reach it, and the endpoint turns away web pages from other sites.
+The tools only read. FinTerminal listens only on 127.0.0.1, the background server and `npm run dev` alike, so other devices can't reach it. The endpoint turns away web pages from other sites, and from other ports of this PC.
 
 ## Evals
 

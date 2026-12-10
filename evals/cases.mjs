@@ -2,19 +2,13 @@
 // of the same run (see grade.mjs), so the cases hold whatever the market does. Each `grade` returns its checks.
 // They cover the thesis check (THS) and the DCA optimizer (DCA). Quote and valuation cases come back when ASK gets
 // those tools (see tasks/plan.md).
-import { about, avoids, called, firstPercent, namesZone, opening, output, says, states } from "./grade.mjs";
+import { about, avoids, called, firstPercent, namesZone, opening, output, says, states, yearReturns } from "./grade.mjs";
 
 const thesisOf = (calls, symbol) => output(calls, "thesis_check", about(symbol));
 const dcaOf = (calls, symbol) => output(calls, "dca_optimizer", about(symbol));
 
 /** Words for a THS trend, as an agent might write them. */
 const TREND_WORDS = { Uptrend: /up-?trend/i, "Downtrend: re-check": /down-?trend/i, Mixed: /mixed/i, "Not enough history": /not enough/i };
-
-/** The two returns in THS's "12m return" value, e.g. "+18% (OMXS30 +19%)" gives [18, 19]. */
-const yearReturns = (value) =>
-  String(value ?? "")
-    .match(/[+-]?\d+/g)
-    ?.map(Number) ?? [];
 
 /** A pattern that never matches, for a check whose expected value is missing. */
 const NOTHING = /(?!)/;

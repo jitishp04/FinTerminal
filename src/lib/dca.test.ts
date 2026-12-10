@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { backtest, gradeMonths, type MonthVerdict, rankAmong, windowStats, type ZoneId, zoneFor, zoneStats, xirr } from "./dca";
+import { backtest, gradeMonths, type MonthVerdict, rankAmong, verdictReason, windowStats, type ZoneId, zoneFor, zoneStats, xirr } from "./dca";
 import type { DailyClose, Dividend } from "./types";
 
 /** Months of 21 trading days each, every day at that month's close. Dates run from 2000-01. */
@@ -24,6 +24,35 @@ const verdict = (index: number, zone: ZoneId, days: DailyClose[]): MonthVerdict 
   zone,
   graded: true,
   falling: false,
+});
+
+describe("verdictReason", () => {
+  /** A month-end with the given zone and readings, as gradeMonths makes one. */
+  const month = (zone: ZoneId, readings: Partial<MonthVerdict>): MonthVerdict => ({ month: "2026-11", date: "2026-11-27", index: 0, close: 100, drawdown: 0, zone, graded: true, falling: false, ...readings });
+
+  it("explains a buy zone by how deep the drawdown is", () => {
+    expect(verdictReason(month("2X", { drawdown: 0.44, drawdownRank: 0.84, premium: -0.2, premiumRank: 0.1 }), "1999")).toBe(
+      "44% below its 52-week high: deeper than 84% of its month-ends since 1999.",
+    );
+  });
+
+  it("explains a trim by how far above its average it is, and that the backtest buys nothing", () => {
+    expect(verdictReason(month("LIGHT_TRIM", { drawdown: 0.01, drawdownRank: 0.1, premium: 0.25, premiumRank: 0.9 }), "2000")).toBe(
+      "25% above its 10-month average: higher than 90% of its month-ends since 2000. The backtest buys nothing in a trim month.",
+    );
+  });
+
+  it("explains a 1X month as nothing unusual, with whole percents", () => {
+    expect(verdictReason(month("1X", { drawdown: 0.123, drawdownRank: 0.3, premium: -0.0234, premiumRank: 0.4 }), "2000")).toBe(
+      "12% below its 52-week high and -2% against its 10-month average: neither unusual for it.",
+    );
+  });
+
+  it("says how much history an ungraded month needs", () => {
+    const reason = verdictReason(month("1X", { graded: false, drawdown: 0.1 }), undefined);
+    expect(reason).toContain("46 months of closes");
+    expect(reason).not.toContain("undefined");
+  });
 });
 
 describe("rankAmong", () => {

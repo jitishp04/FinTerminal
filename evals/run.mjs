@@ -14,7 +14,7 @@ import { spawn } from "node:child_process";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { parseArgs } from "node:util";
+import { parseArgs, parseEnv } from "node:util";
 import { CASES } from "./cases.mjs";
 import { askLocal, ensureOllama, hasAsk } from "./local.mjs";
 import { readRun } from "./stream.mjs";
@@ -60,6 +60,12 @@ async function mcpTools() {
   }
 }
 
+/** Where FinTerminal asks Ollama: OLLAMA_URL, from the environment or .env.local as Next reads it, or Ollama's own. */
+async function ollamaUrl() {
+  const local = await readFile(new URL("../.env.local", import.meta.url), "utf8").catch(() => "");
+  return process.env.OLLAMA_URL || parseEnv(local).OLLAMA_URL || "http://127.0.0.1:11434";
+}
+
 /** Checks that FinTerminal has ASK and that Ollama answers. Returns what stops an Ollama this run started. */
 async function localReady() {
   let ready;
@@ -70,7 +76,7 @@ async function localReady() {
   }
   if (!ready) stop(`FinTerminal at ${options.url} has no ASK yet. Restart it on a build that has (npm run service restart), or use --url.`);
   try {
-    return await ensureOllama(process.env.OLLAMA_URL || "http://127.0.0.1:11434");
+    return await ensureOllama(await ollamaUrl());
   } catch (error) {
     stop(error.message);
   }

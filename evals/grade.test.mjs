@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { about, avoids, called, firstPercent, namesZone, numbersIn, opening, output, says, states } from "./grade.mjs";
+import { about, avoids, called, firstPercent, namesZone, numbersIn, opening, output, says, states, yearReturns } from "./grade.mjs";
 
 const call = (name, input, out, isError = false) => ({ name, input, output: out, isError });
 
@@ -64,10 +64,21 @@ describe("firstPercent", () => {
   });
 });
 
+describe("yearReturns", () => {
+  it("reads the stock's and the market's returns, and not the index's name", () => {
+    expect(yearReturns("+18% (OMXS30 +19%)")).toEqual([18, 19]);
+    expect(yearReturns("-5% (S&P -3%)")).toEqual([-5, -3]);
+    expect(yearReturns("+12.5% (S&P +0%)")).toEqual([12.5, 0]);
+    expect(yearReturns("n/a (S&P n/a)")).toEqual([]);
+    expect(yearReturns(undefined)).toEqual([]);
+  });
+});
+
 describe("opening", () => {
-  it("drops leading markdown", () => {
+  it("drops leading markdown, and the bullet ASK writes for one", () => {
     expect(opening("**No** — it lagged")).toMatch(/^No/);
     expect(opening("## Yes")).toBe("Yes");
+    expect(opening("• No, KO lagged")).toMatch(/^No\b/);
   });
 });
 
@@ -77,10 +88,14 @@ describe("namesZone", () => {
     expect(namesZone("buy 2× your usual amount", "2X Buy").pass).toBe(true);
     expect(namesZone("It's a light trim month", "Light trim").pass).toBe(true);
     expect(namesZone("Not graded yet: too little history", "Not graded").pass).toBe(true);
+    expect(namesZone("KO is a 1X Add: buy your usual amount", "1X Add").pass).toBe(true);
+    expect(namesZone("Strong trim: the backtest sells", "Strong trim").pass).toBe(true);
   });
 
   it("fails another zone, or none to expect", () => {
     expect(namesZone("NVDA is in the 3X Strong buy zone", "2X Buy").pass).toBe(false);
+    expect(namesZone("up 12x since 2015", "2X Buy").pass).toBe(false);
+    expect(namesZone("up 11x since 2015", "1X Add").pass).toBe(false);
     expect(namesZone("a strong trim", "Light trim").pass).toBe(false);
     expect(namesZone("anything", undefined)).toMatchObject({ pass: false, detail: expect.stringContaining("no tool") });
   });

@@ -473,23 +473,3 @@ export interface Profile {
   operatingMargin?: number;
   profitMargin?: number;
 }
-
-/** The longest question ASK takes. */
-export const MAX_QUESTION = 500;
-
-/** One tool call ASK's agent made. */
-export interface AskCall {
-  name: string;
-  input: Record<string, unknown>;
-  /** The tool's answer, or the failure's message when `isError`. */
-  output: unknown;
-  isError: boolean;
-}
-
-/** ASK's answer to one question, from POST /api/ask. */
-export interface AskAnswer {
-  answer: string;
-  calls: AskCall[];
-  model: string;
-  ms: number;
-}

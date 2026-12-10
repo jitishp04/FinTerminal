@@ -2,6 +2,8 @@
 
 Tasks are tracked as GitHub issues in milestone **M8 Local model quality**. Each issue links back here, and this file keeps the design, the order, the risks and the open questions. Written 10 December 2026. The previous plan, for ASK itself, is `tasks/plan.md`.
 
+> **Closed, 11 December 2026:** Phase 1 (#115–#117) and Task 4 (#118) were done. The rest (#119–#126) was closed as not planned, and ASK and its local model were removed (#141), because Claude now writes a daily brief through MCP: see `tasks/plan-daily-brief.md` (milestone M9). The eval platform from Phase 1 stays, for Claude.
+
 ## Overview
 ASK answers questions about THS and DCA with `qwen3.5:2b` through Ollama on this PC. It scores 9/10 on the eval's ten questions, Claude Haiku 10/10. This plan makes the small model measurably more reliable, in three phases that each end in a number:
 

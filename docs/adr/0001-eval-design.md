@@ -2,6 +2,8 @@
 
 **Status:** accepted, 10 December 2026 · **Issues:** #115, #116, #117 (milestone M8, Phase 1)
 
+> **Amended, 11 December 2026 (#141):** ASK and its local model were removed, because Claude now writes a daily brief through MCP (milestone M9). The evals are Claude-only. The decisions below stand. The local model's baselines are gone, and the prompt moved to `evals/agent-prompt.json` unchanged.
+
 ## Context
 
 `ASK` answers questions about the thesis check (`THS`) and the DCA optimizer (`DCA`) with a 2-billion-parameter model on this PC. Before changing its prompt, tools or model, or fine-tuning it, we need to measure whether an answer is right. Three things make that hard:

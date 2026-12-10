@@ -43,7 +43,7 @@ export function regrade(run, cases) {
 
 /** A run as a baseline, under `name`: what it was, and each case's pass rate and median time. */
 export function slim(run, name) {
-  if (!NAME.test(name)) throw new Error(`A baseline's name is letters, digits, dots and dashes, e.g. qwen3.5-2b-holdout, not ${name}.`);
+  if (!NAME.test(name)) throw new Error(`A baseline's name is letters, digits, dots and dashes, e.g. haiku-holdout, not ${name}.`);
   const { agent, set = "core", model, commit, dirty, prompt, tools, repeat = 1, date } = run;
   return {
     name,
@@ -128,7 +128,7 @@ export async function loadBaseline(nameOrPath) {
 async function main() {
   const [from, name] = process.argv.slice(2);
   if (!from || !name) {
-    console.error("Usage: npm run eval:baseline -- <results file> <name>, e.g. 2026-12-10T19-52-35-local-dev.json qwen3.5-2b-dev");
+    console.error("Usage: npm run eval:baseline -- <results file> <name>, e.g. 2026-12-10T21-06-59-claude-holdout.json haiku-holdout");
     process.exit(1);
   }
   const results = new URL("./results/", import.meta.url);

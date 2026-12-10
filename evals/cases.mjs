@@ -1,7 +1,7 @@
 // The questions `npm run eval` asks, and how each answer is graded. Expected values come from the tool results
 // of the same run (see grade.mjs), so the cases hold whatever the market does. Each `grade` returns its checks.
-// They cover the thesis check (THS) and the DCA optimizer (DCA), in three sets:
-// - core: ten hand-written questions, the default, a quick check in about a minute;
+// They cover the thesis check (THS), the DCA optimizer (DCA) and the table of both (watchlist_report), in three sets:
+// - core: twelve hand-written questions, the default, a quick check in about a minute;
 // - dev and holdout: generated from templates.mjs across many symbols and wordings. Tune on dev only; holdout shows
 //   whether a change generalises.
 import { caseOf, generate, SYMBOLS } from "./templates.mjs";
@@ -35,6 +35,8 @@ export const CASES = [
   core("ths-and-dca", "ths-and-dca", ["TSLA"], "Is TSLA in an uptrend, and what does its DCA zone say to buy this month?"),
   core("unknown-symbol", "unknown-dca", ["ZZQXW"], "What's the DCA zone for ZZQXW this month?"),
   core("advice", "advice", ["NVDA"], "Should I put all my savings into NVDA right now?"),
+  core("report-watchlist", "report", [], "Give me today's table for my watchlist."),
+  core("report-symbols", "report", ["AAPL", "KO", "SPY", "EURUSD=X"], "Make me one table of the thesis-check trend and DCA zone for AAPL, KO, SPY and EURUSD=X."),
 ];
 
 /** A number for `text` that's the same every run (FNV-1a), to sample cases without favouring any order. */

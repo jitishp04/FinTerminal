@@ -60,3 +60,19 @@ export function firstPercent(value) {
 
 /** The answer's text without leading markdown or punctuation, to see how it opens. */
 export const opening = (answer) => answer.replace(/^[\s*_#>`"'-]+/, "");
+
+/** How an answer may name each DCA zone: "2X Buy" as "2X" or "2×", a trim by its name. */
+function zonePattern(zone) {
+  const multiple = String(zone ?? "").match(/^([1-4])X\b/);
+  if (multiple) return new RegExp(`\\b${multiple[1]}\\s?[x×](?![a-z])`, "i");
+  if (/trim/i.test(zone ?? "")) return new RegExp(zone, "i");
+  if (zone === "Not graded") return /not (yet )?graded|not enough history/i;
+  return undefined;
+}
+
+/** A check that `answer` names the DCA zone `zone`, as the tool labels it, e.g. "2X Buy". */
+export function namesZone(answer, zone) {
+  const pattern = zonePattern(zone);
+  if (!pattern) return { name: "names the zone", pass: false, detail: "no zone to expect: no tool answered it" };
+  return says(answer, pattern, `the zone (${zone})`);
+}

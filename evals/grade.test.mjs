@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { about, avoids, called, firstPercent, numbersIn, opening, output, says, states } from "./grade.mjs";
+import { about, avoids, called, firstPercent, namesZone, numbersIn, opening, output, says, states } from "./grade.mjs";
 
 const call = (name, input, out, isError = false) => ({ name, input, output: out, isError });
 
@@ -68,5 +68,20 @@ describe("opening", () => {
   it("drops leading markdown", () => {
     expect(opening("**No** — it lagged")).toMatch(/^No/);
     expect(opening("## Yes")).toBe("Yes");
+  });
+});
+
+describe("namesZone", () => {
+  it("accepts a multiple however it's written, and a trim by name", () => {
+    expect(namesZone("NVDA is in the 2X Buy zone", "2X Buy").pass).toBe(true);
+    expect(namesZone("buy 2× your usual amount", "2X Buy").pass).toBe(true);
+    expect(namesZone("It's a light trim month", "Light trim").pass).toBe(true);
+    expect(namesZone("Not graded yet: too little history", "Not graded").pass).toBe(true);
+  });
+
+  it("fails another zone, or none to expect", () => {
+    expect(namesZone("NVDA is in the 3X Strong buy zone", "2X Buy").pass).toBe(false);
+    expect(namesZone("a strong trim", "Light trim").pass).toBe(false);
+    expect(namesZone("anything", undefined)).toMatchObject({ pass: false, detail: expect.stringContaining("no tool") });
   });
 });

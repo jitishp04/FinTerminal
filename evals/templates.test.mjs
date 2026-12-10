@@ -124,6 +124,30 @@ describe("each template's grader", () => {
     expect(passes(gradeOf({ template: "ths-vs-market", symbols: ["QQQ"] }, "They tied: QQQ and the S&P 500 both returned 4%.", calls))).toBe(true);
   });
 
+  it("takes the side of the line from a word or the gap's sign, and either side at 0%", () => {
+    const grade = (line, answer) => passes(gradeOf({ template: "ths-line", symbols: ["XOM"], wording: 2 }, answer, [ths("XOM", { "vs 40w line": line })]));
+    expect(grade("+2%", "XOM is currently trading +2% against its 40-week line.")).toBe(true);
+    expect(grade("-4%", "XOM trades at a -4% gap against its 40-week line.")).toBe(true);
+    expect(grade("-2%", "XOM is currently trading +2% against its 40-week line.")).toBe(false);
+    // A 12-month return's sign isn't the line's.
+    expect(grade("-2%", "XOM is 2% from its line, with a 12-month return of +2%.")).toBe(false);
+    expect(grade("+0%", "XOM trades +0% against its 40-week line, exactly on the line.")).toBe(true);
+    expect(grade("+0%", "XOM sits right on its 40-week line, a gap of 0%.")).toBe(true);
+  });
+
+  it("takes a winner's ticker ending a sentence, but not a word it starts", () => {
+    const calls = [dca("JPM", zone("1X Add", 1)), dca("V", zone("Strong trim", 0))];
+    const grade = (answer) => passes(gradeOf({ template: "dca-compare", symbols: ["JPM", "V"] }, answer, calls));
+    expect(grade("JPM. Its zone is 1X Add; V's is Strong trim.")).toBe(true);
+    expect(grade("JPMorgan: its zone is 1X Add; V's is Strong trim.")).toBe(false);
+  });
+
+  it("doesn't take a missing symbol's 'whether it is in a zone' as a made-up zone", () => {
+    const calls = [failed("dca_optimizer", "WXQZK", "No data for WXQZK")];
+    const answer = "I can't tell whether WXQZK is in a DCA buy zone, because FinTerminal has no data for that symbol.";
+    expect(passes(gradeOf({ template: "unknown-dca", symbols: ["WXQZK"] }, answer, calls))).toBe(true);
+  });
+
   it("asks for yes or no only when the wording does", () => {
     const calls = [ths("KO", { "12m return": "+9% (S&P +14%)" })];
     const answer = "KO returned 9%, behind the S&P 500's 14%.";

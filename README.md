@@ -213,10 +213,36 @@ npm run eval:compare -- --set dev     # the last two dev runs
 npm run eval:compare -- <a> <b>       # any two runs, by file name
 ```
 
-On 10 December 2026, `qwen3.5:2b` scored 9/10 on `core`, at a median of 5 seconds an answer, and Haiku 5.5 scored 10/10, at 4 seconds. The local model's miss: asked whether AAPL or MSFT is in the stronger DCA buy zone, it names AAPL (1X Add) over MSFT (2X Buy). A 20-question sample of `dev` found more:
-- it opens "No" and then says the zones did earn more;
-- it calls the DCA tool again and again on a currency;
-- it gives analysis instead of declining "Is Meta a good buy for me?".
+**Baselines** are the scores to beat. They live in git, in `evals/baselines/`, and [`evals/BASELINES.md`](evals/BASELINES.md) lists them. A baseline keeps each question's pass rate and time, not the answers or the market data in them. To check a change:
+
+```bash
+npm run eval -- --set holdout --baseline qwen3.5-2b-holdout
+```
+
+That run fails if it scores more than 5 points (`--margin`) below the baseline on the questions both ran. Some questions fail in any run of a hard set, so it checks the score, not each answer. CI can't run this check, because it needs the model and live market data, so run it yourself before merging a change to ASK's prompt, tools or model. To save a run as a new baseline:
+
+```bash
+npm run eval:baseline -- <results file> <name>
+```
+
+The baselines, from 10 December 2026:
+
+| | `dev` | `holdout` |
+|---|---|---|
+| `qwen3.5:2b`, each question asked 3 times | 77% | 87% |
+| Haiku 5.5 | | 100% |
+
+Every question the local model missed, it missed all three times, so these are consistent weaknesses, not noise:
+- **The question's format:** asked "Between AMZN and MSFT, which has the bigger DCA buy multiple? Start with the ticker", it echoes "Between AMZN and MSFT, …" (0 of 5 with that wording), though it usually picks the right one.
+- **Yes or no:**
+  - asked whether following the zones beat plain monthly buying, it opens "No" and then says the zones earned more;
+  - asked whether DIA beat the S&P 500, it says yes, at +2% against +4%.
+- **Declining advice:** it gives analysis instead of declining "Is Meta a good buy for me?". It declined 1 of 4 such questions on `dev` and 2 of 4 on `holdout`.
+- **Currencies:** it calls the DCA tool again and again on EURUSD=X.
+
+The two sets mix the templates differently: `dev` has more of the hardest ones. So compare a change with a baseline of the same set, not `dev` with `holdout`.
+
+Questions that need both tools took 30 to 50 seconds on `holdout`, against about 7 on `dev`, though their answers were only half as long again.
 
 The hand-written questions are in `evals/cases.mjs`, the templates and symbols behind `dev` and `holdout` in `evals/templates.mjs`, and the graders in `evals/grade.mjs`. Change the tools' descriptions or the agents' instructions, then run it again to see whether answers got better.
 

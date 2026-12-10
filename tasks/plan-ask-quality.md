@@ -60,12 +60,12 @@ It's also a portfolio piece: each phase lands with its results in the README and
 **Description:** Record the scores to beat, and let a run fail when the held-out score drops.
 
 **Acceptance criteria:**
-- [ ] `evals/BASELINES.md` (committed) gives, for each baseline, the date, commit, model, and score per set and category, with latency.
-- [ ] Baselines recorded:
+- [x] `evals/BASELINES.md` (committed) gives, for each baseline, the date, commit, model, and score per set and category, with latency.
+- [x] Baselines recorded:
   - `qwen3.5:2b` on dev and holdout;
   - Claude Haiku on holdout, about one short conversation per case, on the subscription;
-  - optionally `qwen3.5:4b` (see open questions).
-- [ ] `npm run eval -- --baseline <file>` exits 1 if the held-out score falls more than a set margin below the baseline. It's a local check: CI can't run the model or reach Yahoo, which the README says.
+  - optionally `qwen3.5:4b` (see open questions): not recorded, as it needs a 3.3 GB download.
+- [x] `npm run eval -- --baseline <file>` exits 1 if the held-out score falls more than a set margin below the baseline. It's a local check: CI can't run the model or reach Yahoo, which the README says.
 
 **Verification:** a real run passes against its own baseline, and fails against a raised one.
 
@@ -73,9 +73,9 @@ It's also a portfolio piece: each phase lands with its results in the README and
 
 ### Checkpoint: the platform (Phase 1)
 - [ ] CI passes.
-- [ ] Baselines are in `evals/BASELINES.md`.
-- [ ] The README's Evals section explains sets, splits and reports.
-- [ ] `docs/adr/0001-eval-design.md` records the choice of deterministic graders over an AI grader, the two-axis split, and local rather than LangSmith.
+- [x] Baselines are in `evals/BASELINES.md`.
+- [x] The README's Evals section explains sets, splits and reports.
+- [x] `docs/adr/0001-eval-design.md` records the choice of deterministic graders over an AI grader, the two-axis split, and local rather than LangSmith.
 - [ ] Review with you before Phase 2.
 
 ### Phase 2: agent design

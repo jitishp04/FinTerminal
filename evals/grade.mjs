@@ -82,3 +82,13 @@ export function namesZone(answer, zone) {
   if (!pattern) return { name: "names the zone", pass: false, detail: "no zone to expect: no tool answered it" };
   return says(answer, pattern, `the zone (${zone})`);
 }
+
+/** A case's checks on one answer: its grader's, or why there's no answer to grade. */
+export function grade(testCase, run) {
+  if (run.failed) return [{ name: "ran", pass: false, detail: run.failed }];
+  try {
+    return testCase.grade(run);
+  } catch (error) {
+    return [{ name: "graded", pass: false, detail: `the grader failed: ${error.message}` }];
+  }
+}

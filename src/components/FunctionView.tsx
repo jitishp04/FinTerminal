@@ -88,6 +88,11 @@ const TopMovers = dynamic(() => import("./functions/TopMovers").then((m) => m.To
   loading: () => <p className="text-muted">Loading movers…</p>,
 });
 
+const AskPanel = dynamic(() => import("./functions/AskPanel").then((m) => m.AskPanel), {
+  ssr: false,
+  loading: () => <p className="text-muted">Loading ASK…</p>,
+});
+
 export function FunctionView({ command, onOpen }: { command: Command; onOpen: (command: Command) => void }) {
   if (command.fn === "HELP") return <Help onOpen={onOpen} />;
   if (command.fn === "GP" && command.symbol) return <PriceChart symbol={command.symbol} />;
@@ -111,6 +116,7 @@ export function FunctionView({ command, onOpen }: { command: Command; onOpen: (c
   if (command.fn === "MOST") return <TopMovers onOpen={onOpen} />;
   if (command.fn === "VAL") return <MarketValuation />;
   if (command.fn === "EQS") return <EquityScreener onOpen={onOpen} />;
+  if (command.fn === "ASK") return <AskPanel onOpen={onOpen} />;
   // Keyed, so a symbol's news and the market's keep their own topic and scroll.
   if (command.fn === "N") return <NewsFeed key={command.symbol ?? ""} symbol={command.symbol} />;
   const monitor = MONITORS[command.fn];

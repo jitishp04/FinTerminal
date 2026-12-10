@@ -1,4 +1,4 @@
-// FinTerminal as an MCP server, so Claude can use its data as tools. The app makes no LLM calls: Claude calls in.
+// FinTerminal as an MCP server, so Claude can use its data as tools. This server makes no LLM calls: Claude calls in.
 // MCP's Streamable HTTP transport, stateless, with JSON answers and tools only: https://modelcontextprotocol.io/specification
 import { ApiError } from "./api";
 
@@ -56,15 +56,25 @@ export async function handle(message: unknown, tools: Tool[]): Promise<object | 
   }
 }
 
-/** A tool's answer as MCP content. A failure goes to the model as an error result, so it can say what went wrong. */
-async function call(tool: Tool, args: Record<string, unknown>) {
+/**
+ * Runs a tool for a model: its answer as JSON text, or a failure's message, so the model can say what went wrong.
+ * MCP and ASK both call tools this way.
+ */
+export async function runTool(tool: Tool, args: Record<string, unknown>): Promise<{ output: unknown; text: string; isError: boolean }> {
   try {
-    return { content: [{ type: "text", text: JSON.stringify(await tool.run(args)) }] };
+    const output = await tool.run(args);
+    return { output, text: JSON.stringify(output), isError: false };
   } catch (error) {
     if (!(error instanceof ApiError)) console.error(error);
     const text = error instanceof ApiError ? error.message : "The data source failed. Try again shortly.";
-    return { content: [{ type: "text", text }], isError: true };
+    return { output: text, text, isError: true };
   }
+}
+
+/** A tool's answer as MCP content. A failure goes to the model as an error result. */
+async function call(tool: Tool, args: Record<string, unknown>) {
+  const { text, isError } = await runTool(tool, args);
+  return isError ? { content: [{ type: "text", text }], isError } : { content: [{ type: "text", text }] };
 }
 
 /**

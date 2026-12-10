@@ -130,6 +130,7 @@ describe("health", () => {
       { id: "finnhub", name: "Finnhub", state: "idle" },
       { id: "coinbase", name: "Coinbase", state: "idle" },
       { id: "cboe", name: "Cboe", state: "idle" },
+      { id: "ollama", name: "Ollama", state: "idle" },
     ]);
   });
 

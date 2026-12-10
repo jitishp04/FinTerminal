@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "./api";
-import { TOOLS, thesisOut } from "./mcpTools";
-import type { Bar, Quote, Thesis } from "./types";
+import { dcaOut, TOOLS, thesisOut } from "./mcpTools";
+import type { Bar, DailyClose, History, Quote, Thesis } from "./types";
 
 vi.mock("./providers/quotes", () => ({ quotes: vi.fn() }));
 vi.mock("./load", () => ({ loadThesis: vi.fn(), loadValuation: vi.fn() }));
@@ -103,5 +103,59 @@ describe("index_valuation", () => {
       ],
       treasury10y: { percent: 4.12, date: "2026-12-04" },
     });
+  });
+});
+
+describe("dca_optimizer", () => {
+  /** Months of 21 trading days each, every day at that month's close, from 2000-01, as DCA's own tests build them. */
+  const monthly = (closes: number[]): DailyClose[] =>
+    closes.flatMap((close, m) => {
+      const month = `${2000 + Math.floor(m / 12)}-${String((m % 12) + 1).padStart(2, "0")}`;
+      return Array.from({ length: 21 }, (_, d) => ({ date: `${month}-${String(d + 1).padStart(2, "0")}`, close, adjClose: close }));
+    });
+  /** A stock climbing 1 a month from 100 to 168, then dropping back to 100: 40.5% below its 52-week high. */
+  const dropped: History = {
+    symbol: "DIP",
+    type: "EQUITY",
+    currency: "USD",
+    days: monthly([...Array.from({ length: 69 }, (_, m) => 100 + m), 100]),
+    dividends: [],
+  };
+
+  it("gives this month's zone, its multiple and DCA's own reason", () => {
+    const answer = dcaOut(dropped);
+    expect(answer).toMatchObject({ symbol: "DIP", asOf: "2005-10-21" });
+    expect(answer.thisMonth).toEqual({
+      month: "2005-10",
+      zone: "4X Extreme buy",
+      multiple: 4,
+      graded: true,
+      reason: "40% below its 52-week high: deeper than 100% of its month-ends since 2000.",
+      belowHigh52wPct: 40.5,
+      aboveAverage10mPct: expect.any(Number),
+      stillFalling: true,
+    });
+  });
+
+  it("lists the last twelve months' zones, and how many months fell in each", () => {
+    const answer = dcaOut(dropped);
+    expect(answer.lastTwelveMonths).toHaveLength(12);
+    expect(answer.lastTwelveMonths.at(-1)).toEqual({ month: "2005-10", zone: "4X Extreme buy" });
+    expect(answer.monthsInEachZone).toMatchObject({ "4X Extreme buy": 1 });
+  });
+
+  it("compares following the zones with plain DCA, overall and window by window", () => {
+    const answer = dcaOut(dropped);
+    expect(answer.backtest).toMatchObject({ monthlyAmount: 100, dividendsReinvested: true, followingTheZones: { invested: expect.any(Number) } });
+    expect(answer.windowsWhereZonesBeatPlain.map(({ years }) => years)).toEqual([1, 3, 5, 10]);
+  });
+
+  it("says why it can't grade a currency, or a symbol with no closes", () => {
+    expect(() => dcaOut({ ...dropped, symbol: "EURUSD=X", type: "CURRENCY" })).toThrow("EURUSD=X is a currency");
+    expect(() => dcaOut({ ...dropped, days: [] })).toThrow("no daily closes");
+  });
+
+  it("is one of the tools", () => {
+    expect(TOOLS.map(({ name }) => name)).toContain("dca_optimizer");
   });
 });

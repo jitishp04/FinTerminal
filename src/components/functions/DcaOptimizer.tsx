@@ -2,7 +2,20 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { type ReactNode, useMemo, useState } from "react";
-import { backtest, GRADE_AFTER, gradeMonths, type MonthVerdict, type PlanResult, windowStats, ZONES, type ZoneId, zoneStats } from "@/lib/dca";
+import {
+  backtest,
+  DCA_TYPES,
+  GRADE_AFTER,
+  gradeMonths,
+  type MonthVerdict,
+  type PlanResult,
+  verdictReason,
+  WINDOW_YEARS,
+  windowStats,
+  ZONES,
+  type ZoneId,
+  zoneStats,
+} from "@/lib/dca";
 import { fetchApi, pollEvery } from "@/lib/fetchApi";
 import { formatChange, formatInteger, formatPercent, formatPrice } from "@/lib/format";
 import { typeLabel } from "@/lib/keyStats";
@@ -15,8 +28,6 @@ import { Toggle } from "./Toggle";
 
 // The server holds a history for 4 hours; it changes once a day.
 const FRESH = 4 * 60 * 60_000;
-const SUPPORTED = new Set(["EQUITY", "ETF", "MUTUALFUND", "INDEX"]);
-const WINDOW_YEARS = [1, 3, 5, 10];
 const ZONE_ORDER: ZoneId[] = ["4X", "3X", "2X", "1X", "LIGHT_TRIM", "STRONG_TRIM"];
 const FIELD = "rounded-sm border border-border bg-panel px-1.5 py-0.5 focus:border-amber focus:outline-none";
 
@@ -44,7 +55,7 @@ export function DcaOptimizer({ symbol }: { symbol: string }) {
     );
   } else if (history.isError) {
     body = <SourceError error={history.error} />;
-  } else if (!SUPPORTED.has(history.data.type)) {
+  } else if (!DCA_TYPES.has(history.data.type)) {
     body = (
       <p role="status" className="text-muted">
         DCA works on stocks, ETFs, mutual funds and indices. {symbol} is a {typeLabel(history.data.type).toLowerCase()}.
@@ -151,18 +162,9 @@ function Optimizer({ history }: { history: History }) {
 }
 
 function Verdict({ verdict, since, baseline, currency }: { verdict: MonthVerdict; since?: string; baseline?: number; currency?: string }) {
-  const { zone, graded, drawdown, drawdownRank, premium, premiumRank, falling } = verdict;
+  const { zone, falling } = verdict;
   const multiple = ZONES[zone].multiple;
-  let reason: string;
-  if (!graded) {
-    reason = `Not enough history to grade: it takes ${GRADE_AFTER + 10} months of closes, so the plan buys 1X until then.`;
-  } else if (multiple >= 2) {
-    reason = `${share(drawdown)} below its 52-week high: deeper than ${share(drawdownRank!)} of its month-ends since ${since}.`;
-  } else if (multiple === 0) {
-    reason = `${share(premium!)} above its 10-month average: higher than ${share(premiumRank!)} of its month-ends since ${since}. The backtest buys nothing in a trim month.`;
-  } else {
-    reason = `${share(drawdown)} below its 52-week high and ${formatPercent(100 * (premium ?? 0)).replace(/\.\d+%/, "%")} against its 10-month average: neither unusual for it.`;
-  }
+  const reason = verdictReason(verdict, since);
   return (
     <section aria-label="This month's verdict" className="flex flex-col gap-0.5">
       <p className="flex flex-wrap items-baseline gap-x-3">

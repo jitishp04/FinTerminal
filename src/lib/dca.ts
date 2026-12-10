@@ -1,6 +1,12 @@
 // DCA: a buy zone for each month, a multiple of your normal amount, and how following them did against plain monthly DCA.
 // Each month is graded only on what was known at its last close. Past results only: nothing here predicts.
+import { formatPercent, formatPrice } from "./format";
 import type { DailyClose, Dividend } from "./types";
+
+/** The kinds of security DCA grades. */
+export const DCA_TYPES = new Set(["EQUITY", "ETF", "MUTUALFUND", "INDEX"]);
+/** The lengths, in years, of the windows the zones are tested over. */
+export const WINDOW_YEARS = [1, 3, 5, 10];
 
 export type ZoneId = "4X" | "3X" | "2X" | "1X" | "LIGHT_TRIM" | "STRONG_TRIM";
 
@@ -41,6 +47,19 @@ export interface MonthVerdict {
   graded: boolean;
   /** Below a falling 10-month average: a caution, not a zone. */
   falling: boolean;
+}
+
+const share = (fraction: number) => `${formatPrice(100 * fraction, 0)}%`;
+
+/** Why a month got its zone, in a sentence. `since` is the year its comparisons start from. */
+export function verdictReason({ zone, graded, drawdown, drawdownRank, premium, premiumRank }: MonthVerdict, since: string | undefined): string {
+  const multiple = ZONES[zone].multiple;
+  if (!graded) return `Not enough history to grade: it takes ${GRADE_AFTER + 10} months of closes, so the plan buys 1X until then.`;
+  if (multiple >= 2) return `${share(drawdown)} below its 52-week high: deeper than ${share(drawdownRank!)} of its month-ends since ${since}.`;
+  if (multiple === 0) {
+    return `${share(premium!)} above its 10-month average: higher than ${share(premiumRank!)} of its month-ends since ${since}. The backtest buys nothing in a trim month.`;
+  }
+  return `${share(drawdown)} below its 52-week high and ${formatPercent(100 * (premium ?? 0)).replace(/\.\d+%/, "%")} against its 10-month average: neither unusual for it.`;
 }
 
 /** The share of `past` below `value`. */

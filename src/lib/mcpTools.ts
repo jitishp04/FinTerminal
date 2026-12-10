@@ -2,11 +2,14 @@
 // answer says when its data is from. What the descriptions say is what Claude goes by, so the evals test them too.
 import { ApiError } from "./api";
 import { isSymbol } from "./commands";
+import { backtest, DCA_TYPES, gradeMonths, type PlanResult, verdictReason, WINDOW_YEARS, windowStats, ZONES, zoneStats } from "./dca";
+import { typeLabel } from "./keyStats";
 import { loadThesis, loadValuation } from "./load";
 import type { Tool } from "./mcp";
 import { quotes } from "./providers/quotes";
+import * as yahoo from "./providers/yahoo";
 import { readWeeks, summaryRows } from "./thesis";
-import { MAX_QUOTE_SYMBOLS, type Quote, type Thesis } from "./types";
+import { type History, MAX_QUOTE_SYMBOLS, type Quote, type Thesis } from "./types";
 
 const YAHOO = "Yahoo Finance (unofficial). Prices may be delayed.";
 
@@ -139,4 +142,70 @@ const indexValuation: Tool = {
   },
 };
 
-export const TOOLS: Tool[] = [quote, thesisCheck, indexValuation];
+/** The backtest's monthly amount: a round 100, so its sums read as multiples of it. */
+const BASELINE = 100;
+
+const planOut = ({ invested, value, averageCost, xirr }: PlanResult) => ({
+  invested: round(invested),
+  value: round(value),
+  averageCost: round(averageCost),
+  yearlyReturnPct: round(xirr),
+});
+
+/** What DCA shows for a symbol: this month's zone and why, the last year's zones, and how following them did. */
+export function dcaOut(history: History) {
+  const { symbol, type, currency, days, dividends } = history;
+  if (!DCA_TYPES.has(type)) throw new ApiError(400, `DCA works on stocks, ETFs, mutual funds and indices. ${symbol} is a ${typeLabel(type).toLowerCase()}.`);
+  const verdicts = gradeMonths(days);
+  const latest = verdicts.at(-1);
+  if (!latest) throw new ApiError(404, `Yahoo has no daily closes for ${symbol}`);
+  // Indices pay no dividends, so their backtest is on price alone, as the panel's is.
+  const reinvest = type !== "INDEX";
+  const since = verdicts.find((verdict) => verdict.premium !== undefined)?.month.slice(0, 4);
+  const result = backtest(days, dividends, verdicts, BASELINE, reinvest);
+  const { graded, counts } = zoneStats(verdicts);
+  return {
+    symbol,
+    currency,
+    asOf: latest.date,
+    thisMonth: {
+      month: latest.month,
+      zone: ZONES[latest.zone].label,
+      multiple: ZONES[latest.zone].multiple,
+      graded: latest.graded,
+      reason: verdictReason(latest, since),
+      belowHigh52wPct: round(100 * latest.drawdown, 1),
+      aboveAverage10mPct: round(latest.premium === undefined ? undefined : 100 * latest.premium, 1),
+      stillFalling: latest.falling,
+    },
+    lastTwelveMonths: verdicts.slice(-12).map((verdict) => ({ month: verdict.month, zone: verdict.graded ? ZONES[verdict.zone].label : "Not graded" })),
+    monthsInEachZone: { graded, ...Object.fromEntries(Object.entries(counts).map(([zone, count]) => [ZONES[zone as keyof typeof ZONES].label, count])) },
+    backtest: result
+      ? {
+          from: result.from,
+          to: result.end,
+          monthlyAmount: BASELINE,
+          dividendsReinvested: reinvest,
+          followingTheZones: planOut(result.zoned),
+          plainMonthlyDca: planOut(result.plain),
+        }
+      : null,
+    windowsWhereZonesBeatPlain: windowStats(days, dividends, verdicts, reinvest, WINDOW_YEARS).map(({ years, windows, ahead }) => ({ years, windows, zonesAhead: ahead })),
+    source: `${YAHOO} Past results, not a recommendation or a forecast.`,
+  };
+}
+
+const dcaOptimizer: Tool = {
+  name: "dca_optimizer",
+  description:
+    "FinTerminal's DCA optimizer (DCA) for one stock, ETF, fund or index: how much to buy this month, as a multiple of a normal monthly amount. " +
+    "Each month is graded at its close against the symbol's own earlier month-ends: 2X Buy, 3X Strong buy or 4X Extreme buy when its drop below " +
+    "the 52-week high is deeper than 70%, 85% or 95% of them; Light trim or Strong trim (buy nothing) when its rise above the 10-month average is " +
+    "higher than 85% or 95% of them; otherwise 1X Add. thisMonth is the month so far, with the reason. stillFalling means below a falling 10-month " +
+    "average, a caution. backtest compares following the zones with plain DCA of the same money from the first graded month (100 a month, " +
+    "yearly returns in percent), and windowsWhereZonesBeatPlain counts the 1, 3, 5 and 10-year windows in which the zones ended ahead.",
+  inputSchema: { type: "object", properties: { symbol: { type: "string" } }, required: ["symbol"], additionalProperties: false },
+  run: async ({ symbol }) => dcaOut(await yahoo.history(readSymbol(symbol))),
+};
+
+export const TOOLS: Tool[] = [quote, thesisCheck, indexValuation, dcaOptimizer];

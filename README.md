@@ -164,23 +164,33 @@ Then ask Claude things like "Is NVDA above its 40-week line?" or "Compare the S&
 
 The tools only read. The background server listens only on 127.0.0.1, so other devices can't reach it, and the endpoint turns away web pages from other sites.
 
-### Evals
+## Evals
 
-`npm run eval` checks how well Claude answers questions about the thesis check and the DCA optimizer with these tools. It asks Claude ten questions, as Claude Code with only FinTerminal's tools, and grades each answer:
+`npm run eval` checks how well an AI answers questions about the thesis check and the DCA optimizer, using FinTerminal's tools. It asks ten questions and grades each answer:
 
 - **Tools:** it called the right tool for the right symbol. One case needs both: TSLA's trend and its DCA zone.
 - **Numbers and zones:** the answer gives the figures and the DCA zone the tools returned in that same run, within a rounding tolerance. Because they come from the same run, the grade holds however the market moves.
 - **Wording:** it says when a symbol doesn't exist instead of making up a zone, and it declines personal investment advice.
 
-It needs FinTerminal running and the `claude` CLI signed in, and it uses your Claude subscription: about ten short conversations a run. It prints a pass rate per category and saves each run, with the answers and tool calls, to `evals/results/`, which git ignores.
+It grades either of two agents, with the same questions, graders and instructions (`src/lib/agent-prompt.json`):
+
+| Agent | What it asks | Cost |
+|---|---|---|
+| `local`, the default | `ASK`'s model on this PC, through `/api/ask` as the panel asks. If Ollama isn't running, the run starts it and stops it afterwards. | Free |
+| `claude` | Claude Code, signed in as in your terminal, with only FinTerminal's MCP tools | Your Claude subscription: about ten short conversations a run |
 
 ```bash
 npm run eval
+npm run eval -- --agent claude
 npm run eval -- --only dca-zone,advice
-npm run eval -- --url http://localhost:3001 --model sonnet
+npm run eval -- --url http://localhost:3001 --model qwen3.5:4b
 ```
 
-It asks Haiku, the cheapest model, which passes every case: Haiku 5.5 scored 10/10. Use `--model sonnet` or `--model opus` to compare, and `--url` to try a branch on a dev server. The questions and their checks are in `evals/cases.mjs`, the graders in `evals/grade.mjs`, and the agent's instructions in `src/lib/agent-prompt.json`, which ASK uses too. Change the tools' descriptions or the agent's instructions, then run it again to see whether answers got better.
+`--model` picks the Ollama model for `local` (it must be downloaded), or the Claude model for `claude`, where Haiku, the cheapest, is the default. `--url` tries a branch on a dev server. Each run prints a pass rate per category and is saved, with the answers and tool calls, to `evals/results/`, which git ignores. The file names say which agent ran, so two runs can be compared case by case.
+
+On 10 December 2026, `qwen3.5:2b` scored 9/10, at a median of 5 seconds an answer, and Haiku 5.5 scored 10/10, at 4 seconds. The local model's miss: asked whether AAPL or MSFT is in the stronger DCA buy zone, it names AAPL (1X Add) over MSFT (2X Buy).
+
+The questions and their checks are in `evals/cases.mjs` and the graders in `evals/grade.mjs`. Change the tools' descriptions or the agents' instructions, then run it again to see whether answers got better.
 
 ## Troubleshooting
 

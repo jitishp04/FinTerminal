@@ -40,7 +40,7 @@ src/lib/agent.ts                 ASK's agent: a local Ollama model with the thes
 src/lib/agent-prompt.json        the agent prompt, shared by ASK and the Claude evals
 src/components/functions/*.tsx   one component per function code
 scripts/service.mjs              `npm run service`: serves `main` in the background from Windows sign-in
-evals/                           `npm run eval`: questions for Claude with the MCP tools (cases.mjs), and graders
+evals/                           `npm run eval`: questions for ASK's local model or for Claude (cases.mjs), graders, both agents' runners
 demo/                            the README's demo video in Remotion (copy in features.ts); scripts/demo.mjs shoots its clips
 ```
 
@@ -67,6 +67,6 @@ demo/                            the README's demo video in Remotion (copy in fe
 - `npm run build` / `npm run lint` / `npm run typecheck` (runs `next typegen` first: route types like `LayoutProps` are generated)
 - `npm run check:keys`: after a build, fails if a value from `.env.local` reached the files sent to the browser (`.next/static`, and the prerendered `.html`/`.rsc`/`.body`/`.meta` under `.next/server`)
 - CI (`.github/workflows/ci.yml`, GitHub Actions) runs `npm ci`, lint, typecheck, test, build and `check:keys` on every PR and push to `main`, with no secrets: it writes a `.env.local` of fake canary keys before the build. Keep tests and the build off the network (stub `fetch`), so CI never depends on live data
-- `npm run eval`: with FinTerminal running, asks Claude Code (headless, signed in, on the subscription) each question in `evals/cases.mjs` with only the MCP tools, and grades the answers against the tools' results from the same run. `--only <ids>`, `--url http://localhost:3001` for a dev server, `--model` (default `haiku`, which passes every case; `opus` and `sonnet` to compare). Runs go to `evals/results/` (gitignored). It spends subscription usage, so it is not in CI
+- `npm run eval`: with FinTerminal running, asks an agent each question in `evals/cases.mjs` and grades the answers against the tools' results from the same run. `--agent local` (default) asks ASK's local model through `/api/ask`, free, starting `ollama serve` for the run if needed; `--agent claude` asks Claude Code (headless, signed in, on the subscription) with only the MCP tools. `--only <ids>`, `--url http://localhost:3001` for a dev server, `--model` (an Ollama model for local; for claude, default `haiku`, which passes every case). Runs go to `evals/results/` (gitignored), named by agent. Claude runs spend subscription usage, so evals are not in CI
 - `npm run demo`: with `npm start` running, shoots clips of the app (`scripts/demo.mjs`) and renders the demo with Remotion (`demo/Demo.tsx`) to `docs/demo.mp4`; the MP4 and clips are not committed. `npm run demo:studio` previews it, `-- --render-only` skips the shoot
 - `FAIL_SOURCES=yahoo,sec,fred,finnhub,coinbase,cboe,ollama` in `.env.local` forces sources to fail, to try out the panels' failure states

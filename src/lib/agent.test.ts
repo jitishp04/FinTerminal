@@ -94,9 +94,10 @@ describe("ask", () => {
     expect(answer.answer).toContain("No data for ZZQXW");
   });
 
-  it("names the model it used", async () => {
+  it("names the model it used: OLLAMA_MODEL's, or the one asked for", async () => {
     vi.stubEnv("OLLAMA_MODEL", "qwen3.5:4b");
     expect((await ask("Hi", { chat: callsThenAnswers() })).model).toBe("qwen3.5:4b");
+    expect((await ask("Hi", { chat: callsThenAnswers(), model: "granite4.2:3b" })).model).toBe("granite4.2:3b");
   });
 
   it("says to start Ollama when it can't be reached, and shows it down", async () => {
@@ -147,6 +148,16 @@ describe("POST /api/ask", () => {
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual(ANSWER);
     expect(answer).toHaveBeenCalledWith("NVDA's zone?", { signal: expect.any(AbortSignal) });
+  });
+
+  it("passes on a model to use, for the evals", async () => {
+    const answer = vi.fn(async () => ANSWER);
+    await serveAsk(post({ question: "Hi", model: "qwen3.5:4b" }), answer);
+    expect(answer).toHaveBeenCalledWith("Hi", { signal: expect.any(AbortSignal), model: "qwen3.5:4b" });
+  });
+
+  it.each([[42], [""], ["qwen 3.5"], ["x".repeat(101)]])("rejects the model %j", async (model) => {
+    expect((await serveAsk(post({ question: "Hi", model }), async () => ANSWER)).status).toBe(400);
   });
 
   it("accepts FinTerminal's own pages", async () => {

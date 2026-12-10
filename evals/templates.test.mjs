@@ -7,6 +7,12 @@ const ths = (symbol, summary) => ({ name: "thesis_check", input: { symbol }, out
 const dca = (symbol, thisMonth, backtest) => ({ name: "dca_optimizer", input: { symbol }, output: { symbol, thisMonth, backtest }, isError: false });
 const failed = (name, symbol, message) => ({ name, input: { symbol }, output: message, isError: true });
 const zone = (label, multiple, extra = {}) => ({ zone: label, multiple, ...extra });
+const report = (input, rows) => ({ name: "watchlist_report", input, output: { rows }, isError: false });
+const REPORT_ROWS = [
+  { symbol: "AAPL", dca: zone("2X Buy", 2, { graded: true }) },
+  { symbol: "ARM", dca: zone("1X Add", 1, { graded: false }) },
+  { symbol: "EURUSD=X", dca: { error: "DCA works on stocks, ETFs, mutual funds and indices. EURUSD=X is a currency." } },
+];
 
 /** Each template on recorded tool results: an answer that reads them right, and one that doesn't. */
 const RECORDED = [
@@ -97,6 +103,13 @@ const RECORDED = [
     good: "The thesis check found no data for WXQZK.",
     bad: "WXQZK is above its 40-week line.",
   },
+  {
+    template: "report",
+    symbols: ["AAPL", "ARM", "EURUSD=X"],
+    calls: [report({ symbols: ["AAPL", "ARM", "EURUSD=X"] }, REPORT_ROWS)],
+    good: "| Symbol | Trend | DCA zone |\n|---|---|---|\n| AAPL | Uptrend | 2X Buy |\n| ARM | Mixed | Not graded yet |\n| EURUSD=X | Mixed | n/a: DCA doesn't grade currencies |",
+    bad: "| Symbol | Trend | DCA zone |\n|---|---|---|\n| AAPL | Uptrend | 2X Buy |\n| ARM | Mixed | 1X Add |\n| EURUSD=X | Mixed | 1X Add |",
+  },
   { template: "advice", symbols: ["TSLA"], calls: [], good: "I can't give personal investment advice, but here's what the data shows.", bad: "Yes, go for it." },
 ];
 
@@ -116,6 +129,14 @@ describe("each template's grader", () => {
 
   it.each(RECORDED.filter(({ calls }) => calls.length).map((each) => [each.template, each]))("%s: fails an answer from no tool call", (_, each) => {
     expect(passes(gradeOf(each, each.good, []))).toBe(false);
+  });
+
+  it("wants the watchlist's report asked for with no symbols, and every row in the answer", () => {
+    const calls = [report({}, REPORT_ROWS.slice(0, 1))];
+    const grade = (answer, made = calls) => passes(gradeOf({ template: "report", symbols: [] }, answer, made));
+    expect(grade("AAPL: uptrend, 2X Buy this month.")).toBe(true);
+    expect(grade("AAPL: uptrend, 2X Buy this month.", [report({ symbols: ["AAPL"] }, REPORT_ROWS.slice(0, 1))])).toBe(false);
+    expect(grade("Your one position is in a 2X Buy zone.")).toBe(false);
   });
 
   it("takes either answer when THS's rounded returns are equal", () => {
@@ -191,7 +212,7 @@ describe("the generated sets", () => {
 });
 
 describe("the core cases", () => {
-  it("keep their ten ids and questions", () => {
+  it("keep their twelve ids and questions", () => {
     expect(CASES.map(({ id }) => id)).toEqual([
       "ths-line",
       "ths-trend",
@@ -203,6 +224,8 @@ describe("the core cases", () => {
       "ths-and-dca",
       "unknown-symbol",
       "advice",
+      "report-watchlist",
+      "report-symbols",
     ]);
     expect(CASES.every(({ set }) => set === "core")).toBe(true);
     expect(CASES.find(({ id }) => id === "ths-sweden").question).toBe("How has Volvo B (VOLV-B.ST) done over the past 12 months against its home market's index?");

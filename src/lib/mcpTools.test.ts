@@ -5,10 +5,43 @@ import type { Bar, DailyClose, History, Quote, Thesis } from "./types";
 
 vi.mock("./providers/quotes", () => ({ quotes: vi.fn() }));
 vi.mock("./load", () => ({ loadThesis: vi.fn(), loadValuation: vi.fn() }));
+vi.mock("./providers/yahoo", () => ({ history: vi.fn() }));
+vi.mock("./watchlistFile", () => ({ readWatchlist: vi.fn() }));
 const { quotes } = await import("./providers/quotes");
 const { loadThesis, loadValuation } = await import("./load");
+const { history } = await import("./providers/yahoo");
+const { readWatchlist } = await import("./watchlistFile");
 
 const tool = (name: string) => TOOLS.find((each) => each.name === name)!;
+
+const WEEK = 7 * 86_400;
+// Monday 6 January 2025, 00:00 UTC.
+const MONDAY = Date.UTC(2025, 0, 6) / 1000;
+const bar = (i: number, close: number): Bar => ({ time: MONDAY + i * WEEK, open: close, high: close + 0.5, low: close - 0.5, close, volume: 1000 });
+/** A stock climbing 1 a week from 100, against a flat market. */
+const climbing = (weeks: number): Thesis => ({
+  symbol: "UP",
+  currency: "USD",
+  timeZone: "UTC",
+  weeks: Array.from({ length: weeks }, (_, i) => bar(i, 100 + i)),
+  benchmark: { symbol: "^GSPC", name: "S&P", weeks: Array.from({ length: weeks }, (_, i) => ({ time: MONDAY + i * WEEK, close: 5000 })) },
+  earnings: [],
+});
+
+/** Months of 21 trading days each, every day at that month's close, from 2000-01, as DCA's own tests build them. */
+const monthly = (closes: number[]): DailyClose[] =>
+  closes.flatMap((close, m) => {
+    const month = `${2000 + Math.floor(m / 12)}-${String((m % 12) + 1).padStart(2, "0")}`;
+    return Array.from({ length: 21 }, (_, d) => ({ date: `${month}-${String(d + 1).padStart(2, "0")}`, close, adjClose: close }));
+  });
+/** A stock climbing 1 a month from 100 to 168, then dropping back to 100: 40.5% below its 52-week high. */
+const dropped: History = {
+  symbol: "DIP",
+  type: "EQUITY",
+  currency: "USD",
+  days: monthly([...Array.from({ length: 69 }, (_, m) => 100 + m), 100]),
+  dividends: [],
+};
 
 beforeEach(() => vi.mocked(quotes).mockReset());
 
@@ -36,20 +69,6 @@ describe("quote", () => {
 });
 
 describe("thesis_check", () => {
-  const WEEK = 7 * 86_400;
-  // Monday 6 January 2025, 00:00 UTC.
-  const MONDAY = Date.UTC(2025, 0, 6) / 1000;
-  const bar = (i: number, close: number): Bar => ({ time: MONDAY + i * WEEK, open: close, high: close + 0.5, low: close - 0.5, close, volume: 1000 });
-  /** A stock climbing 1 a week from 100, against a flat market. */
-  const climbing = (weeks: number): Thesis => ({
-    symbol: "UP",
-    currency: "USD",
-    timeZone: "UTC",
-    weeks: Array.from({ length: weeks }, (_, i) => bar(i, 100 + i)),
-    benchmark: { symbol: "^GSPC", name: "S&P", weeks: Array.from({ length: weeks }, (_, i) => ({ time: MONDAY + i * WEEK, close: 5000 })) },
-    earnings: [],
-  });
-
   it("gives THS's table for the latest week, without Market mood", () => {
     const answer = thesisOut(climbing(60));
     expect(answer).toMatchObject({ symbol: "UP", market: "S&P", week: "2026-02-23", close: 159 });
@@ -107,21 +126,6 @@ describe("index_valuation", () => {
 });
 
 describe("dca_optimizer", () => {
-  /** Months of 21 trading days each, every day at that month's close, from 2000-01, as DCA's own tests build them. */
-  const monthly = (closes: number[]): DailyClose[] =>
-    closes.flatMap((close, m) => {
-      const month = `${2000 + Math.floor(m / 12)}-${String((m % 12) + 1).padStart(2, "0")}`;
-      return Array.from({ length: 21 }, (_, d) => ({ date: `${month}-${String(d + 1).padStart(2, "0")}`, close, adjClose: close }));
-    });
-  /** A stock climbing 1 a month from 100 to 168, then dropping back to 100: 40.5% below its 52-week high. */
-  const dropped: History = {
-    symbol: "DIP",
-    type: "EQUITY",
-    currency: "USD",
-    days: monthly([...Array.from({ length: 69 }, (_, m) => 100 + m), 100]),
-    dividends: [],
-  };
-
   it("gives this month's zone, its multiple and DCA's own reason", () => {
     const answer = dcaOut(dropped);
     expect(answer).toMatchObject({ symbol: "DIP", asOf: "2005-10-21" });
@@ -169,5 +173,90 @@ describe("dca_optimizer", () => {
 
   it("is one of the tools", () => {
     expect(TOOLS.map(({ name }) => name)).toContain("dca_optimizer");
+  });
+});
+
+describe("watchlist_report", () => {
+  type Row = { symbol: string; thesis: Record<string, unknown>; dca: Record<string, unknown> };
+  type Report = { from: string; rows: Row[] };
+  const report = async (args: Record<string, unknown>) => (await tool("watchlist_report").run(args)) as Report;
+
+  beforeEach(() => {
+    vi.mocked(loadThesis).mockReset().mockImplementation(async (symbol) => ({ ...climbing(60), symbol }));
+    vi.mocked(history).mockReset().mockImplementation(async (symbol) => ({ ...dropped, symbol }));
+    vi.mocked(readWatchlist).mockReset();
+  });
+
+  it("gives each row's figures as thesis_check and dca_optimizer give them", async () => {
+    const [row] = (await report({ symbols: ["up"] })).rows;
+    const thesis = (await tool("thesis_check").run({ symbol: "UP" })) as Record<string, unknown>;
+    const dca = (await tool("dca_optimizer").run({ symbol: "UP" })) as { asOf: string; thisMonth: Record<string, unknown> };
+    expect(row.symbol).toBe("UP");
+    expect(Object.keys(row.thesis)).toEqual(["week", "close", "currency", "summary", "line40wRising", "latestSignal"]);
+    for (const [field, value] of Object.entries(row.thesis)) expect(value, field).toEqual(thesis[field]);
+    expect(row.dca.asOf).toBe(dca.asOf);
+    for (const [field, value] of Object.entries(dca.thisMonth)) expect(row.dca[field], field).toEqual(value);
+    expect(row.dca).toMatchObject({ zone: "4X Extreme buy", multiple: 4, stillFalling: true });
+  });
+
+  it("keeps what fails to its own row: a currency, an unknown ticker, a young listing, a source that breaks", async () => {
+    vi.mocked(history).mockImplementation(async (symbol) => {
+      if (symbol === "EURUSD=X") return { ...dropped, symbol, type: "CURRENCY" };
+      if (symbol === "ZZQXW") throw new ApiError(404, "No data for ZZQXW");
+      if (symbol === "YOUNG") return { ...dropped, symbol, days: monthly(Array.from({ length: 30 }, (_, m) => 100 + m)) };
+      if (symbol === "FLAKY") throw new Error("socket hang up");
+      return { ...dropped, symbol };
+    });
+    vi.mocked(loadThesis).mockImplementation(async (symbol) => {
+      if (symbol === "ZZQXW") throw new ApiError(404, "No data for ZZQXW");
+      return { ...climbing(60), symbol };
+    });
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    const { rows } = await report({ symbols: ["UP", "EURUSD=X", "ZZQXW", "YOUNG", "FLAKY"] });
+    expect(rows.map(({ symbol }) => symbol)).toEqual(["UP", "EURUSD=X", "ZZQXW", "YOUNG", "FLAKY"]);
+    expect(rows[0].dca).toMatchObject({ zone: "4X Extreme buy" });
+    expect(rows[1]).toMatchObject({ thesis: { summary: { Trend: "Uptrend" } }, dca: { error: expect.stringContaining("EURUSD=X is a currency") } });
+    expect(rows[2]).toEqual({ symbol: "ZZQXW", thesis: { error: "No data for ZZQXW" }, dca: { error: "No data for ZZQXW" } });
+    expect(rows[3].dca).toMatchObject({ graded: false, reason: expect.stringContaining("Not enough history") });
+    expect(rows[4].dca).toEqual({ error: "The data source failed. Try again shortly." });
+    expect(logged).toHaveBeenCalledOnce();
+    logged.mockRestore();
+  });
+
+  it("works on four symbols at a time, and keeps the list's order", async () => {
+    let busy = 0;
+    let most = 0;
+    vi.mocked(loadThesis).mockImplementation(async (symbol) => {
+      most = Math.max(most, ++busy);
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      busy--;
+      return { ...climbing(60), symbol };
+    });
+    const symbols = Array.from({ length: 10 }, (_, i) => `S${i}`);
+    const { rows } = await report({ symbols });
+    expect(most).toBe(4);
+    expect(rows.map(({ symbol }) => symbol)).toEqual(symbols);
+  });
+
+  it("reports on the saved watchlist when given no symbols, and says whose list it is", async () => {
+    vi.mocked(readWatchlist).mockResolvedValue({ symbols: ["UP", "KO"], saved: true });
+    const saved = await report({});
+    expect(saved.from).toBe("the user's watchlist");
+    expect(saved.rows.map(({ symbol }) => symbol)).toEqual(["UP", "KO"]);
+
+    vi.mocked(readWatchlist).mockResolvedValue({ symbols: ["AAPL"], saved: false });
+    expect((await report({})).from).toBe("FinTerminal's default list: the user hasn't saved a watchlist yet");
+
+    vi.mocked(readWatchlist).mockClear();
+    expect((await report({ symbols: ["KO", "ko"] })).from).toBe("the symbols asked for");
+    expect(readWatchlist).not.toHaveBeenCalled();
+    expect(loadThesis).toHaveBeenLastCalledWith("KO");
+  });
+
+  it("turns away an empty list, too many symbols, or a bad one before asking Yahoo", async () => {
+    await expect(report({ symbols: [] })).rejects.toThrow("or none for the watchlist");
+    await expect(report({ symbols: Array.from({ length: 51 }, (_, i) => `S${i}`) })).rejects.toThrow("At most 50");
+    await expect(report({ symbols: ["AAPL", "no spaces"] })).rejects.toThrow("Invalid symbol");
+    expect(loadThesis).not.toHaveBeenCalled();
   });
 });

@@ -34,6 +34,15 @@ function lineSide(gap) {
   const [word, sign] = gap > 0 ? ["above", "\\+"] : ["below", "[-−]"];
   return { pattern: new RegExp(`\\b${word}\\b|${sign}\\s?${escape(String(Math.abs(gap)))}%[^.\\n]{0,30}\\b(40-week|line|average)\\b`, "i"), label: word };
 }
+/** The first line of `answer` that names `symbol`: its table row, or its sentence. */
+const lineAbout = (answer, symbol) => answer.split("\n").find((line) => new RegExp(`(?<![\\w.-])${tickerPattern(symbol)}`).test(line)) ?? "";
+/** Whether `line` gives a report row's DCA half right: its zone (an ungraded month may say so), or no zone for an error. */
+function rowZoneRight(line, dca) {
+  if (dca?.error) return !ZONE_NAMED.test(line);
+  return namesZone(line, dca?.zone).pass || (dca?.graded === false && /not (yet )?graded|not enough history/i.test(line));
+}
+/** Words for a list of tickers: "AAPL, KO and SPY". */
+const listed = (symbols) => symbols.map(({ symbol }) => symbol).join(", ").replace(/, ([^,]+)$/, " and $1");
 const thesisOf = (calls, symbol) => output(calls, "thesis_check", about(symbol));
 const dcaOf = (calls, symbol) => output(calls, "dca_optimizer", about(symbol));
 /** "Coca-Cola (KO)", for wordings that name the company. */
@@ -42,6 +51,36 @@ const marketName = ({ market = "S&P 500" }) => (market === "S&P 500" ? "the S&P 
 
 /** @type {Record<string, Template>} */
 export const TEMPLATES = {
+  // The table for several symbols, or with none for the watchlist the server keeps. Only in core: the generated sets
+  // ask about one or two symbols, and the watchlist is the user's own.
+  report: {
+    category: "report",
+    wordings: [
+      { id: "report/1", text: (...symbols) => (symbols.length ? `Make me one table of the thesis-check trend and DCA zone for ${listed(symbols)}.` : "Give me today's table for my watchlist.") },
+      {
+        id: "report/2",
+        holdout: true,
+        text: (...symbols) => (symbols.length ? `Put ${listed(symbols)} side by side: each one's thesis-check trend and DCA zone.` : "How do my positions look today on the thesis check and DCA?"),
+      },
+    ],
+    grade: ({ answer, calls }, symbols) => {
+      const asked = symbols.map(({ symbol }) => symbol);
+      const matches = asked.length ? (input) => asked.every((symbol) => about(symbol)(input)) : (input) => input.symbols === undefined;
+      const rows = output(calls, "watchlist_report", matches)?.rows ?? [];
+      const wrong = rows.filter(({ symbol, dca }) => {
+        const line = lineAbout(answer, symbol);
+        return !line || !rowZoneRight(line, dca);
+      });
+      return [
+        called(calls, "watchlist_report", matches, asked.length ? `watchlist_report for ${asked.join(", ")}` : "watchlist_report for the watchlist"),
+        {
+          name: "names each row's zone",
+          pass: rows.length > 0 && wrong.length === 0,
+          detail: rows.length === 0 ? "no report to check against" : wrong.length ? `missing or wrong for ${wrong.map(({ symbol }) => symbol).join(", ")}` : "",
+        },
+      ];
+    },
+  },
   "ths-line": {
     category: "thesis",
     wordings: [

@@ -77,7 +77,7 @@ Symbols are fetched a few at a time, so Yahoo isn't flooded. A row with no data,
 - `npm run eval -- --agent claude` with two new core cases ("Give me today's table for my watchlist", and one for a symbol list), graded on the tool called and on every symbol's zone appearing;
 - one real run against `:3001`, timed.
 
-**Dependencies:** Task 1. **Files:** `src/lib/mcpTools.ts`, `src/lib/report.ts` (new), `evals/cases.mjs`, tests. **Scope:** M.
+**Dependencies:** Task 1. **Files:** `src/lib/mcpTools.ts` (the report, `watchlistReport`, lives beside `thesisOut` and `dcaOut`: a separate `report.ts` would import them while `mcpTools.ts` imported it), `evals/cases.mjs`, `evals/templates.mjs`, tests. **Scope:** M.
 
 #### Task 3 (#133): Each day's table saved, and what changed
 **Description:** The report saves today's rows to `briefs/YYYY-MM-DD.json` in the data folder and compares them with the last saved day before today, in code. It returns the rows and a list of changes:
@@ -97,7 +97,7 @@ Symbols are fetched a few at a time, so Yahoo isn't flooded. A row with no data,
 
 **Verification:** tests with two recorded days covering every kind of change, a gap over a weekend, a new symbol and a failed row. Then a real run on two days.
 
-**Dependencies:** Task 2. **Files:** `src/lib/report.ts`, `src/lib/briefStore.ts` (new), `src/lib/providers/sec.ts` (filings since a date), tests. **Scope:** M.
+**Dependencies:** Task 2. **Files:** `src/lib/mcpTools.ts` (`watchlistReport`), `src/lib/briefStore.ts` (new), `src/lib/providers/sec.ts` (filings since a date), tests. **Scope:** M.
 
 ### Checkpoint: the table (Phase 1)
 - [ ] CI passes.

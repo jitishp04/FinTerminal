@@ -1,8 +1,9 @@
 import { AIMessage, FakeToolCallingModel } from "langchain";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "./api";
-import { ask, ASK_TOOLS, type AskAnswer, MAX_QUESTION, serveAsk, systemPrompt } from "./agent";
+import { ask, ASK_TOOLS, plain, serveAsk, systemPrompt } from "./agent";
 import { health, resetHealth } from "./providers/health";
+import { type AskAnswer, MAX_QUESTION } from "./types";
 
 // Stand-ins for FinTerminal's tools, so no test reaches Yahoo.
 vi.mock("./mcpTools", () => {
@@ -122,6 +123,16 @@ describe("ask", () => {
 
   it("stops when the question is cancelled", async () => {
     await expect(ask("Hi", { chat: callsThenAnswers(), signal: AbortSignal.abort() })).rejects.toMatchObject({ message: "The question was cancelled." });
+  });
+});
+
+describe("plain", () => {
+  it("drops Markdown's marks, and keeps the text and line breaks", () => {
+    expect(plain("## Zone\n\nNVDA is in **2X Buy**.\n\n\n*   **Reason:** 44% below\n- falling")).toBe("Zone\n\nNVDA is in 2X Buy.\n\n• Reason: 44% below\n• falling");
+  });
+
+  it("leaves a plain answer alone", () => {
+    expect(plain("AAPL is up 1.2% at 352.27 USD.")).toBe("AAPL is up 1.2% at 352.27 USD.");
   });
 });
 

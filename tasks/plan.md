@@ -46,7 +46,7 @@ There will be two agents, each reading those two through the same tools:
 Tracked as GitHub issues in `jitishp04/FinTerminal`. One branch and one PR per issue:
 - **#105:** tasks 1 and 2.
 - **#106:** tasks 4 and 5.
-- **#107:** tasks 6 and 7.
+- **#107:** task 7. Task 6 landed early, in #106, because ASK needed the prompt.
 - **Tasks 8 and 9** get issues when they're picked up.
 
 Task 3 is a spike with no PR.
@@ -128,7 +128,7 @@ A throwaway script in the scratchpad, never committed, wires `createAgent` with 
 
 ### Checkpoint: model chosen
 
-- [ ] A default model is named, with its pass rate and timing. You agree to go on.
+- [x] A default model is named, with its pass rate and timing. You agree to go on.
 
 ### Phase 3: ASK in the app (#106)
 
@@ -195,6 +195,8 @@ A throwaway script in the scratchpad, never committed, wires `createAgent` with 
 #### Task 6: One prompt for both agents
 
 `evals/agent.md` moves into `src/lib/agent-prompt.json`. `agent.ts` imports it, and `evals/run.mjs` reads it for Claude's `--system-prompt`.
+
+**Done in #106.** Two changes from the spike went in with it: decline advice first, then offer the data, and a `{today}` line that both agents fill with the date. With them, the 2B still scored 9/10 in two runs, now opening the advice answer with "I cannot advise" and dating its data from the tool results.
 
 **Acceptance:** both agents get identical instructions, and `evals/agent.md` is gone.
 

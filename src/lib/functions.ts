@@ -214,6 +214,15 @@ export const FUNCTIONS: FunctionDef[] = [
     example: "CURV",
   },
   {
+    code: "ASK",
+    title: "Ask",
+    description: "Ask a local AI about a thesis check or a DCA zone",
+    keywords: ["ask", "ai", "question", "chat", "assistant"],
+    group: "System",
+    symbol: "none",
+    example: "ASK",
+  },
+  {
     code: "HELP",
     title: "All functions",
     description: "Everything you can open, with examples",

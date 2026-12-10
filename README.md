@@ -91,6 +91,7 @@ Type anywhere to search, then press Enter to open the result in the focused pane
 | `ECO` | US economic indicators |
 | `ECO <FRED_ID>` | Any FRED series, for example `ECO UNRATE` |
 | `CURV` | Treasury yield curve |
+| `ASK` | Ask a small AI on this PC about a thesis check or a DCA zone: see [Using ASK](#using-ask) |
 | `HELP` | Everything, with examples |
 
 | Key | Action |
@@ -117,9 +118,36 @@ On a wide enough window, each source has a dot and the time it last answered.
 
 `LIVE 4` means four symbols on screen stream live, their prices moving with each trade, at most once a second. US stocks and funds stream from Finnhub during the regular session, 09:30 to 16:00 New York time. `CRYPTO`'s coins stream from Coinbase around the clock, with no key. Other quotes refresh every 10 to 15 seconds.
 
+## Using ASK
+
+`ASK` answers questions about the thesis check and the DCA optimizer, such as "Is NVDA above its 40-week line, and what's its DCA zone?" A small AI model answers on your PC, from the same data as the `THS` and `DCA` panels. Nothing leaves your PC, and it costs nothing.
+
+Set it up once:
+
+1. Install [Ollama](https://ollama.com), which runs the model. On Windows: `winget install --id Ollama.Ollama -e`, about a 2 GB download. It starts whenever you sign in.
+2. Download the model, 2.7 GB: `ollama pull qwen3.5:2b`.
+
+Then type `ASK`, and type a question or pick an example. Each answer lists the tools it used, such as `thesis_check(NVDA)`. Click one to open that panel, and Backspace brings the answer back.
+
+**Speed.** With a 4 GB NVIDIA laptop GPU, an answer takes 2 to 10 seconds. The first question in a while loads the model, which adds a few seconds, or a few minutes after you turn the PC on.
+
+**Memory.** Ollama frees the model's memory 5 minutes after the last question. To stop Ollama, quit it from its icon by the clock. To keep it from starting at sign-in, turn it off in Settings > Apps > Startup. ASK then says how to start it again, and the rest of FinTerminal works as before.
+
+**How good it is.** In a test on the ten eval questions about THS and DCA, it answered 9 correctly, each time. Claude Haiku answers all 10. It's small and can be wrong: it has named the weaker of two DCA zones as the stronger buy. Check its figures in the panels it links to. It isn't investment advice, and it declines questions about what you should buy.
+
+All the settings are optional, in `.env.local`:
+
+| Setting | Default | What it changes |
+|---|---|---|
+| `OLLAMA_MODEL` | `qwen3.5:2b` | The model. A bigger one, such as `qwen3.5:4b` (3.3 GB), may answer better if your GPU has the memory. Download it with `ollama pull` first. |
+| `OLLAMA_URL` | `http://127.0.0.1:11434` | Where Ollama listens |
+| `OLLAMA_NUM_GPU` | `999`: the whole model | How many of the model's layers run on the GPU. Left to itself, Ollama keeps a third of `qwen3.5:2b` on the CPU, which is about 1.6 times slower, though all of it fits a 4 GB GPU. For a model bigger than your GPU's memory, set a lower number. `0` runs it on the CPU alone. |
+
+How it works: the panel sends your question to `/api/ask`. There a [LangChain](https://js.langchain.com) agent gives the model two tools, `thesis_check` and `dca_optimizer`, the same ones Claude gets below. LangChain's tracing service, LangSmith, is turned off, so nothing is sent anywhere.
+
 ## Using it with Claude
 
-FinTerminal is also an MCP server, so Claude can use its data as tools while it runs. The app itself still calls no AI: Claude calls in. Add it to Claude Code once:
+FinTerminal is also an MCP server, so Claude can use its data as tools while it runs. Claude calls in: the app never calls Claude. Add it to Claude Code once:
 
 ```bash
 claude mcp add --transport http finterminal http://localhost:3000/api/mcp
@@ -168,6 +196,9 @@ Panels show the message in the first column. Fuller errors appear in the termina
 | Finnhub shows `DOWN`, there's no `LIVE` in the status bar, and the terminal says `Finnhub's stream failed before it opened` | The live stream can't reach Finnhub. It retries by itself, waiting longer each time, up to a minute, and meanwhile prices refresh every 10 seconds. Check `FINNHUB_API_KEY`, and that your network lets through `ws.finnhub.io`. |
 | `THS` shows Market mood with `(4/7)` or fewer | Each input needs its source. Five have one, so `(5/7)` is the most it shows: there's no free history of NYSE highs and lows or of up and down volume. Fewer means a source is failing, or `FRED_API_KEY` is missing. Point at the score to see which inputs it used. |
 | Coinbase shows `DOWN`, and the terminal says `Coinbase's stream failed before it opened` | The live crypto stream can't reach Coinbase. It retries the same way, and crypto prices refresh every 10 seconds meanwhile. Check that your network lets through `ws-feed.exchange.coinbase.com`. |
+| `Ollama isn't running.` in `ASK` | Start Ollama from the Start menu, then ask again. |
+| `The model qwen3.5:2b isn't downloaded.` | Run `ollama pull qwen3.5:2b`, or pull the model `OLLAMA_MODEL` names. |
+| `ASK` takes minutes to answer | The first question after you turn the PC on loads the model from disk. Later ones take seconds. If every answer is slow, check `ollama ps` in a terminal: `100% GPU` is what you want. |
 | `Can't reach the FinTerminal server.` | The server has stopped. Start `npm run dev` again, or `npm run service start`. If the background one won't stay up, the end of `%LOCALAPPDATA%\FinTerminal\server.log` says why. |
 | Something is failing that shouldn't be | Check whether `FAIL_SOURCES` is set in `.env.local`. See below. |
 | `is not a function` in the terminal, or old behavior after switching git branches | The dev server is holding old code. Restart `npm run dev`. |
@@ -176,7 +207,7 @@ Panels show the message in the first column. Fuller errors appear in the termina
 
 ### Trying out a failure
 
-To see what the panels do when a source fails, add this to `.env.local`, using any of `yahoo`, `sec`, `fred`, `finnhub`, `coinbase` and `cboe`:
+To see what the panels do when a source fails, add this to `.env.local`, using any of `yahoo`, `sec`, `fred`, `finnhub`, `coinbase`, `cboe` and `ollama`:
 
 ```
 FAIL_SOURCES=yahoo
@@ -227,4 +258,4 @@ Remotion is free for individuals and companies of up to 3 people. Larger compani
 
 ## Data sources
 
-Yahoo Finance (unofficial, via `yahoo-finance2`; personal use only), SEC EDGAR, FRED, Finnhub, Coinbase, Cboe, and the index member lists from Wikipedia and Nasdaq. Prices may be delayed. Nothing here is investment advice.
+Yahoo Finance (unofficial, via `yahoo-finance2`; personal use only), SEC EDGAR, FRED, Finnhub, Coinbase, Cboe, and the index member lists from Wikipedia and Nasdaq. `ASK`'s answers come from a model running on your PC through Ollama. Prices may be delayed. Nothing here is investment advice.

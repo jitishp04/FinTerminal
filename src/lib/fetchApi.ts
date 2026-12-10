@@ -19,11 +19,11 @@ export const pollEvery =
   ({ state }: { state: { error: Error | null } }) =>
     state.error && !isClientError(state.error) ? RETRY_EVERY : interval;
 
-/** GETs one of our API routes and returns its JSON, or throws a FetchError. */
-export async function fetchApi<T>(path: string): Promise<T> {
+/** Calls one of our API routes (a GET, unless `init` says otherwise) and returns its JSON, or throws a FetchError. */
+export async function fetchApi<T>(path: string, init?: RequestInit): Promise<T> {
   let response: Response;
   try {
-    response = await fetch(path);
+    response = await fetch(path, init);
   } catch {
     throw new FetchError(0, "Can't reach the FinTerminal server. Is `npm run dev` running?");
   }

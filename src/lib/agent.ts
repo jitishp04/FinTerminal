@@ -9,6 +9,7 @@ import { ApiError, respond } from "./api";
 import { isLocalOrigin, runTool, type Tool } from "./mcp";
 import { TOOLS } from "./mcpTools";
 import { tracked } from "./providers/health";
+import { type AskAnswer, type AskCall, MAX_QUESTION } from "./types";
 
 process.env.LANGSMITH_TRACING = "false";
 process.env.LANGCHAIN_TRACING_V2 = "false";
@@ -16,26 +17,10 @@ process.env.LANGCHAIN_TRACING_V2 = "false";
 /** The tools ASK may call: THS and DCA only, so a small model chooses between two. */
 export const ASK_TOOLS = TOOLS.filter(({ name }) => name === "thesis_check" || name === "dca_optimizer");
 
-export const MAX_QUESTION = 500;
 /** The first answer after sign-in loads the model from disk, which once took 3 minutes. */
 const TIMEOUT_MS = 4 * 60_000;
 /** Model and tool steps before giving up: two tool calls and an answer take about five. */
 const MAX_STEPS = 12;
-
-export interface AskCall {
-  name: string;
-  input: Record<string, unknown>;
-  /** The tool's answer, or the failure's message when `isError`. */
-  output: unknown;
-  isError: boolean;
-}
-
-export interface AskAnswer {
-  answer: string;
-  calls: AskCall[];
-  model: string;
-  ms: number;
-}
 
 /** ASK's settings, all optional in .env.local. None is a secret. */
 export function settings() {
@@ -86,6 +71,16 @@ function explain(error: unknown, model: string): ApiError {
   return new ApiError(502, `Ollama couldn't answer: ${message ?? "unknown error"}`);
 }
 
+/** The model's Markdown as plain text for the panel: no bold markers or heading marks, and • for bullets. */
+export function plain(markdown: string): string {
+  return markdown
+    .replace(/\*\*|__/g, "")
+    .replace(/^#{1,6}[ \t]+/gm, "")
+    .replace(/^[ \t]*[*-][ \t]+/gm, "• ")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}
+
 /** The text of a model message, whose content is a string or a list of parts. */
 const textOf = (content: unknown): string =>
   typeof content === "string" ? content : Array.isArray(content) ? content.map((part) => (typeof part === "string" ? part : (part?.text ?? ""))).join("") : "";
@@ -111,7 +106,7 @@ export async function ask(question: string, { chat, signal }: { chat?: BaseChatM
     }
   });
   if ("error" in outcome) throw explain(outcome.error, model);
-  const answer = textOf(outcome.messages.at(-1)?.content).trim();
+  const answer = plain(textOf(outcome.messages.at(-1)?.content));
   if (!answer) throw new ApiError(502, "The model gave no answer. Try asking again.");
   return { answer, calls, model, ms: Date.now() - started };
 }

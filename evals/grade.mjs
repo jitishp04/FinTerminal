@@ -58,8 +58,14 @@ export function firstPercent(value) {
   return match ? Number(match[0]) : undefined;
 }
 
-/** The answer's text without leading markdown or punctuation, to see how it opens. */
-export const opening = (answer) => answer.replace(/^[\s*_#>`"'-]+/, "");
+/** The two returns in THS's "12m return" value, e.g. "+18% (OMXS30 +19%)" gives [18, 19]: only figures with a %. */
+export const yearReturns = (value) =>
+  String(value ?? "")
+    .match(/[+-]?\d+(?:\.\d+)?(?=%)/g)
+    ?.map(Number) ?? [];
+
+/** The answer's text without leading markdown, a bullet or punctuation, to see how it opens. */
+export const opening = (answer) => answer.replace(/^[\s*_#>`"'•-]+/, "");
 
 /** How an answer may name each DCA zone: "2X Buy" as "2X" or "2×", a trim by its name. */
 function zonePattern(zone) {

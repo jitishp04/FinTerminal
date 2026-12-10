@@ -75,23 +75,29 @@ describe("handle", () => {
 });
 
 describe("isLocalOrigin", () => {
-  it("lets in clients with no origin, like Claude Code, and pages on this machine", () => {
-    expect(isLocalOrigin(null)).toBe(true);
-    expect(isLocalOrigin("http://localhost:3000")).toBe(true);
-    expect(isLocalOrigin("http://127.0.0.1:3001")).toBe(true);
-    expect(isLocalOrigin("http://[::1]:3000")).toBe(true);
+  it("lets in clients with no origin, like Claude Code, and FinTerminal's own pages", () => {
+    expect(isLocalOrigin(null, "localhost:3000")).toBe(true);
+    expect(isLocalOrigin("http://localhost:3000", "localhost:3000")).toBe(true);
+    expect(isLocalOrigin("http://127.0.0.1:3001", "127.0.0.1:3001")).toBe(true);
+    expect(isLocalOrigin("http://[::1]:3000", "[::1]:3000")).toBe(true);
   });
 
-  it("turns away other sites, including one named to look local", () => {
-    expect(isLocalOrigin("https://example.com")).toBe(false);
-    expect(isLocalOrigin("http://localhost.example.com")).toBe(false);
-    expect(isLocalOrigin("null")).toBe(false);
+  it("turns away other sites, including one named to look local or pointed at this machine", () => {
+    expect(isLocalOrigin("https://example.com", "localhost:3000")).toBe(false);
+    expect(isLocalOrigin("http://localhost.example.com", "localhost:3000")).toBe(false);
+    expect(isLocalOrigin("http://rebound.example:3000", "rebound.example:3000")).toBe(false);
+    expect(isLocalOrigin("null", "localhost:3000")).toBe(false);
+  });
+
+  it("turns away a page on another port of this machine", () => {
+    expect(isLocalOrigin("http://localhost:3100", "localhost:3000")).toBe(false);
+    expect(isLocalOrigin("http://localhost:3000", null)).toBe(false);
   });
 });
 
 describe("serveMcp", () => {
   const post = (body: string, headers: Record<string, string> = {}) =>
-    serveMcp(new Request("http://localhost:3000/api/mcp", { method: "POST", body, headers: { "content-type": "application/json", ...headers } }), [echo]);
+    serveMcp(new Request("http://localhost:3000/api/mcp", { method: "POST", body, headers: { "content-type": "application/json", host: "localhost:3000", ...headers } }), [echo]);
 
   it("answers a request with JSON", async () => {
     const response = await post(JSON.stringify(request("tools/list")));
@@ -105,8 +111,9 @@ describe("serveMcp", () => {
     expect(await response.text()).toBe("");
   });
 
-  it("refuses a web page from another site", async () => {
+  it("refuses a web page from another site, and lets in FinTerminal's own", async () => {
     expect((await post(JSON.stringify(request("ping")), { origin: "https://example.com" })).status).toBe(403);
+    expect((await post(JSON.stringify(request("ping")), { origin: "http://localhost:3000" })).status).toBe(200);
   });
 
   it("says so when the body isn't JSON", async () => {

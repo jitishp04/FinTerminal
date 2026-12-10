@@ -5,6 +5,10 @@ import { ask, ASK_TOOLS, plain, serveAsk, systemPrompt } from "./agent";
 import { health, resetHealth } from "./providers/health";
 import { type AskAnswer, MAX_QUESTION } from "./types";
 
+// Ollama's chat model, for the one test that lets ask build it. Every other test hands ask its model.
+const { ChatOllama } = vi.hoisted(() => ({ ChatOllama: vi.fn() }));
+vi.mock("@langchain/ollama", () => ({ ChatOllama }));
+
 // Stand-ins for FinTerminal's tools, so no test reaches Yahoo.
 vi.mock("./mcpTools", () => {
   const schema = { type: "object", properties: { symbol: { type: "string" } }, required: ["symbol"] };
@@ -56,7 +60,10 @@ beforeEach(() => {
   resetHealth();
 });
 
-afterEach(() => vi.unstubAllEnvs());
+afterEach(() => {
+  vi.unstubAllEnvs();
+  vi.restoreAllMocks();
+});
 
 describe("the agent's setup", () => {
   it("offers only the thesis check and DCA", () => {
@@ -64,10 +71,15 @@ describe("the agent's setup", () => {
   });
 
   it("dates its instructions", () => {
-    const prompt = systemPrompt(new Date(Date.UTC(2026, 11, 10, 12)));
+    // Noon here, so the date is the same in every time zone.
+    const prompt = systemPrompt(new Date(2026, 11, 10, 12));
     expect(prompt).toContain("Today is 10 December 2026.");
     expect(prompt).not.toContain("{today}");
     expect(prompt).toContain("personal investment advice");
+  });
+
+  it("keeps every LangChain and LangSmith tracing switch off, so nothing leaves the PC", () => {
+    for (const name of ["LANGSMITH_TRACING", "LANGSMITH_TRACING_V2", "LANGCHAIN_TRACING", "LANGCHAIN_TRACING_V2"]) expect(process.env[name]).toBe("false");
   });
 });
 
@@ -79,6 +91,31 @@ describe("ask", () => {
     expect(answer.answer).toContain("2X Buy");
     expect(answer).toMatchObject({ model: "qwen3.5:2b", ms: expect.any(Number) });
     expect(ollamaState()).toBe("ok");
+  });
+
+  it("gives the model its instructions", async () => {
+    // The fake model echoes everything it read, its instructions included.
+    expect((await ask("Hi", { chat: callsThenAnswers() })).answer).toContain("Today is");
+  });
+
+  it("builds Ollama's model with the model asked for and the settings", async () => {
+    vi.stubEnv("OLLAMA_URL", "");
+    vi.stubEnv("OLLAMA_NUM_GPU", "");
+    ChatOllama.mockImplementation(function () {
+      return callsThenAnswers();
+    });
+    await ask("Hi", { model: "granite4.2:3b" });
+    expect(ChatOllama).toHaveBeenLastCalledWith({ model: "granite4.2:3b", baseUrl: "http://127.0.0.1:11434", temperature: 0, think: false, numCtx: 8192, numGpu: 999 });
+    vi.stubEnv("OLLAMA_URL", "http://127.0.0.1:11500");
+    vi.stubEnv("OLLAMA_NUM_GPU", "0");
+    await ask("Hi");
+    expect(ChatOllama).toHaveBeenLastCalledWith(expect.objectContaining({ model: "qwen3.5:2b", baseUrl: "http://127.0.0.1:11500", numGpu: 0 }));
+  });
+
+  it.each(["gpt-oss:120b-cloud", "glm-4.6:cloud"])("refuses %s, a cloud model that runs off this PC", async (model) => {
+    await expect(ask("Hi", { chat: callsThenAnswers(), model })).rejects.toMatchObject({ status: 400, message: expect.stringContaining("ollama.com") });
+    vi.stubEnv("OLLAMA_MODEL", model);
+    await expect(ask("Hi", { chat: callsThenAnswers() })).rejects.toMatchObject({ status: 400 });
   });
 
   it("can call both tools for one question", async () => {
@@ -106,6 +143,20 @@ describe("ask", () => {
     expect(ollamaState()).toBe("down");
   });
 
+  it("acts as if Ollama were off when FAIL_SOURCES includes it", async () => {
+    vi.stubEnv("FAIL_SOURCES", "ollama");
+    const reply = vi.fn(() => new AIMessage("Hi"));
+    await expect(ask("Hi", { chat: new ScriptedModel(reply) })).rejects.toMatchObject({ status: 502, message: expect.stringContaining("Ollama isn't running") });
+    expect(reply).not.toHaveBeenCalled();
+    expect(ollamaState()).toBe("down");
+  });
+
+  it("passes on any other failure as Ollama's, with Ollama still up", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    await expect(ask("Hi", { chat: failing(new Error("boom")) })).rejects.toMatchObject({ status: 502, message: "Ollama couldn't answer: boom" });
+    expect(ollamaState()).toBe("ok");
+  });
+
   it("says how to download a missing model, with Ollama still up", async () => {
     const missing = Object.assign(new Error("model 'qwen3.5:2b' not found"), { name: "ResponseError", status_code: 404 });
     await expect(ask("Hi", { chat: failing(missing) })).rejects.toMatchObject({ status: 404, message: expect.stringContaining("ollama pull qwen3.5:2b") });
@@ -122,8 +173,34 @@ describe("ask", () => {
     await expect(ask("Hi", { chat: new ScriptedModel(() => new AIMessage("")) })).rejects.toMatchObject({ status: 502, message: expect.stringContaining("no answer") });
   });
 
+  /** A model that calls a tool and, while answering, runs `then`: a cancel or a timeout mid-answer. */
+  const midAnswer = (then: () => void) =>
+    new ScriptedModel(() => {
+      then();
+      return new AIMessage({ content: "", tool_calls: [{ name: "thesis_check", args: { symbol: "NVDA" }, id: "1", type: "tool_call" }] });
+    });
+
   it("stops when the question is cancelled", async () => {
-    await expect(ask("Hi", { chat: callsThenAnswers(), signal: AbortSignal.abort() })).rejects.toMatchObject({ message: "The question was cancelled." });
+    await expect(ask("Hi", { chat: callsThenAnswers(), signal: AbortSignal.abort() })).rejects.toMatchObject({ status: 499, message: "The question was cancelled." });
+  });
+
+  it("stops when the question is cancelled mid-answer, as when the page closes", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const page = new AbortController();
+    // Next cancels a closed page's request with its own error, not an AbortError.
+    const closed = Object.assign(new Error("The page closed"), { name: "ResponseAborted" });
+    await expect(ask("Hi", { chat: midAnswer(() => page.abort(closed)), signal: page.signal })).rejects.toMatchObject({ status: 499, message: "The question was cancelled." });
+    expect(error).not.toHaveBeenCalled();
+  });
+
+  it("gives up after 4 minutes, even mid-answer", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const clock = new AbortController();
+    const timeout = vi.spyOn(AbortSignal, "timeout").mockReturnValue(clock.signal);
+    const late = midAnswer(() => clock.abort(new DOMException("The operation timed out.", "TimeoutError")));
+    await expect(ask("Hi", { chat: late })).rejects.toMatchObject({ status: 504, message: expect.stringContaining("more than 4 minutes") });
+    expect(timeout).toHaveBeenCalledWith(240_000);
+    expect(ollamaState()).toBe("ok");
   });
 });
 
@@ -140,7 +217,7 @@ describe("plain", () => {
 describe("POST /api/ask", () => {
   const ANSWER: AskAnswer = { answer: "2X Buy", calls: [], model: "qwen3.5:2b", ms: 5 };
   const post = (body: unknown, headers: Record<string, string> = {}) =>
-    new Request("http://localhost:3000/api/ask", { method: "POST", headers: { "content-type": "application/json", ...headers }, body: JSON.stringify(body) });
+    new Request("http://localhost:3000/api/ask", { method: "POST", headers: { "content-type": "application/json", host: "localhost:3000", ...headers }, body: JSON.stringify(body) });
 
   it("answers a question, trimmed", async () => {
     const answer = vi.fn(async () => ANSWER);
@@ -164,9 +241,9 @@ describe("POST /api/ask", () => {
     expect((await serveAsk(post({ question: "Hi" }, { origin: "http://localhost:3000" }), async () => ANSWER)).status).toBe(200);
   });
 
-  it("turns away other sites", async () => {
-    const response = await serveAsk(post({ question: "Hi" }, { origin: "https://evil.example" }), async () => ANSWER);
-    expect(response.status).toBe(403);
+  it("turns away other sites, and pages on another port of this PC", async () => {
+    expect((await serveAsk(post({ question: "Hi" }, { origin: "https://evil.example" }), async () => ANSWER)).status).toBe(403);
+    expect((await serveAsk(post({ question: "Hi" }, { origin: "http://localhost:3100" }), async () => ANSWER)).status).toBe(403);
   });
 
   it("wants JSON", async () => {

@@ -11,8 +11,8 @@ import { TOOLS } from "./mcpTools";
 import { tracked } from "./providers/health";
 import { type AskAnswer, type AskCall, MAX_QUESTION } from "./types";
 
-process.env.LANGSMITH_TRACING = "false";
-process.env.LANGCHAIN_TRACING_V2 = "false";
+// LangChain sends traces to LangSmith when any of these is "true", e.g. set for another project.
+for (const name of ["LANGSMITH_TRACING", "LANGSMITH_TRACING_V2", "LANGCHAIN_TRACING", "LANGCHAIN_TRACING_V2"]) process.env[name] = "false";
 
 /** The tools ASK may call: THS and DCA only, so a small model chooses between two. */
 export const ASK_TOOLS = TOOLS.filter(({ name }) => name === "thesis_check" || name === "dca_optimizer");
@@ -59,6 +59,10 @@ function ollama(model: string): ChatOllama {
 
 /** An Ollama model name, e.g. `qwen3.5:2b` or `library/qwen3.5:4b`. */
 const MODEL_NAME = /^[\w.:/-]{1,100}$/;
+/** Ollama's cloud models, e.g. `gpt-oss:120b-cloud`, which run on ollama.com rather than this PC. */
+const CLOUD = /[:-]cloud$/i;
+
+const OFF = "Ollama isn't running. Start it from the Start menu (Ollama), then ask again.";
 
 const unreachable = (error: unknown) => error instanceof Error && (error.cause as { code?: string } | undefined)?.code === "ECONNREFUSED";
 
@@ -68,8 +72,6 @@ function explain(error: unknown, model: string): ApiError {
   const { name, message, status_code } = error as { name?: string; message?: string; status_code?: number };
   if (status_code === 404) return new ApiError(404, `The model ${model} isn't downloaded. Run \`ollama pull ${model}\` in a terminal, then ask again.`);
   if (name === "GraphRecursionError") return new ApiError(502, "The model kept calling tools without answering. Try asking more simply.");
-  if (name === "TimeoutError") return new ApiError(504, "The model took more than 4 minutes to answer. Try again.");
-  if (name === "AbortError") return new ApiError(499, "The question was cancelled.");
   console.error(error);
   return new ApiError(502, `Ollama couldn't answer: ${message ?? "unknown error"}`);
 }
@@ -96,6 +98,7 @@ export async function ask(
   question: string,
   { chat, signal, model = settings().model }: { chat?: BaseChatModel; signal?: AbortSignal; model?: string } = {},
 ): Promise<AskAnswer> {
+  if (CLOUD.test(model)) throw new ApiError(400, `${model} runs on ollama.com, not this PC. ASK only uses local models.`);
   const started = Date.now();
   const calls: AskCall[] = [];
   const agent = createAgent({ model: chat ?? ollama(model), tools: ASK_TOOLS.map((each) => asLangChain(each, calls)), systemPrompt: systemPrompt() });
@@ -109,11 +112,19 @@ export async function ask(
       );
       return { messages };
     } catch (error) {
-      if (unreachable(error)) throw new ApiError(502, "Ollama isn't running. Start it from the Start menu (Ollama), then ask again.");
+      if (unreachable(error)) throw new ApiError(502, OFF);
       return { error };
     }
+  }).catch(() => {
+    // FAIL_SOURCES=ollama fails here, and reads as an Ollama that's off.
+    throw new ApiError(502, OFF);
   });
-  if ("error" in outcome) throw explain(outcome.error, model);
+  if ("error" in outcome) {
+    // Told by the signals, not the error: LangChain throws a signal's reason, and Next's for a closed page is its own.
+    if (timeout.aborted) throw new ApiError(504, "The model took more than 4 minutes to answer. Try again.");
+    if (signal?.aborted) throw new ApiError(499, "The question was cancelled.");
+    throw explain(outcome.error, model);
+  }
   const answer = plain(textOf(outcome.messages.at(-1)?.content));
   if (!answer) throw new ApiError(502, "The model gave no answer. Try asking again.");
   return { answer, calls, model, ms: Date.now() - started };
@@ -124,7 +135,7 @@ export async function ask(
  * it out, for OLLAMA_MODEL's. `answer` replaces `ask` in tests.
  */
 export async function serveAsk(request: Request, answer: typeof ask = ask): Promise<Response> {
-  if (!isLocalOrigin(request.headers.get("origin"))) return Response.json({ error: "Only FinTerminal on this PC may ask." }, { status: 403 });
+  if (!isLocalOrigin(request.headers.get("origin"), request.headers.get("host"))) return Response.json({ error: "Only FinTerminal on this PC may ask." }, { status: 403 });
   if (!request.headers.get("content-type")?.startsWith("application/json")) {
     return Response.json({ error: 'Send JSON: { "question": "…" }' }, { status: 415 });
   }

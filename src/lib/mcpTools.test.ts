@@ -150,6 +150,18 @@ describe("dca_optimizer", () => {
     expect(answer.windowsWhereZonesBeatPlain.map(({ years }) => years)).toEqual([1, 3, 5, 10]);
   });
 
+  it("backtests an index on price alone, as the panel does, and a fund with its dividends", () => {
+    expect(dcaOut({ ...dropped, symbol: "^GSPC", type: "INDEX" }).backtest).toMatchObject({ dividendsReinvested: false });
+    expect(dcaOut({ ...dropped, type: "ETF" }).backtest).toMatchObject({ dividendsReinvested: true });
+    expect(dcaOut({ ...dropped, type: "MUTUALFUND" }).backtest).toMatchObject({ dividendsReinvested: true });
+  });
+
+  it("says when a listing is too young to grade", () => {
+    const answer = dcaOut({ ...dropped, days: monthly(Array.from({ length: 30 }, (_, m) => 100 + m)) });
+    expect(answer.thisMonth).toMatchObject({ graded: false, reason: expect.stringContaining("Not enough history") });
+    expect(new Set(answer.lastTwelveMonths.map(({ zone }) => zone))).toEqual(new Set(["Not graded"]));
+  });
+
   it("says why it can't grade a currency, or a symbol with no closes", () => {
     expect(() => dcaOut({ ...dropped, symbol: "EURUSD=X", type: "CURRENCY" })).toThrow("EURUSD=X is a currency");
     expect(() => dcaOut({ ...dropped, days: [] })).toThrow("no daily closes");

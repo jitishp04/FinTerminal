@@ -1,6 +1,6 @@
 "use client";
 
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { type MutationState, skipToken, useMutation, useMutationState, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import type { Command } from "@/lib/commands";
 import { fetchApi } from "@/lib/fetchApi";
@@ -18,28 +18,35 @@ const PANEL_OF: Record<string, string> = { thesis_check: "THS", dca_optimizer: "
 
 /** Where the last question and answer wait, so going back to ASK from a panel it opened shows them again. */
 const LAST = ["ask", "last"];
+/** ASK's questions to the model, kept by the query client so one goes on, and shows, if the panel changes meanwhile. */
+const ASKING = ["ask"];
+
+type Last = { question: string; answer: AskAnswer };
 
 const BUTTON = "rounded-sm px-1 py-0.5 text-left hover:bg-border focus-visible:bg-border focus-visible:outline focus-visible:outline-amber";
 
 /** ASK: a question about a thesis check or a DCA zone, answered by a small model on this PC with those tools. */
 export function AskPanel({ onOpen }: { onOpen: (command: Command) => void }) {
   const client = useQueryClient();
-  const [last] = useState(() => client.getQueryData<{ question: string; answer: AskAnswer }>(LAST));
-  const [draft, setDraft] = useState(last?.question ?? "");
+  // Kept for the session, not the cache's usual 5 minutes, since nothing else holds it.
+  const { data: last } = useQuery<Last>({ queryKey: LAST, queryFn: skipToken, staleTime: Infinity, gcTime: Infinity });
+  // The latest question, asked here or before the panel last changed: still being answered, failed, or answered.
+  const latest = useMutationState({ filters: { mutationKey: ASKING }, select: ({ state }) => state as MutationState<AskAnswer, Error, string> }).at(-1);
+  const pending = latest?.status === "pending";
+  const failure = latest?.status === "error" ? latest.error : null;
+  const [draft, setDraft] = useState(() => latest?.variables ?? last?.question ?? "");
   const asking = useMutation({
+    mutationKey: ASKING,
     mutationFn: (question: string) =>
       fetchApi<AskAnswer>("/api/ask", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ question }) }),
-    onSuccess: (answer, question) => {
-      // Kept for the session, not the cache's usual 5 minutes, since nothing else holds it.
-      client.setQueryDefaults(LAST, { gcTime: Infinity });
-      client.setQueryData(LAST, { question, answer });
-    },
+    // It runs even if the panel has changed by then.
+    onSuccess: (answer, question) => client.setQueryData<Last>(LAST, { question, answer }),
   });
-  const shown = asking.isSuccess ? asking.data : asking.isIdle ? last?.answer : undefined;
+  const shown = pending || failure ? undefined : last?.answer;
 
   function ask(question: string) {
     const trimmed = question.trim();
-    if (!trimmed || asking.isPending) return;
+    if (!trimmed || pending) return;
     setDraft(trimmed);
     asking.mutate(trimmed);
   }
@@ -66,14 +73,14 @@ export function AskPanel({ onOpen }: { onOpen: (command: Command) => void }) {
         />
         <button
           type="submit"
-          disabled={asking.isPending || !draft.trim()}
+          disabled={pending || !draft.trim()}
           className="rounded-sm px-1.5 py-0.5 text-muted hover:bg-border hover:text-foreground disabled:opacity-50 disabled:hover:bg-transparent"
         >
           Ask
         </button>
       </form>
 
-      {asking.isIdle && !last && (
+      {!latest && !last && (
         <section aria-label="Examples">
           <h3 className="mb-1 text-xs tracking-wider text-muted uppercase">Try</h3>
           <ul>
@@ -87,14 +94,14 @@ export function AskPanel({ onOpen }: { onOpen: (command: Command) => void }) {
           </ul>
         </section>
       )}
-      {asking.isPending && (
+      {pending && (
         <p role="status" className="text-muted">
           Asking the model on this PC… The first question in a while loads it, which can take a minute.
         </p>
       )}
-      {asking.isError && (
+      {failure && (
         <p role="alert" className="text-down">
-          {asking.error.message}
+          {failure.message}
         </p>
       )}
       {shown && <Answer answer={shown} onOpen={onOpen} />}
@@ -123,7 +130,7 @@ function Answer({ answer: { answer, calls, model, ms }, onOpen }: { answer: AskA
 
 /** One tool call: opens the panel it read, e.g. `NVDA THS`, unless it failed. */
 function Call({ call: { name, input, isError }, onOpen }: { call: AskCall; onOpen: (command: Command) => void }) {
-  const symbol = typeof input.symbol === "string" ? input.symbol.toUpperCase() : undefined;
+  const symbol = typeof input.symbol === "string" ? input.symbol.trim().toUpperCase() || undefined : undefined;
   const label = `${name}(${symbol ?? ""})`;
   const fn = PANEL_OF[name];
   if (isError || !symbol || !fn) return <span className={isError ? "text-down" : undefined}>{isError ? `${label} failed` : label}</span>;

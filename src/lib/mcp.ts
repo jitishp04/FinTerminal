@@ -78,13 +78,15 @@ async function call(tool: Tool, args: Record<string, unknown>) {
 }
 
 /**
- * Whether a request may come in from `origin`. Claude Code sends none; a browser always does, so this turns away
- * web pages, including one that points its own name at this machine (DNS rebinding), as MCP asks of local servers.
+ * Whether a request may come in from `origin` to `host`, its Host header. Claude Code sends no origin; a browser
+ * always does, so this turns away web pages, including one that points its own name at this machine (DNS
+ * rebinding), as MCP asks of local servers, and one on another port of this machine, like another dev server.
  */
-export function isLocalOrigin(origin: string | null): boolean {
+export function isLocalOrigin(origin: string | null, host: string | null): boolean {
   if (origin === null) return true;
   try {
-    return ["localhost", "127.0.0.1", "[::1]"].includes(new URL(origin).hostname);
+    const url = new URL(origin);
+    return ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname) && url.host === host;
   } catch {
     return false;
   }
@@ -92,7 +94,7 @@ export function isLocalOrigin(origin: string | null): boolean {
 
 /** Answers one POST to the MCP endpoint. */
 export async function serveMcp(request: Request, tools: Tool[]): Promise<Response> {
-  if (!isLocalOrigin(request.headers.get("origin"))) return Response.json(failure(null, -32600, "Only local clients may call this server"), { status: 403 });
+  if (!isLocalOrigin(request.headers.get("origin"), request.headers.get("host"))) return Response.json(failure(null, -32600, "Only local clients may call this server"), { status: 403 });
   let message: unknown;
   try {
     message = await request.json();

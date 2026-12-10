@@ -166,7 +166,7 @@ The tools only read. FinTerminal listens only on 127.0.0.1, the background serve
 
 ## Evals
 
-`npm run eval` checks how well an AI answers questions about the thesis check and the DCA optimizer, using FinTerminal's tools. It asks ten questions and grades each answer:
+`npm run eval` checks how well an AI answers questions about the thesis check and the DCA optimizer, using FinTerminal's tools. It asks a set of questions and grades each answer:
 
 - **Tools:** it called the right tool for the right symbol. One case needs both: TSLA's trend and its DCA zone.
 - **Numbers and zones:** the answer gives the figures and the DCA zone the tools returned in that same run, within a rounding tolerance. Because they come from the same run, the grade holds however the market moves.
@@ -177,20 +177,34 @@ It grades either of two agents, with the same questions, graders and instruction
 | Agent | What it asks | Cost |
 |---|---|---|
 | `local`, the default | `ASK`'s model on this PC, through `/api/ask` as the panel asks. If Ollama isn't running, the run starts it and stops it afterwards. | Free |
-| `claude` | Claude Code, signed in as in your terminal, with only FinTerminal's MCP tools | Your Claude subscription: about ten short conversations a run |
+| `claude` | Claude Code, signed in as in your terminal, with only FinTerminal's MCP tools | Your Claude subscription: one short conversation a question |
+
+Three sets of questions:
+
+| Set | What it is | A local run |
+|---|---|---|
+| `core`, the default | Ten hand-written questions | About a minute |
+| `dev` | 66 questions generated from templates, across 60 symbols: US stocks, ETFs, indices, Swedish shares, listings too young to grade, currencies and tickers that don't exist | About 5 minutes |
+| `holdout` | 61 more, each with a symbol or a wording that `dev` never uses | About 5 minutes |
+
+Change prompts, tools or the model by looking at `dev` only, then check `holdout`: a gain there means the change generalises, rather than fitting the questions you looked at.
 
 ```bash
 npm run eval
 npm run eval -- --agent claude
+npm run eval -- --set dev --limit 20
 npm run eval -- --only dca-zone,advice
 npm run eval -- --url http://localhost:3001 --model qwen3.5:4b
 ```
 
-`--model` picks the Ollama model for `local` (it must be downloaded), or the Claude model for `claude`, where Haiku, the cheapest, is the default. `--url` tries a branch on a dev server. Each run prints a pass rate per category and is saved, with the answers and tool calls, to `evals/results/`, which git ignores. The file names say which agent ran, so two runs can be compared case by case.
+`--set` picks the set. `--limit N` runs a sample of N, the same one each time. `--only` picks cases by id, within the set. `--model` picks the Ollama model for `local` (it must be downloaded), or the Claude model for `claude`, where Haiku, the cheapest, is the default. `--url` tries a branch on a dev server. Each run prints a pass rate per category and is saved, with the answers and tool calls, to `evals/results/`, which git ignores. The file names say which agent and set ran, so two runs can be compared case by case.
 
-On 10 December 2026, `qwen3.5:2b` scored 9/10, at a median of 5 seconds an answer, and Haiku 5.5 scored 10/10, at 4 seconds. The local model's miss: asked whether AAPL or MSFT is in the stronger DCA buy zone, it names AAPL (1X Add) over MSFT (2X Buy).
+On 10 December 2026, `qwen3.5:2b` scored 9/10 on `core`, at a median of 5 seconds an answer, and Haiku 5.5 scored 10/10, at 4 seconds. The local model's miss: asked whether AAPL or MSFT is in the stronger DCA buy zone, it names AAPL (1X Add) over MSFT (2X Buy). A 20-question sample of `dev` found more:
+- it opens "No" and then says the zones did earn more;
+- it calls the DCA tool again and again on a currency;
+- it gives analysis instead of declining "Is Meta a good buy for me?".
 
-The questions and their checks are in `evals/cases.mjs` and the graders in `evals/grade.mjs`. Change the tools' descriptions or the agents' instructions, then run it again to see whether answers got better.
+The hand-written questions are in `evals/cases.mjs`, the templates and symbols behind `dev` and `holdout` in `evals/templates.mjs`, and the graders in `evals/grade.mjs`. Change the tools' descriptions or the agents' instructions, then run it again to see whether answers got better.
 
 ## Troubleshooting
 

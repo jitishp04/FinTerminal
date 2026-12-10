@@ -1,4 +1,4 @@
-// `npm run eval`: asks an agent each question in evals/cases.mjs, with only FinTerminal's THS and DCA data, and grades the
+// `npm run eval`: asks an agent each question in a set from evals/cases.mjs, with only FinTerminal's THS and DCA data, and grades the
 // answers against the tools' results from the same run. Two agents, with the same prompt (src/lib/agent-prompt.json):
 // - local, the default: ASK, the small model on this PC, asked at /api/ask as its panel asks. Free, no Claude usage.
 //   If Ollama isn't answering, the run starts `ollama serve` and stops it afterwards.
@@ -8,6 +8,9 @@
 //   npm run eval
 //   npm run eval -- --agent claude
 //   npm run eval -- --only dca-zone,advice --url http://localhost:3001 --model qwen3.5:4b
+//   npm run eval -- --set dev --limit 20
+// --set picks the questions: core (the default, ten hand-written ones), or dev or holdout, generated from templates
+// across many symbols (see cases.mjs). --limit runs a sample of them, the same one each time.
 // --model picks the Ollama model for local runs (FinTerminal's OLLAMA_MODEL by default), or the Claude model for
 // Claude runs (Haiku by default, the cheapest, which passes every case).
 import { spawn } from "node:child_process";
@@ -15,7 +18,7 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { parseArgs, parseEnv } from "node:util";
-import { CASES } from "./cases.mjs";
+import { select } from "./cases.mjs";
 import { askLocal, ensureOllama, hasAsk } from "./local.mjs";
 import { readRun } from "./stream.mjs";
 
@@ -24,6 +27,8 @@ const { values: options } = parseArgs({
     agent: { type: "string", default: "local" },
     url: { type: "string", default: "http://localhost:3000" },
     only: { type: "string" },
+    set: { type: "string", default: "core" },
+    limit: { type: "string" },
     model: { type: "string" },
   },
 });
@@ -137,9 +142,14 @@ function grade(testCase, run) {
   }
 }
 
-const only = options.only?.split(",").map((id) => id.trim());
-const cases = only ? CASES.filter(({ id }) => only.includes(id)) : CASES;
-if (cases.length === 0) stop(`No cases match --only ${options.only}. They are: ${CASES.map(({ id }) => id).join(", ")}.`);
+let cases;
+try {
+  cases = select(options.set, { only: options.only?.split(",").map((id) => id.trim()), limit: options.limit === undefined ? undefined : Number(options.limit) });
+} catch (error) {
+  stop(error.message);
+}
+const countBy = (list) => Object.entries(Object.groupBy(list, ({ category }) => category)).map(([category, each]) => `${category} ${each.length}`).join(" · ");
+const ID_WIDTH = Math.max(16, ...cases.map(({ id }) => id.length));
 
 let stopOllama = () => {};
 let ask;
@@ -147,10 +157,10 @@ let cleanUp = async () => {};
 if (LOCAL) {
   stopOllama = await localReady();
   ask = (question) => askLocal(options.url, question, MODEL, TIMEOUT);
-  console.log(`${cases.length} cases for the local agent at ${ENDPOINT}${MODEL ? ` with ${MODEL}` : ""}. The first may take longer: it loads the model.\n`);
+  console.log(`${cases.length} ${options.set} cases (${countBy(cases)}) for the local agent at ${ENDPOINT}${MODEL ? ` with ${MODEL}` : ""}. The first may take longer: it loads the model.\n`);
 } else {
   const tools = await mcpTools();
-  console.log(`${cases.length} cases for Claude (${MODEL}) at ${ENDPOINT} (tools: ${tools.join(", ")})\n`);
+  console.log(`${cases.length} ${options.set} cases (${countBy(cases)}) for Claude (${MODEL}) at ${ENDPOINT} (tools: ${tools.join(", ")})\n`);
   const folder = await mkdtemp(join(tmpdir(), "finterminal-eval-"));
   const config = join(folder, "mcp.json");
   await writeFile(config, JSON.stringify({ mcpServers: { [SERVER]: { type: "http", url: ENDPOINT } } }));
@@ -171,7 +181,7 @@ try {
     const pass = checks.every((check) => check.pass);
     results.push({ ...testCase, grade: undefined, pass, checks, ...run });
     const calls = `${run.calls.length} ${run.calls.length === 1 ? "call " : "calls"}`;
-    console.log(`${pass ? "PASS" : "FAIL"}  ${testCase.id.padEnd(16)} ${testCase.category.padEnd(11)} ${calls} ${`${(run.ms / 1000).toFixed(1)}s`.padStart(6)}`);
+    console.log(`${pass ? "PASS" : "FAIL"}  ${testCase.id.padEnd(ID_WIDTH)} ${testCase.category.padEnd(11)} ${calls} ${`${(run.ms / 1000).toFixed(1)}s`.padStart(6)}`);
     for (const check of checks.filter((each) => !each.pass)) console.log(`        x ${check.name}: ${check.detail}`);
     if (!LOCAL && /authenticat|log ?in/i.test(run.failed ?? "")) {
       console.error("\nClaude Code isn't signed in. Run `claude` in your terminal, sign in with /login, then try again.");
@@ -192,7 +202,7 @@ const tally = (list) => `${list.filter(({ pass }) => pass).length}/${list.length
 console.log(`\n${categories.map((category) => `${category} ${tally(results.filter((each) => each.category === category))}`).join(" · ")}`);
 const model = results.find((each) => each.model)?.model ?? MODEL ?? "unknown model";
 await mkdir(new URL("./results/", import.meta.url), { recursive: true });
-const file = `${new Date().toISOString().replaceAll(":", "-").slice(0, 19)}-${options.agent}.json`;
-await writeFile(new URL(`./results/${file}`, import.meta.url), JSON.stringify({ agent: options.agent, endpoint: ENDPOINT, model, cases: results }, null, 2));
-console.log(`${tally(results)} cases passed with ${model} (${options.agent}). Saved evals/results/${file}.`);
+const file = `${new Date().toISOString().replaceAll(":", "-").slice(0, 19)}-${options.agent}-${options.set}.json`;
+await writeFile(new URL(`./results/${file}`, import.meta.url), JSON.stringify({ agent: options.agent, set: options.set, endpoint: ENDPOINT, model, cases: results }, null, 2));
+console.log(`${tally(results)} ${options.set} cases passed with ${model} (${options.agent}). Saved evals/results/${file}.`);
 process.exitCode = results.length === cases.length && results.every(({ pass }) => pass) ? 0 : 1;

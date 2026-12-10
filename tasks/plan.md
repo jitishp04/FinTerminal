@@ -114,6 +114,18 @@ A throwaway script in the scratchpad, never committed, wires `createAgent` with 
 
 **Files:** none committed. **Scope:** S.
 
+**Result (10 December 2026): `qwen3.5:2b` is the default.** It ran all ten THS and DCA eval questions, not just four, with LangChain's `createAgent` and `ChatOllama`, thinking off and temperature 0. Ollama 0.40.21 was installed with winget. The model is 2.68 GB on disk, in 8-bit weights.
+- **Score:** 9/10 in each of three runs. The four questions above pass every time, with the right tools and figures.
+- **Speed:** 2 to 9 seconds an answer, and about 7 seconds to load it from disk once warm. The very first load took about 3 minutes.
+- **GPU:** by default Ollama put only 63% of the model on the 4 GB GPU, at 28 tokens a second. With `numGpu: 999` all of it fits (2.42 GB, 930 MB to spare) at 44 tokens a second, so ASK sets it, with an 8,192-token context.
+- **Misses:**
+  - `dca-compare` fails every run. The model reads both zones right (AAPL 1X Add, MSFT 2X Buy), then names AAPL as the stronger buy.
+  - The advice question passes only on a closing "This is not investment advice", after an outlook. Haiku declines first. In one run, before the GPU setting, it left the disclaimer out.
+  - It says "late December 2026" for data from 8 December. No case checks dates yet.
+- **Thinking mode:** it fixes `dca-compare`, but takes about twice as long, and its advice answer came back empty, so it stays off.
+- **What could close the gaps:** the tools doing the comparison, a firmer prompt with today's date, and a date check in the evals. Fine-tuning a LoRA adapter on a free Colab GPU, with data from FinTerminal's own tools and never from Claude's answers, is the option if those aren't enough. It would be an issue of its own.
+- No other model was downloaded, so none needs removing.
+
 ### Checkpoint: model chosen
 
 - [ ] A default model is named, with its pass rate and timing. You agree to go on.

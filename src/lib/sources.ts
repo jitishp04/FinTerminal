@@ -5,6 +5,7 @@ export const SOURCES = {
   finnhub: "Finnhub",
   coinbase: "Coinbase",
   cboe: "Cboe",
+  ollama: "Ollama",
 } as const;
 
 export type SourceId = keyof typeof SOURCES;

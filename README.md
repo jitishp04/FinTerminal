@@ -152,7 +152,7 @@ npm run eval -- --only dca-zone,advice
 npm run eval -- --url http://localhost:3001 --model sonnet
 ```
 
-It asks Haiku, the cheapest model, which passes every case: Haiku 5.5 scored 10/10. Use `--model sonnet` or `--model opus` to compare, and `--url` to try a branch on a dev server. The questions and their checks are in `evals/cases.mjs`, the graders in `evals/grade.mjs`, and the agent's instructions in `evals/agent.md`. Change the tools' descriptions or the agent's instructions, then run it again to see whether answers got better.
+It asks Haiku, the cheapest model, which passes every case: Haiku 5.5 scored 10/10. Use `--model sonnet` or `--model opus` to compare, and `--url` to try a branch on a dev server. The questions and their checks are in `evals/cases.mjs`, the graders in `evals/grade.mjs`, and the agent's instructions in `src/lib/agent-prompt.json`, which ASK uses too. Change the tools' descriptions or the agent's instructions, then run it again to see whether answers got better.
 
 ## Troubleshooting
 

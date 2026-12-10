@@ -1,6 +1,6 @@
 // `npm run eval`: asks Claude each question in evals/cases.mjs, with only FinTerminal's MCP tools, and grades the answers.
 // Claude runs as Claude Code headless (`claude -p`) on your subscription, signed in as in your terminal. It starts in an
-// empty folder, so no project instructions load, with no built-in tools and the agent prompt in evals/agent.md.
+// empty folder, so no project instructions load, with no built-in tools and ASK's own prompt, src/lib/agent-prompt.json.
 // FinTerminal must be running with the MCP endpoint: the background server at :3000, or a dev server with --url.
 //   npm run eval
 //   npm run eval -- --only quote-aapl,advice --url http://localhost:3001 --model opus
@@ -106,7 +106,9 @@ console.log(`${cases.length} cases against ${ENDPOINT} (tools: ${tools.join(", "
 const folder = await mkdtemp(join(tmpdir(), "finterminal-eval-"));
 const config = join(folder, "mcp.json");
 await writeFile(config, JSON.stringify({ mcpServers: { [SERVER]: { type: "http", url: ENDPOINT } } }));
-const prompt = await readFile(new URL("./agent.md", import.meta.url), "utf8");
+// The same prompt and date ASK gives the local model (src/lib/agent.ts), so the two agents are compared fairly.
+const today = new Date().toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
+const prompt = JSON.parse(await readFile(new URL("../src/lib/agent-prompt.json", import.meta.url), "utf8")).join("\n").replace("{today}", today);
 
 const results = [];
 try {

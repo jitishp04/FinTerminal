@@ -6,7 +6,7 @@ A Bloomberg-style market terminal that runs locally on one PC. Every data source
 - **Free data only.** Never add a paid API, a paid tier, or a source that needs a credit card. Free-key tiers (FRED, Finnhub) are fine.
 - **Never deployed.** The app runs at localhost for personal use, on the user's PC or inside a cloud session's VM. It is never hosted publicly. (Yahoo Finance is unofficial and limited to personal use.)
 - **Secrets stay in `.env.local`** (gitignored). Read keys only in server code (`src/app/api/**`, `src/lib/providers/**`). Never expose them to the client bundle, and never commit them.
-- **No in-app LLM calls.** The Claude subscription does not cover API usage. Claude calling in is fine: `/api/mcp` serves FinTerminal's data as MCP tools, and `npm run eval` runs Claude Code (`claude -p`) on the subscription.
+- **In-app AI runs locally, never on a paid API.** `ASK` asks a small model through Ollama on this PC: free, and nothing leaves it. The Claude subscription does not cover API usage, so the app never calls Claude or any hosted model. Claude calling in is fine: `/api/mcp` serves FinTerminal's data as MCP tools, and `npm run eval` runs Claude Code (`claude -p`) on the subscription.
 
 ## How we work
 - Follow the `karpathy-guidelines` skill on every code change: think before coding, keep it simple, make surgical changes, define verifiable goals.
@@ -24,7 +24,7 @@ Work moves between the user's Windows PC and cloud sessions (claude.ai/code, the
 - **Cloud environment** (the user sets it once at claude.ai/code): network access **Custom** with the default list plus `*.yahoo.com`, `*.sec.gov`, `api.stlouisfed.org`, `finnhub.io`, `ws.finnhub.io`, `ws-feed.exchange.coinbase.com`, `cdn.cboe.com`, `en.wikipedia.org`, `api.nasdaq.com`. Keys go in as environment variables with the same names as `.env.local`, which Next.js reads either way.
 
 ## Stack
-Next.js 16 (App Router, `cacheComponents` on) + TypeScript + Tailwind v4 · TanStack Query · TradingView `lightweight-charts` · Vitest.
+Next.js 16 (App Router, `cacheComponents` on) + TypeScript + Tailwind v4 · TanStack Query · TradingView `lightweight-charts` · Vitest · LangChain (`createAgent`, `ChatOllama`) for `ASK`, in server code only.
 
 @AGENTS.md
 
@@ -36,9 +36,11 @@ src/lib/cache.ts                 in-memory TTL cache + in-flight dedupe
 src/lib/commands.ts              parses "AAPL GP" → { symbol, fn, args }
 src/lib/mcp.ts, mcpTools.ts      the MCP server at /api/mcp (Streamable HTTP, stateless, tools only) and its read-only tools
 src/lib/load.ts                  THS's and VAL's data loading, shared by their routes and the MCP tools
+src/lib/agent.ts                 ASK's agent: a local Ollama model with the thesis_check and dca_optimizer tools, served at /api/ask
+src/lib/agent-prompt.json        the agent prompt, shared by ASK and the Claude evals
 src/components/functions/*.tsx   one component per function code
 scripts/service.mjs              `npm run service`: serves `main` in the background from Windows sign-in
-evals/                           `npm run eval`: questions for Claude with the MCP tools (cases.mjs), graders, agent prompt
+evals/                           `npm run eval`: questions for Claude with the MCP tools (cases.mjs), and graders
 demo/                            the README's demo video in Remotion (copy in features.ts); scripts/demo.mjs shoots its clips
 ```
 
@@ -53,9 +55,10 @@ demo/                            the README's demo video in Remotion (copy in fe
 | Index members (`VAL`) | Wikipedia's S&P 500 list (API, with a User-Agent naming the app) and Nasdaq's Nasdaq-100 list API | none |
 | Financial statements, filings, insider Form 4s | SEC EDGAR (≤10 req/s) | `SEC_USER_AGENT` (required contact header) |
 | Macro series, Treasury yield curve | FRED | `FRED_API_KEY` |
+| Answers in `ASK` | A local model (`qwen3.5:2b` by default) through Ollama at `127.0.0.1:11434`, which the user installs and runs | none (`OLLAMA_MODEL`, `OLLAMA_URL`, `OLLAMA_NUM_GPU` optional) |
 
 ## Function codes
-`<SYM> GP` chart · `<SYM> DES` description · `<SYM> FA` financials · `<SYM> CF` filings · `<SYM> INS` insiders · `<SYM> DCA` DCA optimizer · `<SYM> DCF` DCF valuation · `<SYM> THS` thesis check · `<SYM> OMON` options chain · `W` watchlist · `WEI` world indices · `SECT` sectors · `ROT` sector rotation · `VAL` index valuation · `MOST` movers · `EQS` stock screener · `N` / `<SYM> N` news · `FX` currencies · `CRYPTO` crypto · `CMDTY` commodities · `ECO [FRED_ID]` macro · `CURV` yield curve · `HELP`
+`<SYM> GP` chart · `<SYM> DES` description · `<SYM> FA` financials · `<SYM> CF` filings · `<SYM> INS` insiders · `<SYM> DCA` DCA optimizer · `<SYM> DCF` DCF valuation · `<SYM> THS` thesis check · `<SYM> OMON` options chain · `W` watchlist · `WEI` world indices · `SECT` sectors · `ROT` sector rotation · `VAL` index valuation · `MOST` movers · `EQS` stock screener · `N` / `<SYM> N` news · `FX` currencies · `CRYPTO` crypto · `CMDTY` commodities · `ECO [FRED_ID]` macro · `CURV` yield curve · `ASK` ask about THS and DCA · `HELP`
 
 ## Commands
 - `npm run dev`: start at http://localhost:3000, or 3001 while the background server holds 3000
@@ -66,4 +69,4 @@ demo/                            the README's demo video in Remotion (copy in fe
 - CI (`.github/workflows/ci.yml`, GitHub Actions) runs `npm ci`, lint, typecheck, test, build and `check:keys` on every PR and push to `main`, with no secrets: it writes a `.env.local` of fake canary keys before the build. Keep tests and the build off the network (stub `fetch`), so CI never depends on live data
 - `npm run eval`: with FinTerminal running, asks Claude Code (headless, signed in, on the subscription) each question in `evals/cases.mjs` with only the MCP tools, and grades the answers against the tools' results from the same run. `--only <ids>`, `--url http://localhost:3001` for a dev server, `--model` (default `haiku`, which passes every case; `opus` and `sonnet` to compare). Runs go to `evals/results/` (gitignored). It spends subscription usage, so it is not in CI
 - `npm run demo`: with `npm start` running, shoots clips of the app (`scripts/demo.mjs`) and renders the demo with Remotion (`demo/Demo.tsx`) to `docs/demo.mp4`; the MP4 and clips are not committed. `npm run demo:studio` previews it, `-- --render-only` skips the shoot
-- `FAIL_SOURCES=yahoo,sec,fred,finnhub,coinbase,cboe` in `.env.local` forces sources to fail, to try out the panels' failure states
+- `FAIL_SOURCES=yahoo,sec,fred,finnhub,coinbase,cboe,ollama` in `.env.local` forces sources to fail, to try out the panels' failure states

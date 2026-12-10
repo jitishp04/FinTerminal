@@ -1,0 +1,133 @@
+// ASK's agent: a small model on this PC, run by Ollama, answering with FinTerminal's thesis_check and dca_optimizer
+// tools through LangChain's createAgent. Server code only. Nothing leaves the PC: the model is local, and LangChain's
+// LangSmith tracing is forced off below.
+import type { BaseChatModel } from "@langchain/core/language_models/chat_models";
+import { ChatOllama } from "@langchain/ollama";
+import { createAgent, tool } from "langchain";
+import PROMPT from "./agent-prompt.json";
+import { ApiError, respond } from "./api";
+import { isLocalOrigin, runTool, type Tool } from "./mcp";
+import { TOOLS } from "./mcpTools";
+import { tracked } from "./providers/health";
+
+process.env.LANGSMITH_TRACING = "false";
+process.env.LANGCHAIN_TRACING_V2 = "false";
+
+/** The tools ASK may call: THS and DCA only, so a small model chooses between two. */
+export const ASK_TOOLS = TOOLS.filter(({ name }) => name === "thesis_check" || name === "dca_optimizer");
+
+export const MAX_QUESTION = 500;
+/** The first answer after sign-in loads the model from disk, which once took 3 minutes. */
+const TIMEOUT_MS = 4 * 60_000;
+/** Model and tool steps before giving up: two tool calls and an answer take about five. */
+const MAX_STEPS = 12;
+
+export interface AskCall {
+  name: string;
+  input: Record<string, unknown>;
+  /** The tool's answer, or the failure's message when `isError`. */
+  output: unknown;
+  isError: boolean;
+}
+
+export interface AskAnswer {
+  answer: string;
+  calls: AskCall[];
+  model: string;
+  ms: number;
+}
+
+/** ASK's settings, all optional in .env.local. None is a secret. */
+export function settings() {
+  return {
+    model: process.env.OLLAMA_MODEL || "qwen3.5:2b",
+    url: process.env.OLLAMA_URL || "http://127.0.0.1:11434",
+    // How many of the model's layers go on the GPU. All of the default model fits a 4 GB card, but left to itself
+    // Ollama keeps a third of it on the CPU, which answers at about 60% of the speed. 0 runs it on the CPU alone.
+    numGpu: process.env.OLLAMA_NUM_GPU ? Number(process.env.OLLAMA_NUM_GPU) : 999,
+  };
+}
+
+/** The agent's instructions, shared with the Claude evals, for `today`. */
+export function systemPrompt(today = new Date()): string {
+  const date = today.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
+  return PROMPT.join("\n").replace("{today}", date);
+}
+
+/** One of FinTerminal's tools as a LangChain tool, recording each call into `calls`. */
+function asLangChain(each: Tool, calls: AskCall[]) {
+  return tool(
+    async (input: Record<string, unknown>) => {
+      const { output, text, isError } = await runTool(each, input);
+      calls.push({ name: each.name, input, output, isError });
+      return text;
+    },
+    { name: each.name, description: each.description, schema: each.inputSchema },
+  );
+}
+
+/** Ollama's chat model, with the answers kept steady (temperature 0) and thinking off: it doubles the time. */
+function ollama(): ChatOllama {
+  const { model, url, numGpu } = settings();
+  return new ChatOllama({ model, baseUrl: url, temperature: 0, think: false, numCtx: 8192, numGpu });
+}
+
+const unreachable = (error: unknown) => error instanceof Error && (error.cause as { code?: string } | undefined)?.code === "ECONNREFUSED";
+
+/** A failure after Ollama answered, as a message the panel shows as it is. */
+function explain(error: unknown, model: string): ApiError {
+  if (error instanceof ApiError) return error;
+  const { name, message, status_code } = error as { name?: string; message?: string; status_code?: number };
+  if (status_code === 404) return new ApiError(404, `The model ${model} isn't downloaded. Run \`ollama pull ${model}\` in a terminal, then ask again.`);
+  if (name === "GraphRecursionError") return new ApiError(502, "The model kept calling tools without answering. Try asking more simply.");
+  if (name === "TimeoutError") return new ApiError(504, "The model took more than 4 minutes to answer. Try again.");
+  if (name === "AbortError") return new ApiError(499, "The question was cancelled.");
+  console.error(error);
+  return new ApiError(502, `Ollama couldn't answer: ${message ?? "unknown error"}`);
+}
+
+/** The text of a model message, whose content is a string or a list of parts. */
+const textOf = (content: unknown): string =>
+  typeof content === "string" ? content : Array.isArray(content) ? content.map((part) => (typeof part === "string" ? part : (part?.text ?? ""))).join("") : "";
+
+/** Answers one question with the local model and the two tools. `chat` replaces Ollama in tests. */
+export async function ask(question: string, { chat, signal }: { chat?: BaseChatModel; signal?: AbortSignal } = {}): Promise<AskAnswer> {
+  const { model } = settings();
+  const started = Date.now();
+  const calls: AskCall[] = [];
+  const agent = createAgent({ model: chat ?? ollama(), tools: ASK_TOOLS.map((each) => asLangChain(each, calls)), systemPrompt: systemPrompt() });
+  const timeout = AbortSignal.timeout(TIMEOUT_MS);
+  // Only an Ollama that can't be reached counts against it in the status bar. Any other failure means it answered.
+  const outcome = await tracked("ollama", async () => {
+    try {
+      const { messages } = await agent.invoke(
+        { messages: [{ role: "user", content: question }] },
+        { recursionLimit: MAX_STEPS, signal: signal ? AbortSignal.any([signal, timeout]) : timeout },
+      );
+      return { messages };
+    } catch (error) {
+      if (unreachable(error)) throw new ApiError(502, "Ollama isn't running. Start it from the Start menu (Ollama), then ask again.");
+      return { error };
+    }
+  });
+  if ("error" in outcome) throw explain(outcome.error, model);
+  const answer = textOf(outcome.messages.at(-1)?.content).trim();
+  if (!answer) throw new ApiError(502, "The model gave no answer. Try asking again.");
+  return { answer, calls, model, ms: Date.now() - started };
+}
+
+/** Answers one POST to /api/ask, `{ question }`, from this PC only. `answer` replaces `ask` in tests. */
+export async function serveAsk(request: Request, answer: typeof ask = ask): Promise<Response> {
+  if (!isLocalOrigin(request.headers.get("origin"))) return Response.json({ error: "Only FinTerminal on this PC may ask." }, { status: 403 });
+  if (!request.headers.get("content-type")?.startsWith("application/json")) {
+    return Response.json({ error: 'Send JSON: { "question": "…" }' }, { status: 415 });
+  }
+  return respond(async () => {
+    const body: unknown = await request.json().catch(() => undefined);
+    const raw = typeof body === "object" && body !== null && "question" in body ? body.question : undefined;
+    const question = typeof raw === "string" ? raw.trim() : "";
+    if (!question) throw new ApiError(400, "Ask a question, e.g. What's NVDA's DCA zone this month?");
+    if (question.length > MAX_QUESTION) throw new ApiError(400, `Keep the question under ${MAX_QUESTION} characters.`);
+    return answer(question, { signal: request.signal });
+  });
+}

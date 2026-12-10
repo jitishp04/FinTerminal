@@ -226,6 +226,8 @@ A throwaway script in the scratchpad, never committed, wires `createAgent` with 
 
 **Files:** `evals/run.mjs`, `evals/local.mjs`, `evals/local.test.mjs`, `README.md`, `CLAUDE.md`. **Scope:** M.
 
+**Done in #107 (10 December 2026).** `/api/ask` also takes an optional `model`, for `--model`. Local `qwen3.5:2b` scored 9/10 (median 5.1 s), and Claude Haiku 5.5 10/10 (median 4.3 s), on the same ten cases. The one difference is `dca-compare`, where the 2B names the weaker zone.
+
 ### Checkpoint: both agents scored (#107's PR)
 
 - [ ] Local against Haiku on THS and DCA, case by case. Decide whether the local model is good enough, or whether to try another. Merge on your word.

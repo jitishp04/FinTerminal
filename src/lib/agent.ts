@@ -52,10 +52,13 @@ function asLangChain(each: Tool, calls: AskCall[]) {
 }
 
 /** Ollama's chat model, with the answers kept steady (temperature 0) and thinking off: it doubles the time. */
-function ollama(): ChatOllama {
-  const { model, url, numGpu } = settings();
+function ollama(model: string): ChatOllama {
+  const { url, numGpu } = settings();
   return new ChatOllama({ model, baseUrl: url, temperature: 0, think: false, numCtx: 8192, numGpu });
 }
+
+/** An Ollama model name, e.g. `qwen3.5:2b` or `library/qwen3.5:4b`. */
+const MODEL_NAME = /^[\w.:/-]{1,100}$/;
 
 const unreachable = (error: unknown) => error instanceof Error && (error.cause as { code?: string } | undefined)?.code === "ECONNREFUSED";
 
@@ -85,12 +88,17 @@ export function plain(markdown: string): string {
 const textOf = (content: unknown): string =>
   typeof content === "string" ? content : Array.isArray(content) ? content.map((part) => (typeof part === "string" ? part : (part?.text ?? ""))).join("") : "";
 
-/** Answers one question with the local model and the two tools. `chat` replaces Ollama in tests. */
-export async function ask(question: string, { chat, signal }: { chat?: BaseChatModel; signal?: AbortSignal } = {}): Promise<AskAnswer> {
-  const { model } = settings();
+/**
+ * Answers one question with the local model and the two tools. `model` overrides OLLAMA_MODEL, as the evals do to
+ * compare models. `chat` replaces Ollama in tests.
+ */
+export async function ask(
+  question: string,
+  { chat, signal, model = settings().model }: { chat?: BaseChatModel; signal?: AbortSignal; model?: string } = {},
+): Promise<AskAnswer> {
   const started = Date.now();
   const calls: AskCall[] = [];
-  const agent = createAgent({ model: chat ?? ollama(), tools: ASK_TOOLS.map((each) => asLangChain(each, calls)), systemPrompt: systemPrompt() });
+  const agent = createAgent({ model: chat ?? ollama(model), tools: ASK_TOOLS.map((each) => asLangChain(each, calls)), systemPrompt: systemPrompt() });
   const timeout = AbortSignal.timeout(TIMEOUT_MS);
   // Only an Ollama that can't be reached counts against it in the status bar. Any other failure means it answered.
   const outcome = await tracked("ollama", async () => {
@@ -111,7 +119,10 @@ export async function ask(question: string, { chat, signal }: { chat?: BaseChatM
   return { answer, calls, model, ms: Date.now() - started };
 }
 
-/** Answers one POST to /api/ask, `{ question }`, from this PC only. `answer` replaces `ask` in tests. */
+/**
+ * Answers one POST to /api/ask, `{ question, model? }`, from this PC only. `model` is for the evals: the panel leaves
+ * it out, for OLLAMA_MODEL's. `answer` replaces `ask` in tests.
+ */
 export async function serveAsk(request: Request, answer: typeof ask = ask): Promise<Response> {
   if (!isLocalOrigin(request.headers.get("origin"))) return Response.json({ error: "Only FinTerminal on this PC may ask." }, { status: 403 });
   if (!request.headers.get("content-type")?.startsWith("application/json")) {
@@ -123,6 +134,9 @@ export async function serveAsk(request: Request, answer: typeof ask = ask): Prom
     const question = typeof raw === "string" ? raw.trim() : "";
     if (!question) throw new ApiError(400, "Ask a question, e.g. What's NVDA's DCA zone this month?");
     if (question.length > MAX_QUESTION) throw new ApiError(400, `Keep the question under ${MAX_QUESTION} characters.`);
-    return answer(question, { signal: request.signal });
+    const model = typeof body === "object" && body !== null && "model" in body ? body.model : undefined;
+    if (model === undefined) return answer(question, { signal: request.signal });
+    if (typeof model !== "string" || !MODEL_NAME.test(model)) throw new ApiError(400, "model must be an Ollama model name, e.g. qwen3.5:4b");
+    return answer(question, { signal: request.signal, model });
   });
 }

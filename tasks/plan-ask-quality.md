@@ -42,13 +42,13 @@ It's also a portfolio piece: each phase lands with its results in the README and
 **Description:** Record what each run was, and compare two runs case by case, as LangSmith's experiments do, locally.
 
 **Acceptance criteria:**
-- [ ] Results files also record the set, the git commit, the model, a hash of the prompt and the tools' descriptions, and the date.
-- [ ] `npm run eval:compare <a> <b>` (by default the last two runs of one set) prints and saves a Markdown report:
+- [x] Results files also record the set, the git commit, the model, a hash of the prompt and the tools' descriptions, and the date.
+- [x] `npm run eval:compare <a> <b>` (by default the last two runs of one set) prints and saves a Markdown report:
   - the score per category;
   - the cases fixed and broken;
   - tool-call accuracy;
   - median and p90 latency.
-- [ ] `--repeat N` asks each case N times and reports each case's pass rate, to spot flaky cases.
+- [x] `--repeat N` asks each case N times and reports each case's pass rate, to spot flaky cases.
 
 **Verification:**
 - [ ] Unit tests compare two recorded runs.

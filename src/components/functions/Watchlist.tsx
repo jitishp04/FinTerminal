@@ -1,11 +1,45 @@
 "use client";
 
-import { useMemo, useState, useSyncExternalStore } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useRef, useState } from "react";
 import { type Command, tickerCommand } from "@/lib/commands";
+import { fetchApi } from "@/lib/fetchApi";
 import { formatCompact } from "@/lib/format";
 import type { Quote } from "@/lib/types";
-import { addSymbol, parseWatchlist, removeSymbol, watchlistStore } from "@/lib/watchlist";
+import { addSymbol, browserWatchlist, parseWatchlist, removeSymbol } from "@/lib/watchlist";
+import type { SavedWatchlist } from "@/lib/watchlistFile";
 import { QUOTE_TABLE, QuoteCells, QuotesError, useQuotes } from "./quotes";
+
+const WATCHLIST = ["watchlist"];
+
+/**
+ * The watchlist the server keeps, shared by every W panel. A change shows at once and is saved behind it; if saving
+ * fails, the list goes back and says why. The first time the server has none, the list this browser kept moves over.
+ */
+function useWatchlist() {
+  const queryClient = useQueryClient();
+  const { data, error } = useQuery({ queryKey: WATCHLIST, queryFn: () => fetchApi<SavedWatchlist>("/api/watchlist") });
+  const save = useMutation({
+    mutationFn: (symbols: string[]) =>
+      fetchApi<SavedWatchlist>("/api/watchlist", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ symbols }) }),
+    onMutate: async (symbols) => {
+      await queryClient.cancelQueries({ queryKey: WATCHLIST });
+      const previous = queryClient.getQueryData<SavedWatchlist>(WATCHLIST);
+      queryClient.setQueryData<SavedWatchlist>(WATCHLIST, { symbols, saved: true });
+      return { previous };
+    },
+    onError: (_error, _symbols, context) => queryClient.setQueryData(WATCHLIST, context?.previous),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: WATCHLIST }),
+  });
+  const moved = useRef(false);
+  useEffect(() => {
+    if (data?.saved !== false || moved.current) return;
+    moved.current = true;
+    const kept = browserWatchlist.read();
+    if (kept !== null) save.mutate(parseWatchlist(kept), { onSuccess: () => browserWatchlist.forget() });
+  }, [data, save]);
+  return { symbols: data?.symbols, error, save: save.mutate, saveError: save.error };
+}
 
 /** The functions each row has a button for, opened as if "<SYM> <fn>" were typed. */
 const ROW_FUNCTIONS = [
@@ -15,16 +49,14 @@ const ROW_FUNCTIONS = [
 
 /** Your symbols, refreshed by one batched request. W panels share the list and the request. */
 export function Watchlist({ onOpen }: { onOpen: (command: Command) => void }) {
-  const raw = useSyncExternalStore(watchlistStore.subscribe, watchlistStore.getSnapshot, watchlistStore.getServerSnapshot);
-  const symbols = useMemo(() => parseWatchlist(raw), [raw]);
+  const { symbols: saved, error: listError, save, saveError } = useWatchlist();
+  const symbols = saved ?? NONE;
   const [draft, setDraft] = useState("");
   const [addError, setAddError] = useState<string | null>(null);
   const { quotes, error, hasData, loading } = useQuotes(symbols);
 
-  const save = (next: string[]) => watchlistStore.save(JSON.stringify(next));
-
   function add() {
-    if (!draft.trim()) return;
+    if (!draft.trim() || !saved) return;
     const result = addSymbol(symbols, draft);
     if (!result.ok) {
       setAddError(result.error);
@@ -59,16 +91,26 @@ export function Watchlist({ onOpen }: { onOpen: (command: Command) => void }) {
         <button type="submit" className="rounded-sm px-1.5 py-0.5 text-muted hover:bg-border hover:text-foreground">
           Add
         </button>
-        {addError && (
-          <p role="alert" className="min-w-0 truncate text-down">
-            {addError}
+        {(addError ?? saveError) && (
+          <p role="alert" title={saveError?.message} className="min-w-0 truncate text-down">
+            {addError ?? `Couldn't save: ${saveError?.message}`}
           </p>
         )}
       </form>
 
       <QuotesError error={error} hasData={hasData} />
 
-      {symbols.length === 0 ? (
+      {!saved ? (
+        listError ? (
+          <p role="alert" className="text-down">
+            Couldn&apos;t load your watchlist: {listError.message}
+          </p>
+        ) : (
+          <p role="status" className="text-muted">
+            Loading your watchlist…
+          </p>
+        )
+      ) : symbols.length === 0 ? (
         <p role="status" className="text-muted">
           Your watchlist is empty. Add a symbol above.
         </p>
@@ -111,6 +153,9 @@ export function Watchlist({ onOpen }: { onOpen: (command: Command) => void }) {
     </div>
   );
 }
+
+/** No symbols yet, as one array, so the quotes query's key stays the same while the list loads. */
+const NONE: string[] = [];
 
 interface RowProps {
   symbol: string;

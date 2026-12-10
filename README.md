@@ -133,7 +133,7 @@ Then type `ASK`, and type a question or pick an example. Each answer lists the t
 
 **Memory.** Ollama frees the model's memory 5 minutes after the last question, or after you open `ASK` if you ask nothing. To stop Ollama, quit it from its icon by the clock. To keep it from starting at sign-in, turn it off in Settings > Apps > Startup. ASK then says how to start it again, and the rest of FinTerminal works as before.
 
-**How good it is.** In a test on the ten eval questions about THS and DCA, it answered 9 correctly, each time. Claude Haiku answers all 10. It's small and can be wrong: it has named the weaker of two DCA zones as the stronger buy. Check its figures in the panels it links to. It isn't investment advice, and it declines questions about what you should buy.
+**How good it is.** On the eval's 61 held-out questions about THS and DCA, it answers 87% correctly, and Claude Haiku answers all of them (see [Evals](#evals)). It's small and can be wrong: it has named the weaker of two DCA zones as the stronger buy, and it doesn't always decline to say what you should buy. Check its figures in the panels it links to. It isn't investment advice.
 
 All the settings are optional, in `.env.local`:
 
@@ -143,7 +143,20 @@ All the settings are optional, in `.env.local`:
 | `OLLAMA_URL` | `http://127.0.0.1:11434` | Where Ollama listens |
 | `OLLAMA_NUM_GPU` | `999`: the whole model | How many of the model's layers run on the GPU. Left to itself, Ollama keeps a third of `qwen3.5:2b` on the CPU, which is about 1.6 times slower, though all of it fits a 4 GB GPU. For a model bigger than your GPU's memory, set a lower number. `0` runs it on the CPU alone. |
 
-How it works: the panel sends your question to `/api/ask`. There a [LangChain](https://js.langchain.com) agent gives the model two tools, `thesis_check` and `dca_optimizer`, the same ones Claude gets below. LangChain's tracing service, LangSmith, is turned off, so nothing is sent anywhere.
+How it works: the panel sends your question to `/api/ask`, which runs it through a [LangGraph](https://docs.langchain.com/oss/javascript/langgraph/overview) graph (`askGraph` in `src/lib/agent.ts`):
+- the model answers, or asks for a tool: `thesis_check` or `dca_optimizer`, the same ones Claude gets below;
+- the tools run, and hand their results back to the model;
+- it ends when the model answers without asking for one, or after 12 steps.
+
+```mermaid
+graph LR
+  question([question]) --> model
+  model -. asks for tools .-> tools
+  tools --> model
+  model -. answers .-> answer([answer])
+```
+
+LangChain's tracing service, LangSmith, is turned off, so nothing is sent anywhere.
 
 ## Using it with Claude
 
@@ -242,7 +255,7 @@ Every question the local model missed, it missed all three times, so these are c
 
 The two sets mix the templates differently: `dev` has more of the hardest ones. So compare a change with a baseline of the same set, not `dev` with `holdout`.
 
-Questions that need both tools took 30 to 50 seconds on `holdout`, against about 7 on `dev`, though their answers were only half as long again.
+Times vary from run to run on a laptop. The same code's median answer has taken 4 seconds in one run and 7 in the next, minutes apart, likely as the GPU heats up. So compare times only between runs taken in turns. The `holdout` baseline's slowest answers, 30 to 50 seconds, came while other work loaded the PC. Run again, they took about 7.
 
 The hand-written questions are in `evals/cases.mjs`, the templates and symbols behind `dev` and `holdout` in `evals/templates.mjs`, and the graders in `evals/grade.mjs`. Change the tools' descriptions or the agents' instructions, then run it again to see whether answers got better.
 

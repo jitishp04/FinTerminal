@@ -84,12 +84,12 @@ It's also a portfolio piece: each phase lands with its results in the README and
 **Description:** Replace `createAgent` with a `StateGraph` (model ⇄ tools), keeping the tools, prompt, step limit, 4-minute timeout, cancel handling and `/api/ask`'s answer as they are. This is the base for Tasks 5–7, and shows the graph rather than a black box.
 
 **Acceptance criteria:**
-- [ ] `src/lib/agent.test.ts` passes, with only internals changed.
-- [ ] The panel works as before.
+- [x] `src/lib/agent.test.ts` passes, with only internals changed.
+- [x] The panel works as before.
 
 **Verification:**
-- [ ] The compare report shows dev and holdout within noise of the Task 3 baseline.
-- [ ] Checked in the browser.
+- [x] The compare report shows dev and holdout within noise of the Task 3 baseline.
+- [x] Checked in the browser.
 
 **Dependencies:** Phase 1. **Files:** `src/lib/agent.ts`, `src/lib/agent.test.ts`, `package.json` (`@langchain/langgraph` as a direct dependency). **Scope:** M.
 
@@ -103,7 +103,7 @@ It's also a portfolio piece: each phase lands with its results in the README and
 **Verification:**
 - [ ] Unit tests: a matched answer, a mismatch then a fixed retry, and a mismatch flagged.
 - [ ] The compare report against Task 4 on holdout, including the time the retries cost.
-- [ ] Checked in the browser.
+- [x] Checked in the browser.
 
 **Dependencies:** Task 4. **Files:** `src/lib/agent.ts`, `src/lib/grounding.ts` (new), `AskPanel.tsx`, `types.ts`, tests. **Scope:** M.
 

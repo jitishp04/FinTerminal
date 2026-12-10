@@ -1,8 +1,26 @@
 import { isSymbol } from "./commands";
-import { createLocalStore } from "./localStore";
 import { MAX_QUOTE_SYMBOLS } from "./types";
 
-export const watchlistStore = createLocalStore("finterminal.watchlist.v1");
+/** Where browsers kept the list before the server did (#131). */
+const BROWSER_KEY = "finterminal.watchlist.v1";
+
+/** The list a browser kept before the server did, read once to move it over, then forgotten. */
+export const browserWatchlist = {
+  read(): string | null {
+    try {
+      return localStorage.getItem(BROWSER_KEY);
+    } catch {
+      return null;
+    }
+  },
+  forget() {
+    try {
+      localStorage.removeItem(BROWSER_KEY);
+    } catch {
+      // Storage unavailable: nothing was kept there.
+    }
+  },
+};
 
 export const DEFAULT_WATCHLIST = ["AAPL", "MSFT", "NVDA", "SPY", "^GSPC", "EURUSD=X", "GC=F"];
 

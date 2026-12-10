@@ -37,7 +37,7 @@ To have it at http://localhost:3000 without starting it each time, run it in the
 npm run service install
 ```
 
-It starts now and whenever you sign in to Windows, with no window. Open it from a bookmark, or install it as an app from your browser's menu. Your watchlist and layout stay, because they're saved in the browser for that address.
+It starts now and whenever you sign in to Windows, with no window. Open it from a bookmark, or install it as an app from your browser's menu. Your layout stays, because it's saved in the browser for that address, and your watchlist is saved on the PC.
 
 It serves a production build of `main` from its own copy of the repo in `%LOCALAPPDATA%\FinTerminal`, so switching branches or running `npm ci` here doesn't touch it. The copy has its own `node_modules`. The first start installs and builds it, which takes a few minutes. Keys come from this folder's `.env.local`. It answers only on this PC, and its output goes to `%LOCALAPPDATA%\FinTerminal\server.log`.
 
@@ -102,7 +102,7 @@ Type anywhere to search, then press Enter to open the result in the focused pane
 
 Clicking a ticker in a list opens its thesis check (`THS`) in that panel. Each panel remembers its last 20 views for Back.
 
-Your layout, each panel's history and your watchlist are saved in the browser.
+Your layout and each panel's history are saved in the browser. Your watchlist is saved on the PC, in `~/.finterminal/watchlist.json`, so every browser on it shows the same list. To keep it somewhere else, set `FINTERMINAL_DATA` to a folder in `.env.local`. The first time, the list your browser kept moves there.
 
 ### The status bar
 

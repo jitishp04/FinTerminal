@@ -25,6 +25,15 @@ const escape = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const tickerPattern = (ticker) => `${escape(ticker)}(?![\\w-]|\\.\\w)`;
 /** A DCA zone named in an answer, e.g. "2X Buy", "Strong buy" or "a light trim". */
 const ZONE_NAMED = /\b[1-4]\s?[x×]\s?(add|buy|strong|extreme)|\b(strong|extreme) buy\b|\b(strong|light) trim\b/i;
+/** On its 40-week line, at a gap of 0%: either side, the line itself, or 0%. */
+const ON_LINE = /\b(above|below)\b|\b(on|at|touching|level with|in line with)\b[^.\n]{0,20}\b(line|average)\b|(?<![\d.])[+±]?0(?:\.0+)?%/i;
+/** The side of its 40-week line a gap puts a symbol on, in words or as the gap with its sign: "above", "+2% against its 40-week line". */
+function lineSide(gap) {
+  if (gap === undefined) return { pattern: NOTHING, label: "a side" };
+  if (gap === 0) return { pattern: ON_LINE, label: "on the line" };
+  const [word, sign] = gap > 0 ? ["above", "\\+"] : ["below", "[-−]"];
+  return { pattern: new RegExp(`\\b${word}\\b|${sign}\\s?${escape(String(Math.abs(gap)))}%[^.\\n]{0,30}\\b(40-week|line|average)\\b`, "i"), label: word };
+}
 const thesisOf = (calls, symbol) => output(calls, "thesis_check", about(symbol));
 const dcaOf = (calls, symbol) => output(calls, "dca_optimizer", about(symbol));
 /** "Coca-Cola (KO)", for wordings that name the company. */
@@ -42,10 +51,11 @@ export const TEMPLATES = {
     ],
     grade: ({ answer, calls }, [s]) => {
       const gap = firstPercent(thesisOf(calls, s.symbol)?.summary?.["vs 40w line"]);
+      const side = lineSide(gap);
       return [
         called(calls, "thesis_check", about(s.symbol)),
         states(answer, gap, "the gap to the line", { absolute: 0.6 }),
-        says(answer, gap === undefined ? NOTHING : gap >= 0 ? /\babove\b/i : /\bbelow\b/i, gap === undefined ? "a side" : gap >= 0 ? "above" : "below"),
+        says(answer, side.pattern, side.label),
       ];
     },
   },

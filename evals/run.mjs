@@ -15,15 +15,19 @@
 // Claude runs (Haiku by default, the cheapest, which passes every case). --repeat N asks each case N times, to show
 // which cases pass only sometimes.
 // Each run is saved to evals/results/ with what it was (commit, prompt and tools fingerprints, model, date), for
-// `npm run eval:compare` to put two side by side.
+// `npm run eval:compare` to put two side by side. --baseline <name> checks the run against a saved baseline (see
+// baseline.mjs): the run fails if it scores more than --margin points (5) below it, whatever cases it missed.
+//   npm run eval -- --set holdout --baseline qwen3.5-2b-holdout
 import { spawn } from "node:child_process";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs, parseEnv } from "node:util";
+import { check, describeCheck, loadBaseline, MARGIN } from "./baseline.mjs";
 import { select } from "./cases.mjs";
 import { gitState, hashOf, toolsHash } from "./experiment.mjs";
+import { grade } from "./grade.mjs";
 import { askLocal, ensureOllama, hasAsk } from "./local.mjs";
 import { readRun } from "./stream.mjs";
 
@@ -36,6 +40,8 @@ const { values: options } = parseArgs({
     limit: { type: "string" },
     model: { type: "string" },
     repeat: { type: "string", default: "1" },
+    baseline: { type: "string" },
+    margin: { type: "string", default: String(MARGIN) },
   },
 });
 if (options.agent !== "local" && options.agent !== "claude") {
@@ -148,20 +154,23 @@ function askClaude(question, folder, config, prompt) {
   });
 }
 
-function grade(testCase, run) {
-  if (run.failed) return [{ name: "ran", pass: false, detail: run.failed }];
-  try {
-    return testCase.grade(run);
-  } catch (error) {
-    return [{ name: "graded", pass: false, detail: `the grader failed: ${error.message}` }];
-  }
-}
-
 let cases;
 try {
   cases = select(options.set, { only: options.only?.split(",").map((id) => id.trim()), limit: options.limit === undefined ? undefined : Number(options.limit) });
 } catch (error) {
   stop(error.message);
+}
+// The baseline to check against, loaded first so a wrong name or set stops before the run.
+let baseline;
+const margin = Number(options.margin);
+if (options.baseline) {
+  if (!Number.isFinite(margin) || margin < 0) stop(`--margin is points of score, 0 or more, not ${options.margin}.`);
+  try {
+    baseline = await loadBaseline(options.baseline);
+    check(baseline, { set: options.set, cases: [] });
+  } catch (error) {
+    stop(error.message);
+  }
 }
 const countBy = (list) => Object.entries(Object.groupBy(list, ({ category }) => category)).map(([category, each]) => `${category} ${each.length}`).join(" · ");
 const ID_WIDTH = Math.max(16, ...cases.map(({ id }) => id.length));
@@ -251,4 +260,11 @@ await mkdir(new URL("./results/", import.meta.url), { recursive: true });
 const file = `${new Date().toISOString().replaceAll(":", "-").slice(0, 19)}-${options.agent}-${options.set}.json`;
 await writeFile(new URL(`./results/${file}`, import.meta.url), JSON.stringify({ agent: options.agent, set: options.set, endpoint: ENDPOINT, model, ...EXPERIMENT, limit: options.limit, only: options.only, cases: results }, null, 2));
 console.log(`${tally(results)} ${options.set} cases passed${REPEAT > 1 ? ` every time (${score(results)}% of attempts)` : ""} with ${model} (${options.agent}). Saved evals/results/${file}.`);
-process.exitCode = results.length === cases.length && results.every(({ pass }) => pass) ? 0 : 1;
+if (baseline) {
+  // Against a baseline, the run passes if it holds the score: some cases fail in any run of a hard set.
+  const outcome = check(baseline, { set: options.set, cases: results }, margin);
+  console.log(describeCheck(outcome, baseline));
+  process.exitCode = outcome.pass && results.length === cases.length ? 0 : 1;
+} else {
+  process.exitCode = results.length === cases.length && results.every(({ pass }) => pass) ? 0 : 1;
+}

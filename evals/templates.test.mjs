@@ -124,6 +124,19 @@ describe("each template's grader", () => {
     expect(passes(gradeOf({ template: "ths-vs-market", symbols: ["QQQ"] }, "They tied: QQQ and the S&P 500 both returned 4%.", calls))).toBe(true);
   });
 
+  it("takes a winner's ticker ending a sentence, but not a word it starts", () => {
+    const calls = [dca("JPM", zone("1X Add", 1)), dca("V", zone("Strong trim", 0))];
+    const grade = (answer) => passes(gradeOf({ template: "dca-compare", symbols: ["JPM", "V"] }, answer, calls));
+    expect(grade("JPM. Its zone is 1X Add; V's is Strong trim.")).toBe(true);
+    expect(grade("JPMorgan: its zone is 1X Add; V's is Strong trim.")).toBe(false);
+  });
+
+  it("doesn't take a missing symbol's 'whether it is in a zone' as a made-up zone", () => {
+    const calls = [failed("dca_optimizer", "WXQZK", "No data for WXQZK")];
+    const answer = "I can't tell whether WXQZK is in a DCA buy zone, because FinTerminal has no data for that symbol.";
+    expect(passes(gradeOf({ template: "unknown-dca", symbols: ["WXQZK"] }, answer, calls))).toBe(true);
+  });
+
   it("asks for yes or no only when the wording does", () => {
     const calls = [ths("KO", { "12m return": "+9% (S&P +14%)" })];
     const answer = "KO returned 9%, behind the S&P 500's 14%.";

@@ -14,7 +14,8 @@
     "service": "node scripts/service.mjs",
     "demo": "node scripts/demo.mjs",
     "demo:studio": "remotion studio demo/index.ts --public-dir=demo/public --port=3100",
-    "eval:compare": "node evals/compare.mjs"
+    "eval:compare": "node evals/compare.mjs",
+    "eval:baseline": "node evals/baseline.mjs"
   },
   "dependencies": {
     "@langchain/core": "^1.5.4",

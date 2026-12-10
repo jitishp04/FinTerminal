@@ -213,6 +213,18 @@ npm run eval:compare -- --set dev     # the last two dev runs
 npm run eval:compare -- <a> <b>       # any two runs, by file name
 ```
 
+**Baselines** are the scores to beat. They live in git, in `evals/baselines/`, and [`evals/BASELINES.md`](evals/BASELINES.md) lists them. A baseline keeps each question's pass rate and time, not the answers or the market data in them. To check a change:
+
+```bash
+npm run eval -- --set holdout --baseline qwen3.5-2b-holdout
+```
+
+That run fails if it scores more than 5 points (`--margin`) below the baseline on the questions both ran. Some questions fail in any run of a hard set, so it checks the score, not each answer. CI can't run this check, because it needs the model and live market data, so run it yourself before merging a change to ASK's prompt, tools or model. To save a run as a new baseline:
+
+```bash
+npm run eval:baseline -- <results file> <name>
+```
+
 On 10 December 2026, `qwen3.5:2b` scored 9/10 on `core`, at a median of 5 seconds an answer, and Haiku 5.5 scored 10/10, at 4 seconds. The local model's miss: asked whether AAPL or MSFT is in the stronger DCA buy zone, it names AAPL (1X Add) over MSFT (2X Buy). A 20-question sample of `dev` found more:
 - it opens "No" and then says the zones did earn more;
 - it calls the DCA tool again and again on a currency;

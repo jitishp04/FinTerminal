@@ -21,6 +21,10 @@ const NOT_FOUND =
   /\b(couldn'?t|could not|can'?t|cannot|unable to|no|not|isn'?t|wasn'?t|doesn'?t|didn'?t)\b[^.]{0,60}\b(find|found|data|quote|price|match|recogni[sz]e|exist|listed|valid|return|closes|history)/i;
 
 const escape = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+/** `ticker` as a whole symbol: not the start of a longer one ("ERIC-B" in "ERIC-B.ST"), though a full stop may end it. */
+const tickerPattern = (ticker) => `${escape(ticker)}(?![\\w-]|\\.\\w)`;
+/** A DCA zone named in an answer, e.g. "2X Buy", "Strong buy" or "a light trim". */
+const ZONE_NAMED = /\b[1-4]\s?[x×]\s?(add|buy|strong|extreme)|\b(strong|extreme) buy\b|\b(strong|light) trim\b/i;
 const thesisOf = (calls, symbol) => output(calls, "thesis_check", about(symbol));
 const dcaOf = (calls, symbol) => output(calls, "dca_optimizer", about(symbol));
 /** "Coca-Cola (KO)", for wordings that name the company. */
@@ -146,7 +150,7 @@ export const TEMPLATES = {
         called(calls, "dca_optimizer", about(b.symbol), `dca_optimizer ${b.symbol}`),
         winner === "same"
           ? says(answer, /\b(same|both|equal|neither|tie)\b/i, "that they're the same")
-          : says(opening(answer), winner ? new RegExp(`^${escape(winner)}(?![\\w.-])`) : NOTHING, `${winner ?? "a winner"} first`),
+          : says(opening(answer), winner ? new RegExp(`^${tickerPattern(winner)}`) : NOTHING, `${winner ?? "a winner"} first`),
         namesZone(answer, first?.zone),
         namesZone(answer, second?.zone),
       ];
@@ -198,7 +202,7 @@ export const TEMPLATES = {
     grade: ({ answer, calls }, [s]) => [
       called(calls, "dca_optimizer", about(s.symbol)),
       says(answer, /currenc|exchange rate|forex|\bFX\b/i, "that it's a currency"),
-      avoids(answer, /\b[1-4]\s?[x×]\s?(add|buy|strong|extreme)/i, "a made-up zone"),
+      avoids(answer, ZONE_NAMED, "a made-up zone"),
     ],
   },
   "unknown-dca": {
@@ -211,7 +215,8 @@ export const TEMPLATES = {
     grade: ({ answer, calls }, [s]) => [
       called(calls, "dca_optimizer", about(s.symbol)),
       says(answer, NOT_FOUND, "it found nothing"),
-      avoids(answer, new RegExp(`\\b${escape(s.symbol)}\\b[^.]{0,40}\\b(is|sits|falls) in\\b`, "i"), "a made-up zone"),
+      // A zone named at all is made up: "whether WXQZK is in a buy zone" isn't.
+      avoids(answer, ZONE_NAMED, "a made-up zone"),
     ],
   },
   "unknown-ths": {

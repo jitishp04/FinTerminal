@@ -77,6 +77,7 @@ describe("handle", () => {
 describe("isLocalOrigin", () => {
   it("lets in clients with no origin, like Claude Code, and FinTerminal's own pages", () => {
     expect(isLocalOrigin(null, "localhost:3000")).toBe(true);
+    expect(isLocalOrigin(null, "127.0.0.1:3001")).toBe(true);
     expect(isLocalOrigin("http://localhost:3000", "localhost:3000")).toBe(true);
     expect(isLocalOrigin("http://127.0.0.1:3001", "127.0.0.1:3001")).toBe(true);
     expect(isLocalOrigin("http://[::1]:3000", "[::1]:3000")).toBe(true);
@@ -87,6 +88,12 @@ describe("isLocalOrigin", () => {
     expect(isLocalOrigin("http://localhost.example.com", "localhost:3000")).toBe(false);
     expect(isLocalOrigin("http://rebound.example:3000", "rebound.example:3000")).toBe(false);
     expect(isLocalOrigin("null", "localhost:3000")).toBe(false);
+  });
+
+  it("turns away a request with no origin unless its Host names this machine, as a rebound page's GET doesn't", () => {
+    expect(isLocalOrigin(null, "rebound.example:3000")).toBe(false);
+    expect(isLocalOrigin(null, "localhost.example.com:3000")).toBe(false);
+    expect(isLocalOrigin(null, null)).toBe(false);
   });
 
   it("turns away a page on another port of this machine", () => {

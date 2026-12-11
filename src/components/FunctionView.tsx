@@ -63,6 +63,10 @@ const Watchlist =dynamic(() => import("./functions/Watchlist").then((m) => m.Wat
   ssr: false,
   loading: () => <p className="text-muted">Loading watchlist…</p>,
 });
+const Brief = dynamic(() => import("./functions/Brief").then((m) => m.Brief), {
+  ssr: false,
+  loading: () => <p className="text-muted">Loading your brief…</p>,
+});
 const QuoteMonitor = dynamic(() => import("./functions/QuoteMonitor").then((m) => m.QuoteMonitor), {
   ssr: false,
   loading: () => <p className="text-muted">Loading prices…</p>,
@@ -106,6 +110,7 @@ export function FunctionView({ command, onOpen }: { command: Command; onOpen: (c
   }
   if (command.fn === "CURV") return <YieldCurve />;
   if (command.fn === "W") return <Watchlist onOpen={onOpen} />;
+  if (command.fn === "BRIEF") return <Brief onOpen={onOpen} />;
   if (command.fn === "SECT") return <SectorHeatmap onOpen={onOpen} />;
   if (command.fn === "ROT") return <SectorRotation onOpen={onOpen} />;
   if (command.fn === "MOST") return <TopMovers onOpen={onOpen} />;

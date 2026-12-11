@@ -12,7 +12,7 @@
 import { spawnSync } from "node:child_process";
 import { appendFile, mkdir, readFile, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
-import { dirname, join } from "node:path";
+import { dirname, join, win32 } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 import { askClaude, claudeFolder, signedOut } from "../evals/claude.mjs";
@@ -105,8 +105,9 @@ function powershell(script) {
  */
 export function scheduleScript(time, { repo, node, systemRoot = "C:\\Windows" }) {
   if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) throw new BriefError(`--schedule takes a time as HH:MM, e.g. 11:00, not ${time}.`);
-  const conhost = join(systemRoot, "System32", "conhost.exe");
-  const args = `--headless "${node}" "${join(repo, "scripts", "brief.mjs")}" --wait ${SCHEDULED_WAIT}`;
+  // Windows paths wherever this runs, so tests on Linux check what Windows gets.
+  const conhost = win32.join(systemRoot, "System32", "conhost.exe");
+  const args = `--headless "${node}" "${win32.join(repo, "scripts", "brief.mjs")}" --wait ${SCHEDULED_WAIT}`;
   const quote = (text) => `'${text.replaceAll("'", "''")}'`;
   return [
     `$action = New-ScheduledTaskAction -Execute ${quote(conhost)} -Argument ${quote(args)} -WorkingDirectory ${quote(repo)}`,

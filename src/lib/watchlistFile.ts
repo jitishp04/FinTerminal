@@ -1,10 +1,10 @@
 // The watchlist as the server keeps it, in watchlist.json in the data folder, so the W panel, every browser and Claude
 // (through MCP) read the same list. Server code only.
-import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { ApiError, respond } from "./api";
 import { isSymbol } from "./commands";
-import { dataDir } from "./dataDir";
+import { dataDir, writeData } from "./dataDir";
 import { isLocalOrigin } from "./mcp";
 import { MAX_QUOTE_SYMBOLS } from "./types";
 import { DEFAULT_WATCHLIST, parseWatchlist } from "./watchlist";
@@ -40,17 +40,9 @@ export function checkSymbols(value: unknown): string[] {
   return unique;
 }
 
-/** Saves the list whole: written beside the old one, then swapped in, so a failed write never leaves half a list. */
+/** Saves the list whole, so a failed write never leaves half a list. */
 export async function writeWatchlist(symbols: string[]): Promise<SavedWatchlist> {
-  const file = fileOf();
-  try {
-    await mkdir(dataDir(), { recursive: true });
-    await writeFile(`${file}.tmp`, `${JSON.stringify(symbols)}\n`);
-    await rename(`${file}.tmp`, file);
-  } catch (error) {
-    const code = (error as NodeJS.ErrnoException).code;
-    throw new ApiError(500, `Can't write to ${dataDir()}${code ? ` (${code})` : ""}.`);
-  }
+  await writeData("watchlist.json", `${JSON.stringify(symbols)}\n`);
   return { symbols, saved: true };
 }
 

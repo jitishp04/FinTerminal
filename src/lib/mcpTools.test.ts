@@ -1,15 +1,20 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { mkdtemp, readdir, readFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "./api";
-import { dcaOut, TOOLS, thesisOut } from "./mcpTools";
+import { dcaOut, TOOLS, thesisOut, watchlistReport } from "./mcpTools";
 import type { Bar, DailyClose, History, Quote, Thesis } from "./types";
 
 vi.mock("./providers/quotes", () => ({ quotes: vi.fn() }));
 vi.mock("./load", () => ({ loadThesis: vi.fn(), loadValuation: vi.fn() }));
-vi.mock("./providers/yahoo", () => ({ history: vi.fn() }));
+vi.mock("./providers/yahoo", () => ({ history: vi.fn(), upcomingEarnings: vi.fn() }));
+vi.mock("./providers/sec", () => ({ filings: vi.fn() }));
 vi.mock("./watchlistFile", () => ({ readWatchlist: vi.fn() }));
 const { quotes } = await import("./providers/quotes");
 const { loadThesis, loadValuation } = await import("./load");
-const { history } = await import("./providers/yahoo");
+const { history, upcomingEarnings } = await import("./providers/yahoo");
+const { filings } = await import("./providers/sec");
 const { readWatchlist } = await import("./watchlistFile");
 
 const tool = (name: string) => TOOLS.find((each) => each.name === name)!;
@@ -181,10 +186,22 @@ describe("watchlist_report", () => {
   type Report = { from: string; rows: Row[] };
   const report = async (args: Record<string, unknown>) => (await tool("watchlist_report").run(args)) as Report;
 
-  beforeEach(() => {
+  let folder: string;
+
+  beforeEach(async () => {
+    // The watchlist's report saves each day's table: never in the real data folder.
+    folder = await mkdtemp(join(tmpdir(), "finterminal-report-"));
+    vi.stubEnv("FINTERMINAL_DATA", folder);
     vi.mocked(loadThesis).mockReset().mockImplementation(async (symbol) => ({ ...climbing(60), symbol }));
     vi.mocked(history).mockReset().mockImplementation(async (symbol) => ({ ...dropped, symbol }));
+    vi.mocked(upcomingEarnings).mockReset().mockResolvedValue([]);
+    vi.mocked(filings).mockReset().mockRejectedValue(new ApiError(404, "No SEC filings"));
     vi.mocked(readWatchlist).mockReset();
+  });
+
+  afterEach(async () => {
+    vi.unstubAllEnvs();
+    await rm(folder, { recursive: true, force: true });
   });
 
   it("gives each row's figures as thesis_check and dca_optimizer give them", async () => {
@@ -258,5 +275,80 @@ describe("watchlist_report", () => {
     await expect(report({ symbols: Array.from({ length: 51 }, (_, i) => `S${i}`) })).rejects.toThrow("At most 50");
     await expect(report({ symbols: ["AAPL", "no spaces"] })).rejects.toThrow("Invalid symbol");
     expect(loadThesis).not.toHaveBeenCalled();
+  });
+
+  describe("on the watchlist, day to day", () => {
+    type Daily = Report & { date: string; comparedWith: string | null; changes: Record<string, unknown>[]; notChecked?: string[] };
+    const run = async (now: Date) => (await watchlistReport(undefined, now)) as unknown as Daily;
+    // Friday 4 and Monday 7 December 2026, at 9 in the morning on the PC's clock.
+    const FRIDAY = new Date(2026, 11, 4, 9);
+    const MONDAY = new Date(2026, 11, 7, 9);
+    const at = (date: Date) => date.getTime() / 1000;
+
+    beforeEach(() => vi.mocked(readWatchlist).mockResolvedValue({ symbols: ["KO", "PEP"], saved: true }));
+
+    it("saves the first day's rows, with nothing to compare yet", async () => {
+      const friday = await run(FRIDAY);
+      expect(friday).toMatchObject({ date: "2026-12-04", comparedWith: null, changes: [] });
+      expect(await readdir(join(folder, "briefs"))).toEqual(["2026-12-04.json"]);
+      const saved = JSON.parse(await readFile(join(folder, "briefs", "2026-12-04.json"), "utf8"));
+      expect(saved).toEqual({ date: "2026-12-04", rows: friday.rows });
+      expect(filings).not.toHaveBeenCalled();
+    });
+
+    it("compares Monday with Friday: what moved, what's new, what was filed and who reports soon", async () => {
+      await run(FRIDAY);
+      vi.mocked(readWatchlist).mockResolvedValue({ symbols: ["KO", "PEP", "ORCL"], saved: true });
+      // KO is as it was on Friday, but filed an 8-K today. PEP's month is now a plain 1X. ORCL is new, and reports on Thursday.
+      vi.mocked(history).mockImplementation(async (symbol) =>
+        symbol === "PEP" ? { ...dropped, symbol, days: monthly(Array.from({ length: 70 }, (_, m) => 100 + m)) } : { ...dropped, symbol },
+      );
+      vi.mocked(filings).mockImplementation(async (symbol) => {
+        if (symbol !== "KO") throw new ApiError(404, "No SEC filings");
+        const filing = (form: string, filed: string) => ({ form, filed, reportDate: null, url: `https://www.sec.gov/ko-${filed}.htm` });
+        return { symbol, name: "Coca-Cola", filesAsHolder: false, filings: [filing("8-K", "2026-12-07"), filing("10-Q", "2026-10-23")] };
+      });
+      vi.mocked(upcomingEarnings).mockResolvedValue([
+        { symbol: "ORCL", time: at(new Date(2026, 11, 10, 22)), estimate: false },
+        { symbol: "KO", time: at(new Date(2027, 1, 9, 14)), estimate: true },
+      ]);
+      const monday = await run(MONDAY);
+      expect(monday).toMatchObject({ date: "2026-12-07", comparedWith: "2026-12-04" });
+      expect(monday.changes).toEqual([
+        { symbol: "KO", kind: "filing", form: "8-K", filed: "2026-12-07", url: "https://www.sec.gov/ko-2026-12-07.htm" },
+        { symbol: "PEP", kind: "zone", from: "4X Extreme buy", to: "1X Add" },
+        { symbol: "ORCL", kind: "new" },
+        { symbol: "ORCL", kind: "earnings", date: "2026-12-10", estimate: false },
+      ]);
+      expect(filings).toHaveBeenCalledWith("KO", ["10-K", "10-Q", "8-K"]);
+      expect(monday.notChecked).toBeUndefined();
+    });
+
+    it("replaces the day's file on a second run, still comparing with the day before", async () => {
+      await run(FRIDAY);
+      await run(MONDAY);
+      vi.mocked(history).mockImplementation(async (symbol) => ({ ...dropped, symbol, days: monthly(Array.from({ length: 70 }, (_, m) => 100 + m)) }));
+      const again = await run(new Date(2026, 11, 7, 15));
+      expect(again.comparedWith).toBe("2026-12-04");
+      expect(again.changes.map(({ symbol, kind }) => `${symbol} ${kind}`)).toEqual(["KO zone", "PEP zone"]);
+      expect(await readdir(join(folder, "briefs"))).toEqual(["2026-12-04.json", "2026-12-07.json"]);
+      expect(JSON.parse(await readFile(join(folder, "briefs", "2026-12-07.json"), "utf8")).rows[0].dca.zone).toBe("1X Add");
+    });
+
+    it("reads a failed row as no change, and names a source that failed instead of reporting nothing new", async () => {
+      await run(FRIDAY);
+      vi.mocked(history).mockRejectedValue(new ApiError(502, "Yahoo didn't answer"));
+      vi.mocked(filings).mockRejectedValue(new ApiError(502, "SEC EDGAR didn't answer"));
+      vi.mocked(upcomingEarnings).mockRejectedValue(new ApiError(502, "Yahoo didn't answer"));
+      const monday = await run(MONDAY);
+      expect(monday.changes).toEqual([]);
+      expect(monday.notChecked).toEqual(["earnings dates, from Yahoo Finance", "KO's filings, from SEC EDGAR", "PEP's filings, from SEC EDGAR"]);
+    });
+
+    it("saves nothing, and compares nothing, for a report on symbols asked for", async () => {
+      const asked = await watchlistReport(["KO"], MONDAY);
+      expect(asked).not.toHaveProperty("changes");
+      expect(await readdir(folder)).toEqual([]);
+    });
   });
 });

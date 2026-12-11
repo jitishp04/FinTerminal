@@ -1,12 +1,15 @@
 // The tools FinTerminal gives Claude over MCP: read-only, worked out by the same code as the panels, and each
 // answer says when its data is from. What the descriptions say is what Claude goes by, so the evals test them too.
 import { ApiError } from "./api";
+import { lastDayBefore, saveDay } from "./briefStore";
+import { type Change, earningsChange, filingChanges, localDate, rowChanges } from "./changes";
 import { isSymbol } from "./commands";
 import { backtest, DCA_TYPES, gradeMonths, type PlanResult, verdictReason, WINDOW_YEARS, windowStats, ZONES, zoneStats } from "./dca";
 import { typeLabel } from "./keyStats";
 import { loadThesis, loadValuation } from "./load";
 import type { Tool } from "./mcp";
 import { quotes } from "./providers/quotes";
+import * as sec from "./providers/sec";
 import * as yahoo from "./providers/yahoo";
 import { readWeeks, summaryRows } from "./thesis";
 import { type History, MAX_QUOTE_SYMBOLS, type Quote, type Thesis } from "./types";
@@ -252,28 +255,80 @@ export async function reportRow(symbol: string) {
   return { symbol, thesis, dca };
 }
 
-/** The report on `symbols`, or on the watchlist the server keeps, a few symbols at a time. */
-export async function watchlistReport(symbols?: string[]) {
+/** The forms whose filing is news for the brief: annual and quarterly reports, and current reports of events. */
+const NEWS_FORMS = ["10-K", "10-Q", "8-K"];
+
+/**
+ * The changes that come from outside the rows: 10-Ks, 10-Qs and 8-Ks filed since the last day, and earnings within a
+ * week. A source that fails is named in notChecked rather than read as nothing new. EDGAR's 404 means a symbol it
+ * doesn't cover, such as a fund or a Swedish share, so that one isn't a failure.
+ */
+async function eventChanges(symbols: string[], since: string | undefined, today: string) {
+  const notChecked: string[] = [];
+  const failed = (what: string) => (error: unknown) => {
+    if (error instanceof ApiError && error.status === 404) return [];
+    if (!(error instanceof ApiError)) console.error(error);
+    notChecked.push(what);
+    return [];
+  };
+  const [earnings, filed] = await Promise.all([
+    yahoo.upcomingEarnings(symbols).catch(failed("earnings dates, from Yahoo Finance")),
+    since === undefined
+      ? []
+      : atMost(REPORT_AT_ONCE, symbols, (symbol) =>
+          sec.filings(symbol, NEWS_FORMS).then(({ filings }) => filingChanges(symbol, filings, since), failed(`${symbol}'s filings, from SEC EDGAR`)),
+        ),
+  ]);
+  const changes: Change[] = [...filed.flat(), ...earnings.flatMap(({ symbol, time, estimate }) => earningsChange(symbol, time, estimate, today))];
+  return { changes, notChecked };
+}
+
+const SOURCE = `${YAHOO} Past results, not a recommendation or a forecast.`;
+
+/**
+ * The report on `symbols`, or on the watchlist the server keeps, a few symbols at a time. On the watchlist it also
+ * saves the day's rows and lists what changed since the last day saved before today.
+ */
+export async function watchlistReport(symbols?: string[], now = new Date()) {
   const list = symbols ? { symbols, saved: true } : await readWatchlist();
+  const from = symbols ? "the symbols asked for" : list.saved ? "the user's watchlist" : "FinTerminal's default list: the user hasn't saved a watchlist yet";
+  const rows = await atMost(REPORT_AT_ONCE, list.symbols, reportRow);
+  if (symbols) return { from, generatedAt: now.toISOString(), rows, source: SOURCE };
+
+  const date = localDate(now);
+  const previous = await lastDayBefore(date);
+  await saveDay(date, rows);
+  const events = await eventChanges(list.symbols, previous?.date, date);
+  const order = new Map(list.symbols.map((symbol, i) => [symbol, i]));
+  const changes = [...(previous ? rowChanges(previous.rows, rows) : []), ...events.changes].sort((a, b) => order.get(a.symbol)! - order.get(b.symbol)!);
   return {
-    from: symbols ? "the symbols asked for" : list.saved ? "the user's watchlist" : "FinTerminal's default list: the user hasn't saved a watchlist yet",
-    generatedAt: new Date().toISOString(),
-    rows: await atMost(REPORT_AT_ONCE, list.symbols, reportRow),
-    source: `${YAHOO} Past results, not a recommendation or a forecast.`,
+    from,
+    date,
+    comparedWith: previous?.date ?? null,
+    generatedAt: now.toISOString(),
+    changes,
+    ...(events.notChecked.length > 0 && { notChecked: events.notChecked }),
+    rows,
+    source: `${SOURCE} Filings from SEC EDGAR.`,
   };
 }
 
 const watchlistReportTool: Tool = {
   name: "watchlist_report",
   description:
-    "Today's table for the user's watchlist, the symbols they hold or follow: one row a symbol with FinTerminal's thesis check (THS) and " +
-    "DCA optimizer (DCA), worked out as thesis_check and dca_optimizer do. Use it for \"my watchlist\", \"my positions\", \"today's brief\" or a " +
-    "table of several symbols, rather than calling those tools once a symbol. Leave out symbols for the watchlist; from says whose list it is. " +
+    "FinTerminal's thesis check (THS) and DCA optimizer (DCA) for several symbols in one call, one row a symbol, worked out as " +
+    "thesis_check and dca_optimizer do. Give symbols for any list of two or more, e.g. a table or comparison of AAPL, KO and SPY; " +
+    "or give none for the user's watchlist, the symbols they hold or follow (\"my watchlist\", \"my positions\", \"today's brief\"). " +
+    "Use it rather than calling those tools once a symbol. from says whose list it is. " +
     "Each row's thesis is the latest week (its Monday; it may still be trading), its close, THS's summary table (Trend, the close against the " +
     "40-week line, the 12-month return beside its market's, relative strength, the distance from the 52-week high, earnings weeks against the " +
     "market), whether the 40-week line is rising, and the last BUY or VOL signal. Its dca is this month's zone and multiple (how much to buy, " +
     "as a multiple of a normal monthly amount), the reason, and stillFalling (below a falling 10-month average, a caution). A half that couldn't " +
-    "be worked out, such as DCA for a currency, has an error instead.",
+    "be worked out, such as DCA for a currency, has an error instead. " +
+    "For the watchlist it also saves today's table and lists changes since the last day saved (comparedWith; null on the first day), " +
+    "each with its symbol and kind: new (not on that day's list), zone or trend (from, to), line (the close crossed its 40-week line, " +
+    "to above or below), signal (a new BUY or VOL, with its week), filing (a 10-K, 10-Q or 8-K filed on or since that day, with its link), " +
+    "and earnings (a report date within 7 days; estimate when it's Yahoo's guess). notChecked names a source that failed, so its changes may be missing.",
   inputSchema: {
     type: "object",
     properties: { symbols: { type: "array", items: { type: "string" }, minItems: 1, maxItems: MAX_QUOTE_SYMBOLS } },

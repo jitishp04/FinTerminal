@@ -262,6 +262,22 @@ export function earningsDates(symbol: string): Promise<number[]> {
   );
 }
 
+/**
+ * Each symbol's next earnings date where Yahoo has one, in epoch seconds, and whether it's Yahoo's estimate rather than
+ * the company's. Funds, indices and currencies have none. One request for the whole list.
+ */
+export function upcomingEarnings(symbols: string[]): Promise<{ symbol: string; time: number; estimate: boolean }[]> {
+  return cached(`upcoming-earnings:${symbols.join(",")}`, PROFILE_TTL, () =>
+    tracked("yahoo", async () => {
+      // Not validated, for the same reason as quote().
+      const rows = (await yahoo.quote(symbols, { fields: ["earningsTimestampStart", "isEarningsDateEstimate"] }, { validateResult: false })) as YahooQuote[];
+      return rows.flatMap(({ symbol, earningsTimestampStart: start, isEarningsDateEstimate }) =>
+        start instanceof Date ? [{ symbol, time: seconds(start), estimate: isEarningsDateEstimate === true }] : [],
+      );
+    }),
+  );
+}
+
 /** The headlines in Yahoo's RSS feed for a symbol, which is empty for one it doesn't know. */
 export function news(symbol: string): Promise<NewsItem[]> {
   return cached(`news:${symbol}`, NEWS_TTL, () =>

@@ -102,7 +102,7 @@ Type anywhere to search, then press Enter to open the result in the focused pane
 
 Clicking a ticker in a list opens its thesis check (`THS`) in that panel. Each panel remembers its last 20 views for Back.
 
-Your layout and each panel's history are saved in the browser. Your watchlist is saved on the PC, in `~/.finterminal/watchlist.json`, so every browser on it shows the same list. To keep it somewhere else, set `FINTERMINAL_DATA` to a folder in `.env.local`. The first time, the list your browser kept moves there.
+Your layout and each panel's history are saved in the browser. Your watchlist is saved on the PC, in `~/.finterminal/watchlist.json`, so every browser on it shows the same list. Each day's table from `watchlist_report` goes beside it, in `briefs/`, one file a day. To keep it somewhere else, set `FINTERMINAL_DATA` to a folder in `.env.local`. The first time, the list your browser kept moves there.
 
 ### The status bar
 
@@ -133,7 +133,7 @@ Then ask Claude things like "Is NVDA above its 40-week line?", "Give me today's 
 | `thesis_check` | What `THS` shows for a symbol: trend, against the 40-week line, the 12-month return beside its market's, relative strength, distance from the 52-week high, and the latest BUY or VOL signal |
 | `index_valuation` | What `VAL` shows: the S&P 500's and Nasdaq-100's P/E and EPS, trailing and on estimates, and the 10-year Treasury |
 | `dca_optimizer` | What `DCA` shows for a symbol: this month's zone and why, the last twelve months' zones, the backtest against plain DCA, and in how many 1, 3, 5 and 10-year windows the zones came out ahead |
-| `watchlist_report` | One row a symbol on your watchlist, or for the symbols asked about: `THS`'s summary, latest week and signal, and `DCA`'s zone this month and why. A symbol that can't be checked, such as a currency for `DCA`, shows why on its own row. 20 symbols take a few seconds, and moments once cached. |
+| `watchlist_report` | One row a symbol on your watchlist, or for the symbols asked about: `THS`'s summary, latest week and signal, and `DCA`'s zone this month and why. A symbol that can't be checked, such as a currency for `DCA`, shows why on its own row. 20 symbols take a few seconds, and moments once cached. For your watchlist it also saves the day's table and lists what changed since the last day saved: zones, trends, crossings of the 40-week line, new signals, new symbols, 10-Ks, 10-Qs and 8-Ks filed since, and earnings within a week. |
 
 The tools only read. FinTerminal listens only on 127.0.0.1, the background server and `npm run dev` alike, so other devices can't reach it. The endpoint turns away web pages from other sites, and from other ports of this PC.
 

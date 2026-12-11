@@ -37,6 +37,7 @@ src/lib/commands.ts              parses "AAPL GP" → { symbol, fn, args }
 src/lib/mcp.ts, mcpTools.ts      the MCP server at /api/mcp (Streamable HTTP, stateless, tools only) and its read-only tools
 src/lib/load.ts                  THS's and VAL's data loading, shared by their routes and the MCP tools
 src/lib/watchlistFile.ts         the watchlist the server keeps (/api/watchlist), in dataDir.ts's folder: FINTERMINAL_DATA or ~/.finterminal, never the repo
+src/lib/briefStore.ts, changes.ts each day's watchlist table (briefs/YYYY-MM-DD.json in that folder), and what changed since the last day
 src/components/functions/*.tsx   one component per function code
 scripts/service.mjs              `npm run service`: serves `main` in the background from Windows sign-in
 evals/                           `npm run eval`: questions for Claude through MCP (cases.mjs, templates.mjs), its prompt (agent-prompt.json), graders, the runner, run comparisons (compare.mjs) and baselines (baseline.mjs, baselines/, BASELINES.md)

@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { hashOf } from "../evals/experiment.mjs";
-import { BriefError, footer, scheduleScript, setting, writeBrief } from "./brief.mjs";
+import { BriefError, footer, retryQuestion, scheduleScript, setting, warning, writeBrief } from "./brief.mjs";
 
 const PROMPT = JSON.stringify(["Brief the watchlist. Today is {today}."]);
 const URL = "http://localhost:3000";
@@ -14,11 +14,14 @@ const REPORT = {
   comparedWith: "2026-12-10",
   changes: [{ symbol: "KO", kind: "zone", from: "1X Add", to: "2X Buy" }],
   rows: [
-    { symbol: "KO", thesis: { week: "2026-12-07" }, dca: { asOf: "2026-12-10" } },
+    { symbol: "KO", thesis: { week: "2026-12-07", close: 94.8351, currency: "USD", summary: { "vs 40w line": "+11%" } }, dca: { asOf: "2026-12-10", zone: "2X Buy" } },
     { symbol: "EURUSD=X", thesis: { week: "2026-12-07" }, dca: { error: "EURUSD=X is a currency." } },
   ],
 };
-const BRIEF = "# Brief for 2026-12-11\n\n| Symbol | DCA zone |\n|---|---|\n| KO | 2X Buy |";
+const BRIEF = "# Brief for 2026-12-11\n\n| Symbol | Close | vs 40w line | DCA zone |\n|---|---|---|---|\n| KO | 94.84 USD | +11% | 2X Buy |";
+/** BRIEF with KO's zone and gap wrong. */
+const WRONG = BRIEF.replace("+11% | 2X Buy", "+12% | 3X Strong buy");
+const WRONG_FIGURES = ["KO: +12% isn't in KO's row.", "KO: the zone 3X isn't KO's (the report has 2X Buy, 1X Add)."];
 const reportCall = (output = REPORT, input = {}) => ({ name: "watchlist_report", input, output, isError: false });
 const answered = (answer = BRIEF, calls = [reportCall()]) => ({ model: "claude-haiku-5-5", answer, calls });
 const serving = (watchlist = { symbols: ["KO", "EURUSD=X"], saved: true }) => vi.fn(async () => new Response(JSON.stringify(watchlist)));
@@ -36,6 +39,7 @@ describe("writeBrief", () => {
     let clock = Date.UTC(2026, 11, 11, 10);
     const { file, seconds } = await brief({ ask, now: () => (clock += 20_500) });
     expect(ask).toHaveBeenCalledWith("Write today's brief.", { model: "haiku", prompt: expect.stringMatching(/^Brief the watchlist\. Today is Friday,? 11 December 2026\.$/) });
+    expect(ask).toHaveBeenCalledTimes(1);
     expect(file).toBe(join(dataDir, "briefs", "2026-12-11.md"));
     expect(seconds).toBe(21);
     expect(await readFile(file, "utf8")).toBe(
@@ -83,6 +87,37 @@ describe("writeBrief", () => {
     await expect(brief({ ask: async () => answered(BRIEF, [{ ...reportCall(), isError: true, output: "The data source failed." }]) })).rejects.toThrow("didn't read");
     await expect(brief({ ask: async () => answered("  \n") })).rejects.toThrow("Claude's brief was empty");
     expect(await saved()).toEqual([]);
+  });
+});
+
+describe("writeBrief's check of the figures", () => {
+  it("asks once more, saying what was wrong, and saves the second brief when its figures match", async () => {
+    const ask = vi.fn().mockResolvedValueOnce(answered(WRONG)).mockResolvedValueOnce(answered());
+    const result = await brief({ ask });
+    expect(ask).toHaveBeenCalledTimes(2);
+    expect(ask.mock.calls[1][0]).toBe(retryQuestion(WRONG_FIGURES));
+    expect(retryQuestion(WRONG_FIGURES)).toContain("- KO: +12% isn't in KO's row.\n");
+    expect(result).toMatchObject({ retried: true, mismatches: [] });
+    const text = await readFile(result.file, "utf8");
+    expect(text.startsWith(BRIEF)).toBe(true);
+    expect(text).toContain("in 0 s, on a second try, from brief prompt");
+  });
+
+  it("saves a brief still wrong after the second try, with a warning at the top naming each figure", async () => {
+    const result = await brief({ ask: vi.fn(async () => answered(WRONG)) });
+    expect(result).toMatchObject({ retried: true, mismatches: WRONG_FIGURES });
+    const text = await readFile(result.file, "utf8");
+    expect(text.startsWith(`${warning(WRONG_FIGURES)}\n\n${WRONG}\n\n---\n\n`)).toBe(true);
+    expect(warning(WRONG_FIGURES)).toBe(
+      "> **Check these figures.** They don't match the day's report, even after a retry:\n> - KO: +12% isn't in KO's row.\n> - KO: the zone 3X isn't KO's (the report has 2X Buy, 1X Add).",
+    );
+  });
+
+  it("saves the first brief, with its warning, when the second try fails", async () => {
+    const ask = vi.fn().mockResolvedValueOnce(answered(WRONG)).mockResolvedValueOnce({ answer: "", calls: [], failed: "error_max_turns" });
+    const result = await brief({ ask });
+    expect(result.mismatches).toEqual(WRONG_FIGURES);
+    expect(await readFile(result.file, "utf8")).toContain(`${warning(WRONG_FIGURES)}\n\n${WRONG}`);
   });
 });
 

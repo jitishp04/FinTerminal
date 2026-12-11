@@ -151,6 +151,8 @@ npm run brief -- --model sonnet
 
 Haiku writes it unless `--model` or `BRIEF_MODEL` in `.env.local` says otherwise. If FinTerminal isn't running, no watchlist is saved, or Claude Code is signed out, it stops with what to do and saves nothing. Each run adds a line to `~/.finterminal/brief.log`.
 
+Before saving, it checks the brief's figures against the report Claude read (`scripts/briefCheck.mjs`). A line about a symbol may state only that symbol's close, within rounding, the percentages in its row, and its DCA zone, or a zone it moved from. So a made-up figure, or one put on another symbol's row, is caught. If any figure is wrong, Claude writes the brief again, told which figures; the footer then says "on a second try". If some are still wrong, the brief is saved with a warning at the top naming each one, and `BRIEF` shows it in red.
+
 To have it written every weekday, run this once in your own terminal, such as PowerShell. From inside an app like Claude's, Windows may keep the change private to that app.
 
 ```bash
@@ -178,8 +180,9 @@ Three sets of questions:
 | `core`, the default | Twelve hand-written questions, two of them for the table: your watchlist's, and four symbols' | About a minute |
 | `dev` | 66 questions generated from templates, across 60 symbols: US stocks, ETFs, indices, Swedish shares, listings too young to grade, currencies and tickers that don't exist | About 5 minutes |
 | `holdout` | 61 more, each with a symbol or a wording that `dev` never uses | About 5 minutes |
+| `brief` | Six daily briefs, with `npm run brief`'s prompt, from a recorded report of seven public symbols with changes planted in it. The report is in the question and Claude has no tools, so every run grades the same input, with no FinTerminal running. Each brief must pass the figure check, name every symbol, tell every planted change under its symbol, and give no advice | About a minute |
 
-Change prompts, tools or the model by looking at `dev` only, then check `holdout`: a gain there means the change generalises, rather than fitting the questions you looked at.
+Change prompts, tools or the model by looking at `dev` only, then check `holdout`: a gain there means the change generalises, rather than fitting the questions you looked at. After changing the brief's prompt, run `npm run eval -- --set brief --baseline haiku-brief`.
 
 ```bash
 npm run eval
@@ -218,7 +221,7 @@ npm run eval:baseline -- <results file> <name>
 
 The baseline, from 10 December 2026: Claude Haiku 5.5 answers all 61 `holdout` questions, at a median of 4 seconds an answer.
 
-The hand-written questions are in `evals/cases.mjs`, the templates and symbols behind `dev` and `holdout` in `evals/templates.mjs`, and the graders in `evals/grade.mjs`. Change the tools' descriptions or the instructions, then run it again to see whether answers got better.
+The hand-written questions are in `evals/cases.mjs`, the templates and symbols behind `dev` and `holdout` in `evals/templates.mjs`, the brief set in `evals/briefCases.mjs`, and the graders in `evals/grade.mjs`. Change the tools' descriptions or the instructions, then run it again to see whether answers got better.
 
 ## Troubleshooting
 

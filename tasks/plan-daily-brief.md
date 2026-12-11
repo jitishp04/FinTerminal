@@ -150,7 +150,9 @@ The evals get a `brief` set: recorded tables with planted changes. They're grade
 **Acceptance criteria:**
 - [ ] A brief whose figures all match passes without a retry. A planted wrong zone or percentage is caught and retried. A brief still wrong after the retry is saved flagged.
 - [ ] `BRIEF` shows a flagged brief's warning (moved here from Task 5).
-- [ ] `npm run eval -- --agent claude --set brief` runs and saves a baseline (`haiku-brief`).
+- [ ] `npm run eval -- --set brief` runs and saves a baseline (`haiku-brief`).
+
+As built (#136): the check is `scripts/briefCheck.mjs`, beside the script, which can't import TypeScript; it imports `namesZone` from `evals/grade.mjs` where it is. The brief set's report is in the question and Claude has no tools, so its runs grade the same input.
 
 **Verification:**
 - tests for the check, on right and wrong briefs;

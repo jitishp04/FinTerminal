@@ -7,7 +7,9 @@
 //   npm run eval -- --only dca-zone,advice --url http://localhost:3001 --model sonnet
 //   npm run eval -- --set dev --limit 20
 // --set picks the questions: core (the default, twelve hand-written ones), or dev or holdout, generated from templates
-// across many symbols (see cases.mjs). --limit runs a sample of them, the same one each time.
+// across many symbols (see cases.mjs). --limit runs a sample of them, the same one each time. --set brief asks for the
+// daily brief instead, with scripts/brief-prompt.json, from recorded reports in the question and no tools
+// (briefCases.mjs), so it needs no FinTerminal running.
 // --model picks the Claude model (Haiku by default, the cheapest, which passes every case). --repeat N asks each case
 // N times, to show which cases pass only sometimes.
 // Each run is saved to evals/results/ with what it was (commit, prompt and tools fingerprints, model, date), for
@@ -90,19 +92,20 @@ const ID_WIDTH = Math.max(16, ...cases.map(({ id }) => id.length));
 
 // What this run is, for comparing it with another: this checkout's commit and prompt (the server at --url may run
 // other code: commit first when trying a change), and the tools Claude sees, as the server lists them.
-const promptFile = await readFile(new URL("./agent-prompt.json", import.meta.url), "utf8");
+const BRIEF = options.set === "brief";
+const promptFile = await readFile(new URL(BRIEF ? "../scripts/brief-prompt.json" : "./agent-prompt.json", import.meta.url), "utf8");
 const describe = ({ commit, dirty, prompt, tools }) =>
   `commit ${commit ?? "unknown"}${dirty ? " (uncommitted changes)" : ""} · prompt ${prompt} · tools ${tools ?? "unknown"}${REPEAT > 1 ? ` · each case asked ${REPEAT} times` : ""}`;
 
-const tools = await mcpTools();
-console.log(`${cases.length} ${options.set} cases (${countBy(cases)}) for Claude (${MODEL}) at ${ENDPOINT} (tools: ${tools.map(({ name }) => name).join(", ")})`);
-const place = await claudeFolder(ENDPOINT, "finterminal-eval-");
+const tools = BRIEF ? [] : await mcpTools();
+console.log(`${cases.length} ${options.set} cases (${countBy(cases)}) for Claude (${MODEL}) ${BRIEF ? "with no tools" : `at ${ENDPOINT} (tools: ${tools.map(({ name }) => name).join(", ")})`}`);
+const place = await claudeFolder(BRIEF ? null : ENDPOINT, "finterminal-eval-");
 const today = new Date().toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
 const prompt = JSON.parse(promptFile).join("\n").replace("{today}", today);
 const EXPERIMENT = {
   ...gitState(fileURLToPath(new URL("..", import.meta.url))),
   prompt: hashOf(promptFile),
-  tools: toolsHash(tools),
+  tools: BRIEF ? "none" : toolsHash(tools),
   repeat: REPEAT,
   date: new Date().toISOString(),
 };

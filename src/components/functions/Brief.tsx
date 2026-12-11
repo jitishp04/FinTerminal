@@ -105,6 +105,8 @@ function markdownComponents(symbols: Set<string>, onOpen: (command: Command) => 
       </a>
     ),
     hr: () => <hr className="my-3 border-border" />,
+    // Only the figure check writes one, above a brief whose figures still don't match the day's report.
+    blockquote: ({ children }) => <blockquote className="my-2 border-l-2 border-down bg-down/10 py-1 pr-2 pl-2 text-down [&_strong]:text-down">{children}</blockquote>,
     em: ({ children }) => <em className="text-muted">{children}</em>,
     strong: ({ children }) => <strong className="font-semibold text-foreground">{children}</strong>,
     // One line a row, scrolling sideways in a narrow panel, as the app's other tables do. The last column wraps: it's

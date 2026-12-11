@@ -4,9 +4,11 @@
 // - core: twelve hand-written questions, the default, a quick check in about a minute;
 // - dev and holdout: generated from templates.mjs across many symbols and wordings. Tune on dev only; holdout shows
 //   whether a change generalises.
+// A fourth set, brief, grades the daily brief's writing from recorded reports instead (briefCases.mjs).
+import { BRIEF_CASES } from "./briefCases.mjs";
 import { caseOf, generate, SYMBOLS } from "./templates.mjs";
 
-export const SETS = ["core", "dev", "holdout"];
+export const SETS = ["core", "dev", "holdout", "brief"];
 
 /** A hand-written case, graded as its template grades `tickers`. `yesNo` when the question asks to start with yes or no. */
 const core = (id, template, tickers, question, { yesNo } = {}) => ({
@@ -52,7 +54,7 @@ function hash(text) {
  */
 export function select(set = "core", { only, limit } = {}) {
   if (!SETS.includes(set)) throw new Error(`--set is one of ${SETS.join(", ")}, not ${set}.`);
-  const all = set === "core" ? CASES : generate().filter((each) => each.set === set);
+  const all = set === "core" ? CASES : set === "brief" ? BRIEF_CASES : generate().filter((each) => each.set === set);
   let cases = only ? all.filter(({ id }) => only.includes(id)) : all;
   if (cases.length === 0) throw new Error(`No ${set} cases match --only ${only.join(",")}. Some are: ${all.slice(0, 8).map(({ id }) => id).join(", ")}.`);
   if (limit !== undefined) {

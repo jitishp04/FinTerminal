@@ -114,8 +114,8 @@ describe("renderBaselines", () => {
   it("tabulates each baseline's score per category, times and what it was", () => {
     const markdown = renderBaselines([slim(run("holdout", [true, false, true, true]), "qwen3.5-2b-holdout"), slim({ ...run("dev", [true, true]), repeat: 3 }, "qwen3.5-2b-dev")]);
     expect(markdown).toContain("# Eval baselines");
-    expect(markdown).toContain("| `qwen3.5-2b-dev` | dev | qwen3.5:2b | 3 times | **2/2 (100%)** | 1/1 (100%) | 1/1 (100%) | – | – | – | 1.0 s | 2.0 s |");
-    expect(markdown).toContain("| `qwen3.5-2b-holdout` | holdout | qwen3.5:2b | once | **3/4 (75%)** | 2/2 (100%) | 1/2 (50%) | – | – | – | 2.0 s | 4.0 s |");
+    expect(markdown).toContain("| `qwen3.5-2b-dev` | dev | qwen3.5:2b | 3 times | **2/2 (100%)** | 1/1 (100%) | 1/1 (100%) | – | – | – | – | 1.0 s | 2.0 s |");
+    expect(markdown).toContain("| `qwen3.5-2b-holdout` | holdout | qwen3.5:2b | once | **3/4 (75%)** | 2/2 (100%) | 1/2 (50%) | – | – | – | – | 2.0 s | 4.0 s |");
     expect(markdown).toContain("| `qwen3.5-2b-holdout` | local | 619f576 | 554824fd6ecb | ce432e0b8711 | 2026-12-10 20:00 |");
     // dev sorts before holdout.
     expect(markdown.indexOf("`qwen3.5-2b-dev` | dev")).toBeLessThan(markdown.indexOf("`qwen3.5-2b-holdout` | holdout"));

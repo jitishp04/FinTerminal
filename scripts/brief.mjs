@@ -1,0 +1,171 @@
+// `npm run brief`: today's brief of your watchlist, written by Claude Code headless (evals/claude.mjs) on your
+// subscription, with only FinTerminal's MCP tools and the prompt in scripts/brief-prompt.json. Claude calls
+// watchlist_report, which saves the day's table; this saves Claude's Markdown beside it, as briefs/YYYY-MM-DD.md, under
+// a footer written here: the data's dates, the model, the prompt's fingerprint and "Not investment advice."
+// FinTerminal must be running, with a watchlist saved.
+//   npm run brief
+//   npm run brief -- --url http://localhost:3001 --model sonnet
+//   npm run brief -- --schedule 11:00     weekdays at 11:00, from Windows Task Scheduler: run it in your own terminal
+//   npm run brief -- --unschedule
+// The model is --model, else BRIEF_MODEL from the environment or .env.local, else haiku. The data folder is the app's:
+// FINTERMINAL_DATA, else ~/.finterminal. Each run adds a line to brief.log there, so a scheduled run can be checked.
+import { spawnSync } from "node:child_process";
+import { appendFile, mkdir, readFile, writeFile } from "node:fs/promises";
+import { homedir } from "node:os";
+import { dirname, join } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { parseArgs } from "node:util";
+import { askClaude, claudeFolder, signedOut } from "../evals/claude.mjs";
+import { hashOf } from "../evals/experiment.mjs";
+
+const QUESTION = "Write today's brief.";
+const TASK = "FinTerminal brief";
+/** How long a scheduled run waits for FinTerminal, which may still be starting after the PC wakes or signs in. */
+const SCHEDULED_WAIT = 180;
+
+/** A run that can't go on, with what to do. Nothing has been saved. */
+export class BriefError extends Error {}
+
+/** `name` from the environment, else from .env.local's `NAME=value` line, without quotes; undefined if neither has it. */
+export function setting(name, envText, env = process.env) {
+  if (env[name]) return env[name];
+  const value = envText.split(/\r?\n/).flatMap((line) => line.match(new RegExp(`^\\s*${name}\\s*=(.*)$`))?.[1] ?? [])[0];
+  return value?.trim().replace(/^(["'])(.*)\1$/, "$2") || undefined;
+}
+
+/** The brief's last line: what its data is from, who wrote it, with which prompt, and that it isn't advice. */
+export function footer(report, { model, seconds, prompt }) {
+  const latest = (pick) => report.rows.map(pick).filter(Boolean).sort().at(-1);
+  const [week, asOf] = [latest((row) => row.thesis?.week), latest((row) => row.dca?.asOf)];
+  const data = [
+    week && `weekly closes to the week of ${week}`,
+    asOf && `DCA zones as of ${asOf}`,
+    report.comparedWith ? `changes since ${report.comparedWith}` : "the first day saved, so no changes yet",
+  ].filter(Boolean);
+  return `*Data: ${data.join(", ")}. Prices may be delayed. Written by ${model} in ${seconds} s, from brief prompt ${prompt}. Not investment advice.*`;
+}
+
+/** The watchlist FinTerminal keeps, asking again every 10 s for up to `wait` seconds while it doesn't answer. */
+async function readWatchlist(url, { fetch, wait, sleep }) {
+  for (let waited = 0; ; waited += 10) {
+    try {
+      const response = await fetch(new URL("/api/watchlist", url));
+      if (response.ok) return await response.json();
+    } catch {
+      // Not answering yet.
+    }
+    if (waited >= wait) break;
+    await sleep(10_000);
+  }
+  throw new BriefError(`FinTerminal isn't answering at ${url}. Start it (npm run service start, or npm run dev), or point at it with --url.`);
+}
+
+/**
+ * Writes today's brief: checks that FinTerminal answers and has a watchlist, asks Claude, and saves the brief beside the
+ * day's table. Resolves to the file and the seconds it took. Throws a BriefError saying what to do, and saves nothing,
+ * if FinTerminal isn't running, the watchlist is empty, Claude Code is signed out, or Claude didn't read the report.
+ */
+export async function writeBrief({ url, model, dataDir, promptFile, ask, fetch = globalThis.fetch, wait = 0, sleep, now = Date.now }) {
+  const started = now();
+  const watchlist = await readWatchlist(url, { fetch, wait, sleep: sleep ?? ((ms) => new Promise((resolve) => setTimeout(resolve, ms))) });
+  if (!watchlist.saved) throw new BriefError(`No watchlist is saved yet. Open W at ${url}, add your symbols, then try again.`);
+  if (watchlist.symbols.length === 0) throw new BriefError(`Your watchlist is empty. Add symbols in W at ${url}, then try again.`);
+
+  const today = new Date(started).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+  const run = await ask(QUESTION, { prompt: JSON.parse(promptFile).join("\n").replace("{today}", today), model });
+  const signIn = signedOut(run);
+  if (signIn) throw new BriefError(signIn);
+  if (run.failed) throw new BriefError(`Claude Code failed: ${run.failed}`);
+  const report = run.calls.findLast(({ name, input, isError }) => name === "watchlist_report" && !isError && input.symbols === undefined)?.output;
+  if (typeof report !== "object" || report === null || typeof report.date !== "string" || !Array.isArray(report.rows)) {
+    const calls = run.calls.map(({ name }) => name).join(", ") || "none";
+    throw new BriefError(`Claude didn't read the watchlist's report (its calls: ${calls}), so no brief was saved. Try again.`);
+  }
+  const text = run.answer.trim();
+  if (!text) throw new BriefError("Claude's brief was empty, so none was saved. Try again.");
+
+  const seconds = Math.round((now() - started) / 1000);
+  const file = join(dataDir, "briefs", `${report.date}.md`);
+  await mkdir(dirname(file), { recursive: true });
+  await writeFile(file, `${text}\n\n---\n\n${footer(report, { model: run.model ?? model, seconds, prompt: hashOf(promptFile) })}\n`);
+  return { file, seconds };
+}
+
+/** Runs PowerShell, encoded so no quoting is lost; returns its output, or throws with its error. */
+function powershell(script) {
+  const encoded = Buffer.from(script, "utf16le").toString("base64");
+  const result = spawnSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-EncodedCommand", encoded], { encoding: "utf8", windowsHide: true });
+  if (result.status !== 0) throw new BriefError((result.stderr || result.stdout || "PowerShell failed").trim());
+  return result.stdout ?? "";
+}
+
+/**
+ * The PowerShell that registers the weekday task in Windows Task Scheduler, replacing any earlier one. It runs this
+ * script with `node`, under conhost --headless so no window opens, as the background server runs.
+ */
+export function scheduleScript(time, { repo, node, systemRoot = "C:\\Windows" }) {
+  if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) throw new BriefError(`--schedule takes a time as HH:MM, e.g. 11:00, not ${time}.`);
+  const conhost = join(systemRoot, "System32", "conhost.exe");
+  const args = `--headless "${node}" "${join(repo, "scripts", "brief.mjs")}" --wait ${SCHEDULED_WAIT}`;
+  const quote = (text) => `'${text.replaceAll("'", "''")}'`;
+  return [
+    `$action = New-ScheduledTaskAction -Execute ${quote(conhost)} -Argument ${quote(args)} -WorkingDirectory ${quote(repo)}`,
+    `$trigger = New-ScheduledTaskTrigger -Weekly -DaysOfWeek Monday,Tuesday,Wednesday,Thursday,Friday -At ${quote(time)}`,
+    // As local time with no zone, so it stays at that hour after the clocks change, rather than at that UTC time.
+    `$trigger.StartBoundary = (Get-Date ${quote(time)}).ToString("yyyy-MM-dd'T'HH:mm:ss")`,
+    // Woken for it, run late after a missed time (the PC was off), and stopped if it ever hangs.
+    "$settings = New-ScheduledTaskSettingsSet -WakeToRun -StartWhenAvailable -ExecutionTimeLimit (New-TimeSpan -Minutes 20)",
+    `Register-ScheduledTask -TaskName ${quote(TASK)} -Action $action -Trigger $trigger -Settings $settings -Force | Out-Null`,
+  ].join("\n");
+}
+
+function schedule(time, repo) {
+  if (process.platform !== "win32") throw new BriefError("--schedule uses Windows Task Scheduler. Elsewhere, run npm run brief from cron or launchd.");
+  powershell(scheduleScript(time, { repo, node: process.execPath, systemRoot: process.env.SystemRoot }));
+  return `Scheduled: "${TASK}" writes the brief on weekdays at ${time}, from ${repo}. The PC must be on or asleep, with you signed in. Each run adds a line to brief.log in the data folder.`;
+}
+
+function unschedule() {
+  if (process.platform !== "win32") throw new BriefError("--unschedule uses Windows Task Scheduler.");
+  powershell(`Unregister-ScheduledTask -TaskName '${TASK}' -Confirm:$false -ErrorAction SilentlyContinue`);
+  return `Removed the "${TASK}" task, if there was one.`;
+}
+
+async function main() {
+  const { values } = parseArgs({
+    options: {
+      url: { type: "string", default: "http://localhost:3000" },
+      model: { type: "string" },
+      wait: { type: "string", default: "0" },
+      schedule: { type: "string" },
+      unschedule: { type: "boolean" },
+    },
+  });
+  const repo = fileURLToPath(new URL("..", import.meta.url));
+  const envText = await readFile(join(repo, ".env.local"), "utf8").catch(() => "");
+  const dataDir = setting("FINTERMINAL_DATA", envText) ?? join(homedir(), ".finterminal");
+  const log = (line) => mkdir(dataDir, { recursive: true }).then(() => appendFile(join(dataDir, "brief.log"), `${new Date().toLocaleString("sv-SE")} ${line}\n`));
+  try {
+    if (values.schedule !== undefined) return console.log(schedule(values.schedule, repo));
+    if (values.unschedule) return console.log(unschedule());
+    const wait = Number(values.wait);
+    if (!Number.isInteger(wait) || wait < 0) throw new BriefError(`--wait is seconds, 0 or more, not ${values.wait}.`);
+    const model = values.model ?? setting("BRIEF_MODEL", envText) ?? "haiku";
+    const promptFile = await readFile(new URL("./brief-prompt.json", import.meta.url), "utf8");
+    const place = await claudeFolder(new URL("/api/mcp", values.url).href, "finterminal-brief-");
+    try {
+      const { file, seconds } = await writeBrief({ url: values.url, model, dataDir, promptFile, wait, ask: (question, options) => askClaude(question, place, options) });
+      console.log(`Saved today's brief to ${file} in ${seconds} s.`);
+      await log(`saved ${file} in ${seconds} s with ${model}`);
+    } finally {
+      await place.remove();
+    }
+  } catch (error) {
+    const message = error instanceof BriefError ? error.message : `The brief failed: ${error.message}`;
+    console.error(message);
+    if (values.schedule === undefined && !values.unschedule) await log(`failed: ${message}`).catch(() => {});
+    process.exitCode = 1;
+  }
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) await main();

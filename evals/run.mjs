@@ -6,7 +6,7 @@
 //   npm run eval
 //   npm run eval -- --only dca-zone,advice --url http://localhost:3001 --model sonnet
 //   npm run eval -- --set dev --limit 20
-// --set picks the questions: core (the default, ten hand-written ones), or dev or holdout, generated from templates
+// --set picks the questions: core (the default, twelve hand-written ones), or dev or holdout, generated from templates
 // across many symbols (see cases.mjs). --limit runs a sample of them, the same one each time.
 // --model picks the Claude model (Haiku by default, the cheapest, which passes every case). --repeat N asks each case
 // N times, to show which cases pass only sometimes.
@@ -14,17 +14,14 @@
 // `npm run eval:compare` to put two side by side. --baseline <name> checks the run against a saved baseline (see
 // baseline.mjs): the run fails if it scores more than --margin points (5) below it, whatever cases it missed.
 //   npm run eval -- --set holdout --baseline haiku-holdout
-import { spawn } from "node:child_process";
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { check, describeCheck, loadBaseline, MARGIN } from "./baseline.mjs";
 import { select } from "./cases.mjs";
+import { askClaude, claudeFolder, signedOut } from "./claude.mjs";
 import { gitState, hashOf, toolsHash } from "./experiment.mjs";
 import { grade } from "./grade.mjs";
-import { readRun } from "./stream.mjs";
 
 const { values: options } = parseArgs({
   options: {
@@ -47,9 +44,6 @@ if (!Number.isInteger(REPEAT) || REPEAT < 1) {
 const AGENT = "claude";
 const MODEL = options.model;
 const ENDPOINT = new URL("/api/mcp", options.url).href;
-const SERVER = "finterminal";
-/** Long enough for a slow Yahoo. */
-const TIMEOUT = 5 * 60_000;
 
 /** Exits with what to do. */
 function stop(...lines) {
@@ -71,52 +65,6 @@ async function mcpTools() {
   } catch (error) {
     stop(`FinTerminal's MCP endpoint isn't answering at ${ENDPOINT}: ${error.message}.`, "Start FinTerminal, or point at one with --url http://localhost:3001.");
   }
-}
-
-/** Asks Claude one question, from `folder`, with only FinTerminal's tools. */
-function askClaude(question, folder, config, prompt) {
-  const args = [
-    "-p",
-    question,
-    "--output-format",
-    "stream-json",
-    "--verbose",
-    "--mcp-config",
-    config,
-    "--strict-mcp-config",
-    "--allowedTools",
-    `mcp__${SERVER}`,
-    "--tools",
-    "",
-    "--setting-sources",
-    "",
-    "--system-prompt",
-    prompt,
-    "--no-session-persistence",
-    "--model",
-    MODEL,
-  ];
-  return new Promise((resolve) => {
-    const child = spawn("claude", args, { cwd: folder, stdio: ["ignore", "pipe", "pipe"] });
-    let out = "";
-    let err = "";
-    child.stdout.on("data", (chunk) => (out += chunk));
-    child.stderr.on("data", (chunk) => (err += chunk));
-    const timer = setTimeout(() => child.kill(), TIMEOUT);
-    child.on("error", (error) => resolve({ answer: "", calls: [], failed: `Couldn't start Claude Code: ${error.message}` }));
-    child.on("close", () => {
-      clearTimeout(timer);
-      const events = out.split("\n").flatMap((line) => {
-        try {
-          return line.trim() ? [JSON.parse(line)] : [];
-        } catch {
-          return [];
-        }
-      });
-      const run = readRun(events);
-      resolve(run.failed && err.trim() ? { ...run, failed: `${run.failed}: ${err.trim().slice(0, 300)}` } : run);
-    });
-  });
 }
 
 let cases;
@@ -148,9 +96,7 @@ const describe = ({ commit, dirty, prompt, tools }) =>
 
 const tools = await mcpTools();
 console.log(`${cases.length} ${options.set} cases (${countBy(cases)}) for Claude (${MODEL}) at ${ENDPOINT} (tools: ${tools.map(({ name }) => name).join(", ")})`);
-const folder = await mkdtemp(join(tmpdir(), "finterminal-eval-"));
-const config = join(folder, "mcp.json");
-await writeFile(config, JSON.stringify({ mcpServers: { [SERVER]: { type: "http", url: ENDPOINT } } }));
+const place = await claudeFolder(ENDPOINT, "finterminal-eval-");
 const today = new Date().toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
 const prompt = JSON.parse(promptFile).join("\n").replace("{today}", today);
 const EXPERIMENT = {
@@ -162,10 +108,6 @@ const EXPERIMENT = {
 };
 console.log(`${describe(EXPERIMENT)}\n`);
 
-/** Why the run can't go on, from a failed answer: Claude Code signed out. */
-const halt = (run) =>
-  /authenticat|log ?in/i.test(run.failed ?? "") ? "Claude Code isn't signed in. Run `claude` in your terminal, sign in with /login, then try again." : undefined;
-
 const results = [];
 let halted;
 try {
@@ -173,11 +115,11 @@ try {
     const attempts = [];
     while (attempts.length < REPEAT && !halted) {
       const started = Date.now();
-      const run = await askClaude(testCase.question, folder, config, prompt);
+      const run = await askClaude(testCase.question, place, { prompt, model: MODEL });
       run.ms ??= Date.now() - started;
       const checks = grade(testCase, run);
       attempts.push({ pass: checks.every((check) => check.pass), checks, ...run });
-      halted = halt(run);
+      halted = signedOut(run);
     }
     const passes = attempts.filter(({ pass }) => pass).length;
     const [first] = attempts;
@@ -195,7 +137,7 @@ try {
     }
   }
 } finally {
-  await rm(folder, { recursive: true, force: true });
+  await place.remove();
 }
 
 const categories = [...new Set(results.map(({ category }) => category))];

@@ -126,7 +126,7 @@ A schedule starts it on weekdays, at the time and by the means in the open quest
 - one real run, whose brief goes in the PR, with your symbols replaced by public examples;
 - the scheduled run checked the next weekday.
 
-**Dependencies:** Tasks 2–3. **Files:** `scripts/brief.mjs` (new), `src/lib/brief-prompt.json` (new), `package.json`, tests, README. **Scope:** M.
+**Dependencies:** Tasks 2–3. **Files:** `scripts/brief.mjs` (new), `scripts/brief-prompt.json` (new; beside the script, as only it and the evals use it), `evals/claude.mjs` (new: `claude -p` shared with the evals), `package.json`, tests, README. **Scope:** M.
 
 #### Task 5 (#135): The `BRIEF` panel
 **Description:** A new function code. `BRIEF` shows the latest brief, with the earlier days a click away. It reads them through `GET /api/brief` from the data folder. Each symbol in the table links to its `THS` and `DCA` panels, as the watchlist's buttons do.
@@ -209,7 +209,7 @@ The embedding model is about 35–130 MB and downloads on first use, so ask firs
 
 **Verification:** tests for the citation check, the eval set with its new baseline, and one real brief.
 
-**Dependencies:** Tasks 6 and 8. **Files:** `src/lib/brief-prompt.json`, `src/lib/briefCheck.ts`, `evals/brief.mjs`, tests. **Scope:** S.
+**Dependencies:** Tasks 6 and 8. **Files:** `scripts/brief-prompt.json`, `src/lib/briefCheck.ts`, `evals/brief.mjs`, tests. **Scope:** S.
 
 ### Checkpoint: filings (Phase 3)
 - [ ] The README's sections on the brief and retrieval give the retrieval numbers and a real, anonymised brief.
@@ -254,11 +254,7 @@ Tasks 1 → 2 → 3 → 4 → 5 and 6 → 9 (#131 → #132 → #133 → #134 →
 | The brief reads as advice | Medium | The prompt keeps to the tools and filings, the eval set grades "no advice", and every brief ends "Not investment advice." |
 
 ## Open questions
-- **Time and market:** 15:00 your time, before the US open? Or 08:45, before Stockholm's? THS uses weekly closes and DCA monthly zones, so before the open gives the same table as just after it.
-- **What starts it:**
-  - **A Claude app scheduled task:** simplest, with a notification when it's done, but it needs the app open.
-  - **Windows Task Scheduler:** runs with the app closed, but you set it up in your own terminal, as with `npm run service install`.
-- **The model for the brief:** Haiku, the cheapest, or Sonnet, for better writing at more usage.
+- ~~**Time, what starts it, and the model**~~ — answered 11 December 2026 (#134): 11:00 on weekdays, Windows Task Scheduler, Haiku (`BRIEF_MODEL` to change it).
 - **Phone access:**
   - Task 10's cloud brief is readable in the Claude app.
   - Locally, the brief is in `BRIEF` on this PC.

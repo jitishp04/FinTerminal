@@ -1,0 +1,131 @@
+import { mkdtemp, readdir, readFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { hashOf } from "../evals/experiment.mjs";
+import { BriefError, footer, scheduleScript, setting, writeBrief } from "./brief.mjs";
+
+const PROMPT = JSON.stringify(["Brief the watchlist. Today is {today}."]);
+const URL = "http://localhost:3000";
+
+/** The report as watchlist_report gives it, cut down to what the script reads. */
+const REPORT = {
+  date: "2026-12-11",
+  comparedWith: "2026-12-10",
+  changes: [{ symbol: "KO", kind: "zone", from: "1X Add", to: "2X Buy" }],
+  rows: [
+    { symbol: "KO", thesis: { week: "2026-12-07" }, dca: { asOf: "2026-12-10" } },
+    { symbol: "EURUSD=X", thesis: { week: "2026-12-07" }, dca: { error: "EURUSD=X is a currency." } },
+  ],
+};
+const BRIEF = "# Brief for 2026-12-11\n\n| Symbol | DCA zone |\n|---|---|\n| KO | 2X Buy |";
+const reportCall = (output = REPORT, input = {}) => ({ name: "watchlist_report", input, output, isError: false });
+const answered = (answer = BRIEF, calls = [reportCall()]) => ({ model: "claude-haiku-5-5", answer, calls });
+const serving = (watchlist = { symbols: ["KO", "EURUSD=X"], saved: true }) => vi.fn(async () => new Response(JSON.stringify(watchlist)));
+
+let dataDir;
+beforeEach(async () => (dataDir = await mkdtemp(join(tmpdir(), "finterminal-brief-test-"))));
+afterEach(() => rm(dataDir, { recursive: true, force: true }));
+
+const brief = (overrides) => writeBrief({ url: URL, model: "haiku", dataDir, promptFile: PROMPT, fetch: serving(), ask: vi.fn(async () => answered()), ...overrides });
+const saved = async () => readdir(join(dataDir, "briefs")).catch(() => []);
+
+describe("writeBrief", () => {
+  it("asks Claude with the prompt for today, and saves its brief as the report's day, under a footer", async () => {
+    const ask = vi.fn(async () => answered());
+    let clock = Date.UTC(2026, 11, 11, 10);
+    const { file, seconds } = await brief({ ask, now: () => (clock += 20_500) });
+    expect(ask).toHaveBeenCalledWith("Write today's brief.", { model: "haiku", prompt: expect.stringMatching(/^Brief the watchlist\. Today is Friday,? 11 December 2026\.$/) });
+    expect(file).toBe(join(dataDir, "briefs", "2026-12-11.md"));
+    expect(seconds).toBe(21);
+    expect(await readFile(file, "utf8")).toBe(
+      `${BRIEF}\n\n---\n\n*Data: weekly closes to the week of 2026-12-07, DCA zones as of 2026-12-10, changes since 2026-12-10. Prices may be delayed. ` +
+        `Written by claude-haiku-5-5 in 21 s, from brief prompt ${hashOf(PROMPT)}. Not investment advice.*\n`,
+    );
+  });
+
+  it("stops, saving nothing, when FinTerminal isn't answering", async () => {
+    const fetch = vi.fn(async () => {
+      throw new TypeError("fetch failed");
+    });
+    const ask = vi.fn();
+    await expect(brief({ fetch, ask })).rejects.toThrow(new BriefError(`FinTerminal isn't answering at ${URL}. Start it (npm run service start, or npm run dev), or point at it with --url.`));
+    expect(ask).not.toHaveBeenCalled();
+    expect(await saved()).toEqual([]);
+  });
+
+  it("waits for FinTerminal when told to, as a scheduled run does after the PC wakes", async () => {
+    const fetch = vi.fn().mockRejectedValueOnce(new TypeError("fetch failed")).mockResolvedValueOnce(new Response("starting", { status: 503 })).mockImplementation(serving());
+    const sleep = vi.fn(async () => {});
+    await brief({ fetch, sleep, wait: 30 });
+    expect(sleep).toHaveBeenCalledTimes(2);
+    expect(await saved()).toEqual(["2026-12-11.md"]);
+    await expect(brief({ fetch: vi.fn().mockRejectedValue(new TypeError("fetch failed")), sleep, wait: 30 })).rejects.toThrow("isn't answering");
+  });
+
+  it("stops before asking Claude when no watchlist is saved, or it's empty", async () => {
+    const ask = vi.fn();
+    await expect(brief({ ask, fetch: serving({ symbols: ["AAPL"], saved: false }) })).rejects.toThrow(`No watchlist is saved yet. Open W at ${URL}`);
+    await expect(brief({ ask, fetch: serving({ symbols: [], saved: true }) })).rejects.toThrow("Your watchlist is empty.");
+    expect(ask).not.toHaveBeenCalled();
+  });
+
+  it("says to sign in when Claude Code is signed out, and stops on another failure", async () => {
+    await expect(brief({ ask: async () => ({ answer: "", calls: [], failed: "Invalid API key · Please run /login" }) })).rejects.toThrow("Claude Code isn't signed in.");
+    await expect(brief({ ask: async () => ({ answer: "", calls: [], failed: "error_max_turns" }) })).rejects.toThrow("Claude Code failed: error_max_turns");
+    expect(await saved()).toEqual([]);
+  });
+
+  it("saves nothing when Claude didn't read the watchlist's report, or wrote nothing", async () => {
+    const noReport = brief({ ask: async () => answered(BRIEF, [{ name: "thesis_check", input: { symbol: "KO" }, output: {}, isError: false }]) });
+    await expect(noReport).rejects.toThrow("Claude didn't read the watchlist's report (its calls: thesis_check)");
+    await expect(brief({ ask: async () => answered(BRIEF, [reportCall(REPORT, { symbols: ["KO"] })]) })).rejects.toThrow("didn't read the watchlist's report");
+    await expect(brief({ ask: async () => answered(BRIEF, [{ ...reportCall(), isError: true, output: "The data source failed." }]) })).rejects.toThrow("didn't read");
+    await expect(brief({ ask: async () => answered("  \n") })).rejects.toThrow("Claude's brief was empty");
+    expect(await saved()).toEqual([]);
+  });
+});
+
+describe("footer", () => {
+  it("says when there's nothing to compare yet, and leaves out dates no row has", () => {
+    const first = { ...REPORT, comparedWith: null, rows: [{ symbol: "X", thesis: { error: "No data for X" }, dca: { error: "No data for X" } }] };
+    expect(footer(first, { model: "m", seconds: 3, prompt: "p" })).toBe(
+      "*Data: the first day saved, so no changes yet. Prices may be delayed. Written by m in 3 s, from brief prompt p. Not investment advice.*",
+    );
+  });
+});
+
+describe("setting", () => {
+  const ENV_LOCAL = "# keys\nFRED_API_KEY=abc\nBRIEF_MODEL=\"sonnet\"\n  FINTERMINAL_DATA = D:/data\nEMPTY=\n";
+
+  it("takes the environment first, then .env.local's line, without quotes", () => {
+    expect(setting("BRIEF_MODEL", ENV_LOCAL, {})).toBe("sonnet");
+    expect(setting("BRIEF_MODEL", ENV_LOCAL, { BRIEF_MODEL: "opus" })).toBe("opus");
+    expect(setting("FINTERMINAL_DATA", ENV_LOCAL, {})).toBe("D:/data");
+  });
+
+  it("is undefined when neither has it, or it's empty", () => {
+    expect(setting("MISSING", ENV_LOCAL, {})).toBeUndefined();
+    expect(setting("EMPTY", ENV_LOCAL, {})).toBeUndefined();
+  });
+});
+
+describe("scheduleScript", () => {
+  const where = { repo: "C:\\Users\\o'brien\\FinTerminal", node: "C:\\Program Files\\nodejs\\node.exe", systemRoot: "C:\\Windows" };
+
+  it("runs this script headless on weekdays at the time, waiting for FinTerminal, woken for it and caught up if missed", () => {
+    const script = scheduleScript("11:00", where);
+    expect(script).toContain("-Execute 'C:\\Windows\\System32\\conhost.exe'");
+    expect(script).toContain(`-Argument '--headless "C:\\Program Files\\nodejs\\node.exe" "C:\\Users\\o''brien\\FinTerminal\\scripts\\brief.mjs" --wait 180'`);
+    expect(script).toContain("-WorkingDirectory 'C:\\Users\\o''brien\\FinTerminal'");
+    expect(script).toContain("-DaysOfWeek Monday,Tuesday,Wednesday,Thursday,Friday -At '11:00'");
+    expect(script).toContain(`$trigger.StartBoundary = (Get-Date '11:00').ToString("yyyy-MM-dd'T'HH:mm:ss")`);
+    expect(script).toContain("-WakeToRun -StartWhenAvailable");
+    expect(script).toContain("Register-ScheduledTask -TaskName 'FinTerminal brief'");
+  });
+
+  it("wants a time as HH:MM", () => {
+    for (const time of ["11", "9:00", "24:00", "11:60", "11am"]) expect(() => scheduleScript(time, where)).toThrow("--schedule takes a time as HH:MM");
+    expect(() => scheduleScript("09:05", where)).not.toThrow();
+  });
+});

@@ -153,10 +153,10 @@ Haiku writes it unless `--model` or `BRIEF_MODEL` in `.env.local` says otherwise
 To have it written every weekday, run this once in your own terminal, such as PowerShell. From inside an app like Claude's, Windows may keep the change private to that app.
 
 ```bash
-npm run brief -- --schedule 11:00
+npm run brief:schedule 11:00
 ```
 
-That adds a "FinTerminal brief" task to Windows Task Scheduler, Monday to Friday at 11:00 your time. It runs with no window, wakes the PC from sleep for it, and runs late if the PC was off. It waits up to 3 minutes for FinTerminal to answer, as the background server may still be starting. You need to be signed in to Windows. `npm run brief -- --unschedule` removes it. `brief.log` says how each run went.
+That adds a "FinTerminal brief" task to Windows Task Scheduler, Monday to Friday at 11:00 your time. It runs with no window, wakes the PC from sleep for it, and runs late if the PC was off. It waits up to 3 minutes for FinTerminal to answer, as the background server may still be starting. You need to be signed in to Windows. `npm run brief:unschedule` removes it. `brief.log` says how each run went.
 
 The tools only read. FinTerminal listens only on 127.0.0.1, the background server and `npm run dev` alike, so other devices can't reach it. The endpoint turns away web pages from other sites, and from other ports of this PC.
 
@@ -235,6 +235,7 @@ Panels show the message in the first column. Fuller errors appear in the termina
 | Coinbase shows `DOWN`, and the terminal says `Coinbase's stream failed before it opened` | The live crypto stream can't reach Coinbase. It retries the same way, and crypto prices refresh every 10 seconds meanwhile. Check that your network lets through `ws-feed.exchange.coinbase.com`. |
 | `npm run brief` says `Claude Code isn't signed in.` | Run `claude` in your terminal and sign in with `/login`. The brief uses your subscription. |
 | A scheduled brief didn't appear | `~/.finterminal/brief.log` has a line for each run. No line for that day means the task didn't start: check "FinTerminal brief" in Task Scheduler, and that you were signed in to Windows. |
+| In PowerShell, `npm warn Unknown cli config "--…"`, and the command ignores its options | Windows PowerShell drops the bare `--` in `npm run eval -- --set dev`, so npm takes the options as its own. Quote it, `npm run eval '--' --set dev`, or type `npm.cmd` for `npm`. |
 | `Can't reach the FinTerminal server.` | The server has stopped. Start `npm run dev` again, or `npm run service start`. If the background one won't stay up, the end of `%LOCALAPPDATA%\FinTerminal\server.log` says why. |
 | Something is failing that shouldn't be | Check whether `FAIL_SOURCES` is set in `.env.local`. See below. |
 | `is not a function` in the terminal, or old behavior after switching git branches | The dev server is holding old code. Restart `npm run dev`. |

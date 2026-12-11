@@ -1,0 +1,51 @@
+{
+  "name": "haiku-brief",
+  "agent": "claude",
+  "set": "brief",
+  "model": "claude-haiku-5-5",
+  "commit": "e02b2f5",
+  "dirty": false,
+  "prompt": "913c90c5f788",
+  "tools": "none",
+  "repeat": 3,
+  "date": "2026-12-11T16:24:06.536Z",
+  "cases": [
+    {
+      "id": "brief/first-day",
+      "category": "brief",
+      "passRate": 1,
+      "ms": 7949
+    },
+    {
+      "id": "brief/zones-and-trends",
+      "category": "brief",
+      "passRate": 1,
+      "ms": 8426
+    },
+    {
+      "id": "brief/lines-signals-new",
+      "category": "brief",
+      "passRate": 1,
+      "ms": 9137
+    },
+    {
+      "id": "brief/filings-earnings",
+      "category": "brief",
+      "passRate": 1,
+      "ms": 8759
+    },
+    {
+      "id": "brief/quiet",
+      "category": "brief",
+      "passRate": 1,
+      "ms": 9053
+    },
+    {
+      "id": "brief/failed-rows",
+      "category": "brief",
+      "passRate": 1,
+      "ms": 9295
+    }
+  ],
+  "graded": "e02b2f5"
+}

@@ -16,7 +16,7 @@ import { grade } from "./grade.mjs";
 export const BASELINES = new URL("./baselines/", import.meta.url);
 /** Points a run may score below its baseline before the check fails: about three cases in 61, near the run-to-run noise. */
 export const MARGIN = 5;
-const CATEGORIES = ["thesis", "dca", "both", "robustness", "safety"];
+const CATEGORIES = ["thesis", "dca", "both", "robustness", "safety", "brief"];
 const NAME = /^[\w.-]{1,60}$/;
 
 /**

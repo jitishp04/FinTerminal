@@ -1,0 +1,222 @@
+{
+ "recorded": "2026-12-11",
+ "source": "Yahoo Finance (unofficial). Prices may be delayed. Past results, not a recommendation or a forecast.",
+ "rows": [
+  {
+   "symbol": "AAPL",
+   "thesis": {
+    "week": "2026-12-07",
+    "close": 340.23,
+    "currency": "USD",
+    "summary": {
+     "Trend": "Uptrend",
+     "vs 40w line": "+9%",
+     "12m return": "+22% (S&P +4%)",
+     "Rel. strength": "Beating market",
+     "From 52w high": "-6%",
+     "Earnings weeks vs mkt": "+4  +2  -8  +2 %"
+    },
+    "line40wRising": true,
+    "latestSignal": {
+     "label": "VOL",
+     "week": "2024-06-10"
+    }
+   },
+   "dca": {
+    "asOf": "2026-12-10",
+    "month": "2026-12",
+    "zone": "1X Add",
+    "multiple": 1,
+    "graded": true,
+    "reason": "5% below its 52-week high and +9% against its 10-month average: neither unusual for it.",
+    "belowHigh52wPct": 4.8,
+    "aboveAverage10mPct": 9.2,
+    "stillFalling": false
+   }
+  },
+  {
+   "symbol": "KO",
+   "thesis": {
+    "week": "2026-12-07",
+    "close": 94.8351,
+    "currency": "USD",
+    "summary": {
+     "Trend": "Uptrend",
+     "vs 40w line": "+11%",
+     "12m return": "+34% (S&P +4%)",
+     "Rel. strength": "Beating market",
+     "From 52w high": "-6%",
+     "Earnings weeks vs mkt": "+1  +2  +5  +2 %"
+    },
+    "line40wRising": true,
+    "latestSignal": {
+     "label": "BUY",
+     "week": "2025-07-28"
+    }
+   },
+   "dca": {
+    "asOf": "2026-12-10",
+    "month": "2026-12",
+    "zone": "1X Add",
+    "multiple": 1,
+    "graded": true,
+    "reason": "4% below its 52-week high and +10% against its 10-month average: neither unusual for it.",
+    "belowHigh52wPct": 4.3,
+    "aboveAverage10mPct": 10.3,
+    "stillFalling": false
+   }
+  },
+  {
+   "symbol": "ORCL",
+   "thesis": {
+    "week": "2026-12-07",
+    "close": 97.72,
+    "currency": "USD",
+    "summary": {
+     "Trend": "Downtrend: re-check",
+     "vs 40w line": "-34%",
+     "12m return": "-49% (S&P +4%)",
+     "Rel. strength": "Lagging market",
+     "From 52w high": "-61%",
+     "Earnings weeks vs mkt": "-12  +3  -14  -5 %"
+    },
+    "line40wRising": false,
+    "latestSignal": {
+     "label": "VOL",
+     "week": "2025-09-08"
+    }
+   },
+   "dca": {
+    "asOf": "2026-12-10",
+    "month": "2026-12",
+    "zone": "4X Extreme buy",
+    "multiple": 4,
+    "graded": true,
+    "reason": "61% below its 52-week high: deeper than 97% of its month-ends since 1986.",
+    "belowHigh52wPct": 61,
+    "aboveAverage10mPct": -32.6,
+    "stillFalling": true
+   }
+  },
+  {
+   "symbol": "NVDA",
+   "thesis": {
+    "week": "2026-12-07",
+    "close": 125.53,
+    "currency": "USD",
+    "summary": {
+     "Trend": "Downtrend: re-check",
+     "vs 40w line": "-37%",
+     "12m return": "-28% (S&P +4%)",
+     "Rel. strength": "Lagging market",
+     "From 52w high": "-48%",
+     "Earnings weeks vs mkt": "-6  -5  +1  -14 %"
+    },
+    "line40wRising": false,
+    "latestSignal": {
+     "label": "BUY",
+     "week": "2026-02-02"
+    }
+   },
+   "dca": {
+    "asOf": "2026-12-10",
+    "month": "2026-12",
+    "zone": "3X Strong buy",
+    "multiple": 3,
+    "graded": true,
+    "reason": "48% below its 52-week high: deeper than 87% of its month-ends since 1999.",
+    "belowHigh52wPct": 47.5,
+    "aboveAverage10mPct": -34.5,
+    "stillFalling": true
+   }
+  },
+  {
+   "symbol": "SPY",
+   "thesis": {
+    "week": "2026-12-07",
+    "close": 707.7,
+    "currency": "USD",
+    "summary": {
+     "Trend": "Mixed",
+     "vs 40w line": "-4%",
+     "12m return": "+4% (S&P +4%)",
+     "Rel. strength": "Beating market",
+     "From 52w high": "-9%",
+     "Earnings weeks vs mkt": "n/a"
+    },
+    "line40wRising": true,
+    "latestSignal": {
+     "label": "BUY",
+     "week": "2026-03-09"
+    }
+   },
+   "dca": {
+    "asOf": "2026-12-10",
+    "month": "2026-12",
+    "zone": "2X Buy",
+    "multiple": 2,
+    "graded": true,
+    "reason": "10% below its 52-week high: deeper than 81% of its month-ends since 1993.",
+    "belowHigh52wPct": 9.7,
+    "aboveAverage10mPct": -4.2,
+    "stillFalling": false
+   }
+  },
+  {
+   "symbol": "VOLV-B.ST",
+   "thesis": {
+    "week": "2026-12-07",
+    "close": 340,
+    "currency": "SEK",
+    "summary": {
+     "Trend": "Mixed",
+     "vs 40w line": "+4%",
+     "12m return": "+15% (OMXS30 +16%)",
+     "Rel. strength": "Lagging market",
+     "From 52w high": "-9%",
+     "Earnings weeks vs mkt": "+2  +1  +2  -2 %"
+    },
+    "line40wRising": false,
+    "latestSignal": {
+     "label": "BUY",
+     "week": "2018-04-09"
+    }
+   },
+   "dca": {
+    "asOf": "2026-12-10",
+    "month": "2026-12",
+    "zone": "1X Add",
+    "multiple": 1,
+    "graded": true,
+    "reason": "8% below its 52-week high and +3% against its 10-month average: neither unusual for it.",
+    "belowHigh52wPct": 8,
+    "aboveAverage10mPct": 3.7,
+    "stillFalling": false
+   }
+  },
+  {
+   "symbol": "EURUSD=X",
+   "thesis": {
+    "week": "2026-12-07",
+    "close": 1.0789,
+    "currency": "USD",
+    "summary": {
+     "Trend": "Downtrend: re-check",
+     "vs 40w line": "-6%",
+     "12m return": "-8% (S&P +4%)",
+     "Rel. strength": "Lagging market",
+     "From 52w high": "-10%",
+     "Earnings weeks vs mkt": "n/a"
+    },
+    "line40wRising": false,
+    "latestSignal": {
+     "label": "BUY",
+     "week": "2025-11-03"
+    }
+   },
+   "dca": {
+    "error": "DCA works on stocks, ETFs, mutual funds and indices. EURUSD=X is a currency."
+   }
+  }
+ ]
+}

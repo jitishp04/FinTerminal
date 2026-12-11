@@ -11,11 +11,14 @@ const SERVER = "finterminal";
 /** Long enough for a slow Yahoo. */
 const TIMEOUT = 5 * 60_000;
 
-/** An empty folder with an MCP config for FinTerminal at `endpoint`, for askClaude. `remove` deletes it. */
+/**
+ * An empty folder with an MCP config for FinTerminal at `endpoint`, for askClaude: with no endpoint, Claude has no
+ * tools at all. `remove` deletes it.
+ */
 export async function claudeFolder(endpoint, name = "finterminal-claude-") {
   const folder = await mkdtemp(join(tmpdir(), name));
   const config = join(folder, "mcp.json");
-  await writeFile(config, JSON.stringify({ mcpServers: { [SERVER]: { type: "http", url: endpoint } } }));
+  await writeFile(config, JSON.stringify({ mcpServers: endpoint ? { [SERVER]: { type: "http", url: endpoint } } : {} }));
   return { folder, config, remove: () => rm(folder, { recursive: true, force: true }) };
 }
 

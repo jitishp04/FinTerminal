@@ -2,6 +2,8 @@
 // subscription, with only FinTerminal's MCP tools and the prompt in scripts/brief-prompt.json. Claude calls
 // watchlist_report, which saves the day's table; this saves Claude's Markdown beside it, as briefs/YYYY-MM-DD.md, under
 // a footer written here: the data's dates, the model, the prompt's fingerprint and "Not investment advice."
+// Before saving, it checks the brief's figures against the report (briefCheck.mjs). If any don't match, Claude writes it
+// again, told which; if they still don't, the brief is saved with a warning at the top naming each one.
 // FinTerminal must be running, with a watchlist saved.
 //   npm run brief
 //   npm run brief -- --url http://localhost:3001 --model sonnet
@@ -18,6 +20,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 import { askClaude, claudeFolder, signedOut } from "../evals/claude.mjs";
 import { hashOf } from "../evals/experiment.mjs";
+import { checkBrief } from "./briefCheck.mjs";
 
 const QUESTION = "Write today's brief.";
 const TASK = "FinTerminal brief";
@@ -35,7 +38,7 @@ export function setting(name, envText, env = process.env) {
 }
 
 /** The brief's last line: what its data is from, who wrote it, with which prompt, and that it isn't advice. */
-export function footer(report, { model, seconds, prompt }) {
+export function footer(report, { model, seconds, prompt, retried = false }) {
   const latest = (pick) => report.rows.map(pick).filter(Boolean).sort().at(-1);
   const [week, asOf] = [latest((row) => row.thesis?.week), latest((row) => row.dca?.asOf)];
   const data = [
@@ -43,7 +46,7 @@ export function footer(report, { model, seconds, prompt }) {
     asOf && `DCA zones as of ${asOf}`,
     report.comparedWith ? `changes since ${report.comparedWith}` : "the first day saved, so no changes yet",
   ].filter(Boolean);
-  return `*Data: ${data.join(", ")}. Prices may be delayed. Written by ${model} in ${seconds} s, from brief prompt ${prompt}. Not investment advice.*`;
+  return `*Data: ${data.join(", ")}. Prices may be delayed. Written by ${model} in ${seconds} s${retried ? ", on a second try" : ""}, from brief prompt ${prompt}. Not investment advice.*`;
 }
 
 /** The watchlist FinTerminal keeps, asking again every 10 s for up to `wait` seconds while it doesn't answer. */
@@ -61,9 +64,23 @@ async function readWatchlist(url, { fetch, wait, sleep }) {
   throw new BriefError(`FinTerminal isn't answering at ${url}. Start it (npm run service start, or npm run dev), or point at it with --url.`);
 }
 
+/** What Claude is asked when its first brief had figures the report doesn't back up. */
+export const retryQuestion = (mismatches) =>
+  [
+    "Write today's brief. A first draft had figures that don't match the report:",
+    ...mismatches.map((mismatch) => `- ${mismatch}`),
+    "Call watchlist_report again, and copy every figure and zone as it gives them, on the row of the symbol they belong to.",
+    "Write the whole brief again, as the brief alone: no note about this draft.",
+  ].join("\n");
+
+/** The warning above a brief whose figures still don't match the report after a retry. BRIEF shows it as a warning. */
+export const warning = (mismatches) =>
+  ["> **Check these figures.** They don't match the day's report, even after a retry:", ...mismatches.map((mismatch) => `> - ${mismatch}`)].join("\n");
+
 /**
- * Writes today's brief: checks that FinTerminal answers and has a watchlist, asks Claude, and saves the brief beside the
- * day's table. Resolves to the file and the seconds it took. Throws a BriefError saying what to do, and saves nothing,
+ * Writes today's brief: checks that FinTerminal answers and has a watchlist, asks Claude, checks the brief's figures
+ * (asking once more if any are wrong), and saves it beside the day's table. Resolves to the file, the seconds it took,
+ * whether Claude was asked again, and the figures still wrong. Throws a BriefError saying what to do, and saves nothing,
  * if FinTerminal isn't running, the watchlist is empty, Claude Code is signed out, or Claude didn't read the report.
  */
 export async function writeBrief({ url, model, dataDir, promptFile, ask, fetch = globalThis.fetch, wait = 0, sleep, now = Date.now }) {
@@ -73,23 +90,41 @@ export async function writeBrief({ url, model, dataDir, promptFile, ask, fetch =
   if (watchlist.symbols.length === 0) throw new BriefError(`Your watchlist is empty. Add symbols in W at ${url}, then try again.`);
 
   const today = new Date(started).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
-  const run = await ask(QUESTION, { prompt: JSON.parse(promptFile).join("\n").replace("{today}", today), model });
-  const signIn = signedOut(run);
-  if (signIn) throw new BriefError(signIn);
-  if (run.failed) throw new BriefError(`Claude Code failed: ${run.failed}`);
-  const report = run.calls.findLast(({ name, input, isError }) => name === "watchlist_report" && !isError && input.symbols === undefined)?.output;
-  if (typeof report !== "object" || report === null || typeof report.date !== "string" || !Array.isArray(report.rows)) {
-    const calls = run.calls.map(({ name }) => name).join(", ") || "none";
-    throw new BriefError(`Claude didn't read the watchlist's report (its calls: ${calls}), so no brief was saved. Try again.`);
+  const prompt = JSON.parse(promptFile).join("\n").replace("{today}", today);
+  /** Claude's brief for `question`, and the report it read. */
+  async function draft(question) {
+    const run = await ask(question, { prompt, model });
+    const signIn = signedOut(run);
+    if (signIn) throw new BriefError(signIn);
+    if (run.failed) throw new BriefError(`Claude Code failed: ${run.failed}`);
+    const report = run.calls.findLast(({ name, input, isError }) => name === "watchlist_report" && !isError && input.symbols === undefined)?.output;
+    if (typeof report !== "object" || report === null || typeof report.date !== "string" || !Array.isArray(report.rows)) {
+      const calls = run.calls.map(({ name }) => name).join(", ") || "none";
+      throw new BriefError(`Claude didn't read the watchlist's report (its calls: ${calls}), so no brief was saved. Try again.`);
+    }
+    const text = run.answer.trim();
+    if (!text) throw new BriefError("Claude's brief was empty, so none was saved. Try again.");
+    return { text, report, model: run.model ?? model, mismatches: checkBrief(text, report) };
   }
-  const text = run.answer.trim();
-  if (!text) throw new BriefError("Claude's brief was empty, so none was saved. Try again.");
+
+  let brief = await draft(QUESTION);
+  const retried = brief.mismatches.length > 0;
+  if (retried) {
+    try {
+      brief = await draft(retryQuestion(brief.mismatches));
+    } catch (error) {
+      // The second try failed: the first brief is saved, with its warning.
+      if (!(error instanceof BriefError)) throw error;
+    }
+  }
 
   const seconds = Math.round((now() - started) / 1000);
+  const { text, report, mismatches } = brief;
   const file = join(dataDir, "briefs", `${report.date}.md`);
   await mkdir(dirname(file), { recursive: true });
-  await writeFile(file, `${text}\n\n---\n\n${footer(report, { model: run.model ?? model, seconds, prompt: hashOf(promptFile) })}\n`);
-  return { file, seconds };
+  const top = mismatches.length > 0 ? `${warning(mismatches)}\n\n` : "";
+  await writeFile(file, `${top}${text}\n\n---\n\n${footer(report, { model: brief.model, seconds, prompt: hashOf(promptFile), retried })}\n`);
+  return { file, seconds, retried, mismatches };
 }
 
 /** Runs PowerShell, encoded so no quoting is lost; returns its output, or throws with its error. */
@@ -164,9 +199,11 @@ async function main() {
     const promptFile = await readFile(new URL("./brief-prompt.json", import.meta.url), "utf8");
     const place = await claudeFolder(new URL("/api/mcp", values.url).href, "finterminal-brief-");
     try {
-      const { file, seconds } = await writeBrief({ url: values.url, model, dataDir, promptFile, wait, ask: (question, options) => askClaude(question, place, options) });
-      console.log(`Saved today's brief to ${file} in ${seconds} s.`);
-      await log(`saved ${file} in ${seconds} s with ${model}`);
+      const { file, seconds, retried, mismatches } = await writeBrief({ url: values.url, model, dataDir, promptFile, wait, ask: (question, options) => askClaude(question, place, options) });
+      const how = mismatches.length > 0 ? `, flagged: ${mismatches.length} figures still don't match the report` : retried ? ", after a second try fixed its figures" : "";
+      console.log(`Saved today's brief to ${file} in ${seconds} s${how}.`);
+      for (const mismatch of mismatches) console.log(`  ${mismatch}`);
+      await log(`saved ${file} in ${seconds} s with ${model}${how}`);
     } finally {
       await place.remove();
     }

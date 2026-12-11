@@ -76,16 +76,19 @@ async function call(tool: Tool, args: Record<string, unknown>) {
   return isError ? { content: [{ type: "text", text }], isError } : { content: [{ type: "text", text }] };
 }
 
+const LOCAL_NAMES = ["localhost", "127.0.0.1", "[::1]"];
+
 /**
- * Whether a request may come in from `origin` to `host`, its Host header. Claude Code sends no origin; a browser
- * always does, so this turns away web pages, including one that points its own name at this machine (DNS
- * rebinding), as MCP asks of local servers, and one on another port of this machine, like another dev server.
+ * Whether a request may come in from `origin` to `host`, its Host header. This turns away web pages, including one
+ * that points its own name at this machine (DNS rebinding), as MCP asks of local servers, and one on another port of
+ * this machine, like another dev server. Claude Code sends no origin, and nor does a browser on a GET to its own
+ * site, so then the Host header must name this machine: a rebound page's still names the page's site.
  */
 export function isLocalOrigin(origin: string | null, host: string | null): boolean {
-  if (origin === null) return true;
+  if (origin === null) return host !== null && LOCAL_NAMES.some((name) => host === name || host.startsWith(`${name}:`));
   try {
     const url = new URL(origin);
-    return ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname) && url.host === host;
+    return LOCAL_NAMES.includes(url.hostname) && url.host === host;
   } catch {
     return false;
   }

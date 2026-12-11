@@ -8,6 +8,7 @@ import { formatCompact } from "@/lib/format";
 import type { Quote } from "@/lib/types";
 import { addSymbol, browserWatchlist, parseWatchlist, removeSymbol } from "@/lib/watchlist";
 import type { SavedWatchlist } from "@/lib/watchlistFile";
+import { OpenButtons } from "./OpenButtons";
 import { QUOTE_TABLE, QuoteCells, QuotesError, useQuotes } from "./quotes";
 
 const WATCHLIST = ["watchlist"];
@@ -40,12 +41,6 @@ function useWatchlist() {
   }, [data, save]);
   return { symbols: data?.symbols, error, save: save.mutate, saveError: save.error };
 }
-
-/** The functions each row has a button for, opened as if "<SYM> <fn>" were typed. */
-const ROW_FUNCTIONS = [
-  { fn: "THS", title: "Thesis check" },
-  { fn: "DCA", title: "DCA optimizer" },
-];
 
 /** Your symbols, refreshed by one batched request. W panels share the list and the request. */
 export function Watchlist({ onOpen }: { onOpen: (command: Command) => void }) {
@@ -183,23 +178,7 @@ function Row({ symbol, quote, loading, missing, onOpen, onRemove }: RowProps) {
       <QuoteCells quote={quote} loading={loading} missing={missing} />
       <td className="hidden @md:table-cell">{quote?.volume ? formatCompact(quote.volume) : "—"}</td>
       <td className="w-px">
-        <div className="flex gap-0.5">
-          {ROW_FUNCTIONS.map(({ fn, title }) => (
-            <button
-              key={fn}
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                onOpen({ fn, symbol, args: [] });
-              }}
-              aria-label={`${title} for ${symbol}`}
-              title={`${title} for ${symbol}`}
-              className="rounded-sm border border-border px-1 text-xs text-muted hover:border-amber hover:text-amber focus-visible:outline focus-visible:outline-amber"
-            >
-              {fn}
-            </button>
-          ))}
-        </div>
+        <OpenButtons symbol={symbol} onOpen={onOpen} />
       </td>
       <td className="w-px">
         <button

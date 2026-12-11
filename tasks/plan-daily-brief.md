@@ -134,10 +134,11 @@ A schedule starts it on weekdays, at the time and by the means in the open quest
 **Acceptance criteria:**
 - [ ] `BRIEF` shows today's brief, or the latest one with its date. With none yet, it says how to make one.
 - [ ] The earlier days open, and the symbol links work.
-- [ ] A brief saved flagged, by Task 6, shows its warning.
 - [ ] The route answers this PC only.
 
-**Verification:** tests for the route and the panel. Checked in the browser: a real brief, an empty folder, a flagged brief, keyboard use.
+Showing a flagged brief's warning moved to Task 6 (#136), which defines the flag. `react-markdown` with `remark-gfm` renders the brief (#135).
+
+**Verification:** tests for the route and the panel. Checked in the browser: a real brief, an empty folder, keyboard use.
 
 **Dependencies:** Task 4. **Files:** `src/app/api/brief/route.ts` (new), `src/components/functions/Brief.tsx` (new), `src/lib/functions.ts`, `src/lib/commands.ts`, tests. **Scope:** M.
 
@@ -148,6 +149,7 @@ The evals get a `brief` set: recorded tables with planted changes. They're grade
 
 **Acceptance criteria:**
 - [ ] A brief whose figures all match passes without a retry. A planted wrong zone or percentage is caught and retried. A brief still wrong after the retry is saved flagged.
+- [ ] `BRIEF` shows a flagged brief's warning (moved here from Task 5).
 - [ ] `npm run eval -- --agent claude --set brief` runs and saves a baseline (`haiku-brief`).
 
 **Verification:**
@@ -155,7 +157,7 @@ The evals get a `brief` set: recorded tables with planted changes. They're grade
 - one real retry, provoked with a stubbed table;
 - the `brief` baseline, in `evals/BASELINES.md`.
 
-**Dependencies:** Task 4. **Files:** `src/lib/briefCheck.ts` (new), `evals/grade.mjs`, `evals/cases.mjs` or `evals/brief.mjs` (new), `scripts/brief.mjs`, tests. **Scope:** M.
+**Dependencies:** Task 4. **Files:** `src/lib/briefCheck.ts` (new), `src/components/functions/Brief.tsx`, `evals/grade.mjs`, `evals/cases.mjs` or `evals/brief.mjs` (new), `scripts/brief.mjs`, tests. **Scope:** M.
 
 ### Checkpoint: the brief (Phase 2)
 - [ ] A week of scheduled briefs, each read in `BRIEF`, none flagged wrongly.

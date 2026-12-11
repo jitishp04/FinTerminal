@@ -105,6 +105,15 @@ export const FUNCTIONS: FunctionDef[] = [
     example: "W",
   },
   {
+    code: "BRIEF",
+    title: "Daily brief",
+    description: "Claude's brief of your watchlist: the THS and DCA table, and what changed since the last day",
+    keywords: ["brief", "daily brief", "report", "summary", "morning", "changes", "claude"],
+    group: "Market",
+    symbol: "none",
+    example: "BRIEF",
+  },
+  {
     code: "WEI",
     title: "World indices",
     description: "Major stock indices around the world",

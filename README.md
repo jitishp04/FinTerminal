@@ -77,6 +77,7 @@ Type anywhere to search, then press Enter to open the result in the focused pane
 | `<SYM> THS` | Thesis check: weekly candles with the 40-week line, Bollinger Bands, relative strength, RSI and buy signals, with a summary table and Market mood |
 | `<SYM> OMON` | Options chain: calls and puts by strike for one expiration, around the price |
 | `W` | Your watchlist |
+| `BRIEF` | Your daily brief, from `npm run brief`: the latest, or an earlier day, with `THS` and `DCA` beside each symbol |
 | `WEI` | World indices |
 | `SECT` | Sector heatmap |
 | `ROT` | Sector rotation: trend and momentum against SPY |
@@ -141,7 +142,7 @@ Then ask Claude things like "Is NVDA above its 40-week line?", "Give me today's 
 - the table: each symbol's close, trend, gap to the 40-week line, 12-month return, distance from the 52-week high and DCA zone;
 - the changes since the last day saved, symbol by symbol, with filings' links and earnings coming up.
 
-The brief is saved as `~/.finterminal/briefs/YYYY-MM-DD.md`, beside that day's table. Under it, the script itself writes the data's dates, the model, the prompt's fingerprint and "Not investment advice." A brief takes 10 to 20 seconds with Haiku.
+The brief is saved as `~/.finterminal/briefs/YYYY-MM-DD.md`, beside that day's table. Under it, the script itself writes the data's dates, the model, the prompt's fingerprint and "Not investment advice." A brief takes 10 to 20 seconds with Haiku. Read it in FinTerminal with `BRIEF`: it shows the latest brief, earlier days from its Day list, and `THS` and `DCA` buttons beside each symbol in the table.
 
 ```bash
 npm run brief

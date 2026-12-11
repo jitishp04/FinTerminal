@@ -5,8 +5,9 @@
 // FinTerminal must be running, with a watchlist saved.
 //   npm run brief
 //   npm run brief -- --url http://localhost:3001 --model sonnet
-//   npm run brief -- --schedule 11:00     weekdays at 11:00, from Windows Task Scheduler: run it in your own terminal
-//   npm run brief -- --unschedule
+//   npm run brief:schedule 11:00     weekdays at 11:00, from Windows Task Scheduler: run it in your own terminal
+//   npm run brief:unschedule
+// In Windows PowerShell, npm drops a bare "--", so quote it there: npm run brief '--' --model sonnet.
 // The model is --model, else BRIEF_MODEL from the environment or .env.local, else haiku. The data folder is the app's:
 // FINTERMINAL_DATA, else ~/.finterminal. Each run adds a line to brief.log there, so a scheduled run can be checked.
 import { spawnSync } from "node:child_process";
@@ -133,15 +134,23 @@ function unschedule() {
 }
 
 async function main() {
-  const { values } = parseArgs({
-    options: {
-      url: { type: "string", default: "http://localhost:3000" },
-      model: { type: "string" },
-      wait: { type: "string", default: "0" },
-      schedule: { type: "string" },
-      unschedule: { type: "boolean" },
-    },
-  });
+  let values;
+  try {
+    ({ values } = parseArgs({
+      options: {
+        url: { type: "string", default: "http://localhost:3000" },
+        model: { type: "string" },
+        wait: { type: "string", default: "0" },
+        schedule: { type: "string" },
+        unschedule: { type: "boolean" },
+      },
+    }));
+  } catch (error) {
+    // Most likely PowerShell: npm keeps the flags when it loses the "--", and passes on only their values.
+    console.error(`${error.message}\nIn Windows PowerShell, npm drops a bare --: quote it, as in npm run brief '--' --model sonnet. To schedule the brief, run npm run brief:schedule 11:00.`);
+    process.exitCode = 1;
+    return;
+  }
   const repo = fileURLToPath(new URL("..", import.meta.url));
   const envText = await readFile(join(repo, ".env.local"), "utf8").catch(() => "");
   const dataDir = setting("FINTERMINAL_DATA", envText) ?? join(homedir(), ".finterminal");

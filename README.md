@@ -219,7 +219,7 @@ That run fails if it scores more than 5 points (`--margin`) below the baseline o
 npm run eval:baseline -- <results file> <name>
 ```
 
-The baseline, from 10 December 2026: Claude Haiku 5.5 answers all 61 `holdout` questions, at a median of 4 seconds an answer.
+The baseline, from 10 December 2026: Claude Haiku 5.5 answers all 61 `holdout` questions, at a median of 4 seconds an answer. For the brief, `haiku-brief`, from 11 December 2026: it writes all six briefs right, each asked three times, at about 9 seconds a brief.
 
 The hand-written questions are in `evals/cases.mjs`, the templates and symbols behind `dev` and `holdout` in `evals/templates.mjs`, the brief set in `evals/briefCases.mjs`, and the graders in `evals/grade.mjs`. Change the tools' descriptions or the instructions, then run it again to see whether answers got better.
 

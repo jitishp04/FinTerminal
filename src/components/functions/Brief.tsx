@@ -100,7 +100,7 @@ function markdownComponents(symbols: Set<string>, onOpen: (command: Command) => 
     ul: ({ children }) => <ul className="my-1 list-disc space-y-0.5 pl-4">{children}</ul>,
     ol: ({ children }) => <ol className="my-1 list-decimal space-y-0.5 pl-5">{children}</ol>,
     a: ({ href, children }) => (
-      <a href={href} target="_blank" rel="noreferrer" className="break-all text-amber underline hover:text-foreground">
+      <a href={href} target="_blank" rel="noreferrer" className="wrap-anywhere text-amber underline hover:text-foreground">
         {children}
       </a>
     ),

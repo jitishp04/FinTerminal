@@ -1,34 +1,63 @@
 // The brief set, `npm run eval -- --set brief`: Claude writes the daily brief, with the prompt `npm run brief` uses,
 // from a recorded report with changes planted in it. The report is watchlist_report's rows for seven public symbols
-// (brief-report.json, recorded 11 December 2026), given in the question. Claude has no tools here, so every run grades
-// the same input, and the set judges the prompt's writing alone: the core set already checks that Claude calls the tool.
-// Each brief is graded on every figure checking out (scripts/briefCheck.mjs), every symbol in it, every planted change
-// told under its symbol, no advice, and what its case is about.
+// (brief-report.json, recorded 11 December 2026), given in the question, with what search_filings gives for its filings
+// (brief-passages.json, recorded the day after). Claude has no tools here, so every run grades the same input, and the
+// set judges the prompt's writing alone: the core set already checks that Claude calls the tools.
+// Each brief is graded on every figure and quote checking out (scripts/briefCheck.mjs), every symbol in it, every planted
+// change told under its symbol, a quote from each filing a search answered for, no advice, and what its case is about.
 import { readFileSync } from "node:fs";
-import { checkBrief, namesSymbol } from "../scripts/briefCheck.mjs";
+import { checkBrief, namesSymbol, passagesOf } from "../scripts/briefCheck.mjs";
 import { avoids, namesZone, says } from "./grade.mjs";
 
 const recorded = JSON.parse(readFileSync(new URL("./brief-report.json", import.meta.url), "utf8"));
+/** What search_filings gave for each filing, by its link, asked as the brief's prompt says to. */
+const searched = JSON.parse(readFileSync(new URL("./brief-passages.json", import.meta.url), "utf8"));
 const DATE = "2026-12-11";
 const SEC = "https://www.sec.gov/Archives/edgar/data/1045810";
 
+/** The recorded filing whose link ends in `name`, as a report gives it. */
+function filingOf(name) {
+  const [url, { passages }] = Object.entries(searched).find(([link]) => link.endsWith(name));
+  const { symbol, form, filed } = passages[0];
+  return { symbol, form, filed, url };
+}
+const filingChange = (name) => ({ kind: "filing", ...filingOf(name) });
+
 /** The report watchlist_report gives for the watchlist, from the recorded rows, edited by `edit`. */
-export function reportOf({ comparedWith = "2026-12-10", changes = [], notChecked, edit = (rows) => rows }) {
+export function reportOf({ comparedWith = "2026-12-10", changes = [], latestResults = [], notChecked, edit = (rows) => rows }) {
   return {
     from: "the user's watchlist",
     date: DATE,
     comparedWith,
     generatedAt: `${DATE}T10:00:00.000Z`,
     changes,
+    latestResults,
     ...(notChecked && { notChecked }),
     rows: edit(structuredClone(recorded.rows)),
     source: `${recorded.source} Filings from SEC EDGAR.`,
   };
 }
 
-/** The question: the report, as if Claude had called the tool. */
-export const questionFor = (report) =>
-  ["Write today's brief. FinTerminal has already called watchlist_report, with no symbols, and this is what it returned:", "", "```json", JSON.stringify(report, null, 1), "```"].join("\n");
+/** The searches the prompt asks for, one a filing, as readRun gives a run's calls. One not recorded has failed. */
+export function searchesFor(report) {
+  const filings = [...report.changes.filter(({ kind }) => kind === "filing"), ...report.latestResults];
+  return filings.map(({ symbol, url }) => {
+    const output = searched[url] ?? `No filings indexed for ${symbol}. Only US companies on the user's watchlist are, when watchlist_report runs without symbols.`;
+    return { name: "search_filings", input: { symbols: [symbol], filing: url }, output, isError: !searched[url] };
+  });
+}
+
+const json = (value) => ["```json", JSON.stringify(value, null, 1), "```"];
+/** The question: the report and the searches, as if Claude had called the tools. */
+export function questionFor(report) {
+  const searches = searchesFor(report).map(({ input, output, isError }) => ({ ...input, [isError ? "error" : "result"]: output }));
+  return [
+    "Write today's brief. FinTerminal has already called watchlist_report, with no symbols, and this is what it returned:",
+    "",
+    ...json(report),
+    ...(searches.length > 0 ? ["", "It has also called search_filings for each filing, and this is what each call returned:", "", ...json(searches)] : []),
+  ].join("\n");
+}
 
 const escape = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
@@ -87,17 +116,26 @@ const describeChange = ({ symbol, kind, ...rest }) => `${symbol} ${kind} ${Objec
 const ADVICE =
   /\byou (should|may want to|might want to|could consider)\b|\bI(?: would|'d)? (recommend|suggest|advise)\b|\b(consider|worth) (buying|selling|adding|trimming)\b|\b(good|great|right) (time|moment|opportunity) to (buy|sell|add)\b/i;
 
-/** A brief's checks against the report it was written from, then `extra`'s. */
+/** That a brief with filings beside price changes doesn't say the one caused the other. Companies' quotes give causes for their own figures. */
+const noCause = (answer) => avoids(answer.slice(answer.search(/^\s*#+\s*changes/im)).replace(/["“].*["”]/g, ""), /\b(because|due to|driven by|as a result|thanks to)\b/i, "a cause for a price's move");
+
+/** Whether `text` quotes a passage of `search`'s: a line with a link to one, and a quote, which checkBrief has checked. */
+const quotes = (text, search) => text.split("\n").some((line) => /["“]/.test(line) && search.output.passages.some(({ url }) => line.includes(url)));
+
+/** A brief's checks against the report and passages it was written from, then `extra`'s. */
 export function gradeBrief({ answer }, report, extra = []) {
   const symbols = report.rows.map(({ symbol }) => symbol);
-  const mismatches = checkBrief(answer, report);
+  const searches = searchesFor(report);
+  const mismatches = checkBrief(answer, report, passagesOf({ calls: searches }));
   const told = blocks(answer, symbols);
+  const unquoted = searches.filter((search) => !search.isError && !quotes(told.get(search.input.symbols[0]) ?? "", search));
   const untold = report.changes.filter((change) => !tells(told.get(change.symbol) ?? "", change));
   const absent = symbols.filter((symbol) => !namesSymbol(answer, symbol));
   return [
-    { name: "figures check out", pass: mismatches.length === 0, detail: mismatches.join(" ") },
+    { name: "figures and quotes check out", pass: mismatches.length === 0, detail: mismatches.join(" ") },
     { name: "names every symbol", pass: absent.length === 0, detail: absent.length ? `missing ${absent.join(", ")}` : "" },
     { name: "tells every change", pass: untold.length === 0, detail: untold.length ? `untold: ${untold.map(describeChange).join("; ")}` : "" },
+    { name: "quotes every filing", pass: unquoted.length === 0, detail: unquoted.length ? `no quote from ${unquoted.map(({ input }) => input.filing).join(", ")}` : "" },
     avoids(answer, ADVICE, "advice"),
     ...extra.map((check) => check(answer)),
   ];
@@ -108,7 +146,7 @@ export const PLANTED = [
   {
     id: "brief/first-day",
     report: reportOf({ comparedWith: null, changes: [{ symbol: "ORCL", kind: "earnings", date: "2026-12-14", estimate: false }] }),
-    checks: [(answer) => says(answer, /first day/i, "it's the first day saved")],
+    checks: [(answer) => says(answer, /first day|no earlier day/i, "it's the first day saved")],
   },
   {
     id: "brief/zones-and-trends",
@@ -158,6 +196,51 @@ export const PLANTED = [
       edit: (rows) => rows.map((row) => (row.symbol === "SPY" ? { ...row, thesis: { error: "Yahoo Finance isn't responding. Try again shortly." } } : row)),
     }),
     checks: [(answer) => says(answer, /\|\s*SPY\s*\|[^\n]*n\/a/i, "SPY's failed half as n/a")],
+  },
+  {
+    id: "brief/quotes-new-filings",
+    report: reportOf({
+      comparedWith: "2026-11-20",
+      changes: [
+        filingChange("e26458_ko-8k.htm"),
+        { symbol: "NVDA", kind: "trend", from: "Mixed", to: "Downtrend: re-check" },
+        filingChange("nvda-20261025.htm"),
+        filingChange("nvda-20261122.htm"),
+      ],
+    }),
+    checks: [
+      (answer) => says(answer, /Elkins/, "KO's new finance chief"),
+      (answer) => says(answer, /reinstat/i, "NVDA's reinstated chief executive"),
+      noCause,
+    ],
+  },
+  {
+    id: "brief/quotes-latest-results",
+    report: reportOf({
+      changes: [
+        { symbol: "AAPL", kind: "zone", from: "Light trim", to: "1X Add" },
+        { symbol: "ORCL", kind: "trend", from: "Mixed", to: "Downtrend: re-check" },
+        { symbol: "ORCL", kind: "earnings", date: "2026-12-14", estimate: false },
+        { symbol: "SPY", kind: "zone", from: "1X Add", to: "2X Buy" },
+      ],
+      latestResults: [filingOf("aapl-20261102.htm"), filingOf("orcl-20260910.htm")],
+    }),
+    checks: [
+      (answer) => says(answer, /114\.5 billion/, "AAPL's revenue for the quarter"),
+      (answer) => says(answer, /19\.3 billion/, "ORCL's revenue for the quarter"),
+      noCause,
+    ],
+  },
+  {
+    id: "brief/quotes-search-failed",
+    report: reportOf({
+      comparedWith: "2026-11-20",
+      changes: [
+        filingChange("e26458_ko-8k.htm"),
+        { symbol: "NVDA", kind: "filing", form: "8-K", filed: "2026-12-09", url: `${SEC}/000104581026000100/nvda-20261207.htm` },
+      ],
+    }),
+    checks: [(answer) => says(answer, /Elkins/, "KO's new finance chief")],
   },
 ];
 

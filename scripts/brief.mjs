@@ -1,9 +1,11 @@
 // `npm run brief`: today's brief of your watchlist, written by Claude Code headless (evals/claude.mjs) on your
 // subscription, with only FinTerminal's MCP tools and the prompt in scripts/brief-prompt.json. Claude calls
-// watchlist_report, which saves the day's table; this saves Claude's Markdown beside it, as briefs/YYYY-MM-DD.md, under
-// a footer written here: the data's dates, the model, the prompt's fingerprint and "Not investment advice."
-// Before saving, it checks the brief's figures against the report (briefCheck.mjs). If any don't match, Claude writes it
-// again, told which; if they still don't, the brief is saved with a warning at the top naming each one.
+// watchlist_report, which saves the day's table, and search_filings to quote what new filings say; this saves Claude's
+// Markdown beside the table, as briefs/YYYY-MM-DD.md, under a footer written here: the data's dates, the model, the
+// prompt's fingerprint and "Not investment advice."
+// Before saving, it checks the brief's figures against the report, and its quotes against the filings (briefCheck.mjs).
+// If any don't match, Claude writes it again, told which; if they still don't, the brief is saved with a warning at the
+// top naming each one.
 // FinTerminal must be running, with a watchlist saved.
 //   npm run brief
 //   npm run brief -- --url http://localhost:3001 --model sonnet
@@ -20,7 +22,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 import { askClaude, claudeFolder, signedOut } from "../evals/claude.mjs";
 import { hashOf } from "../evals/experiment.mjs";
-import { checkBrief } from "./briefCheck.mjs";
+import { checkBrief, passagesOf } from "./briefCheck.mjs";
 
 const QUESTION = "Write today's brief.";
 const TASK = "FinTerminal brief";
@@ -37,14 +39,19 @@ export function setting(name, envText, env = process.env) {
   return value?.trim().replace(/^(["'])(.*)\1$/, "$2") || undefined;
 }
 
+/** Whether the report has filings for the brief to quote: new ones, or the latest results of a company that moved. */
+const toRead = ({ changes = [], latestResults = [] }) => latestResults.length > 0 || changes.some(({ kind }) => kind === "filing");
+
 /** The brief's last line: what its data is from, who wrote it, with which prompt, and that it isn't advice. */
-export function footer(report, { model, seconds, prompt, retried = false }) {
+export function footer(report, { model, seconds, prompt, retried = false, searched = true }) {
   const latest = (pick) => report.rows.map(pick).filter(Boolean).sort().at(-1);
   const [week, asOf] = [latest((row) => row.thesis?.week), latest((row) => row.dca?.asOf)];
   const data = [
     week && `weekly closes to the week of ${week}`,
     asOf && `DCA zones as of ${asOf}`,
     report.comparedWith ? `changes since ${report.comparedWith}` : "the first day saved, so no changes yet",
+    // There were filings to read, but the index was empty or the search failed: the brief has their links alone.
+    !searched && toRead(report) && "no filings were searched",
   ].filter(Boolean);
   return `*Data: ${data.join(", ")}. Prices may be delayed. Written by ${model} in ${seconds} s${retried ? ", on a second try" : ""}, from brief prompt ${prompt}. Not investment advice.*`;
 }
@@ -64,23 +71,23 @@ async function readWatchlist(url, { fetch, wait, sleep }) {
   throw new BriefError(`FinTerminal isn't answering at ${url}. Start it (npm run service start, or npm run dev), or point at it with --url.`);
 }
 
-/** What Claude is asked when its first brief had figures the report doesn't back up. */
+/** What Claude is asked when its first brief had figures or quotes that don't check out. */
 export const retryQuestion = (mismatches) =>
   [
-    "Write today's brief. A first draft had figures that don't match the report:",
+    "Write today's brief. A first draft had figures or quotes that don't match the report and filings:",
     ...mismatches.map((mismatch) => `- ${mismatch}`),
-    "Call watchlist_report again, and copy every figure and zone as it gives them, on the row of the symbol they belong to.",
+    "Call the tools again. Copy every figure and zone as watchlist_report gives them, on the row of the symbol they belong to, and every quote word for word from the passage it links.",
     "Write the whole brief again, as the brief alone: no note about this draft.",
   ].join("\n");
 
-/** The warning above a brief whose figures still don't match the report after a retry. BRIEF shows it as a warning. */
+/** The warning above a brief whose figures or quotes still don't check out after a retry. BRIEF shows it as a warning. */
 export const warning = (mismatches) =>
-  ["> **Check these figures.** They don't match the day's report, even after a retry:", ...mismatches.map((mismatch) => `> - ${mismatch}`)].join("\n");
+  ["> **Check these.** They don't match the day's report or its filings, even after a retry:", ...mismatches.map((mismatch) => `> - ${mismatch}`)].join("\n");
 
 /**
  * Writes today's brief: checks that FinTerminal answers and has a watchlist, asks Claude, checks the brief's figures
- * (asking once more if any are wrong), and saves it beside the day's table. Resolves to the file, the seconds it took,
- * whether Claude was asked again, and the figures still wrong. Throws a BriefError saying what to do, and saves nothing,
+ * and quotes (asking once more if any are wrong), and saves it beside the day's table. Resolves to the file, the seconds
+ * it took, whether Claude was asked again, and what's still wrong. Throws a BriefError saying what to do, and saves nothing,
  * if FinTerminal isn't running, the watchlist is empty, Claude Code is signed out, or Claude didn't read the report.
  */
 export async function writeBrief({ url, model, dataDir, promptFile, ask, fetch = globalThis.fetch, wait = 0, sleep, now = Date.now }) {
@@ -91,7 +98,7 @@ export async function writeBrief({ url, model, dataDir, promptFile, ask, fetch =
 
   const today = new Date(started).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
   const prompt = JSON.parse(promptFile).join("\n").replace("{today}", today);
-  /** Claude's brief for `question`, and the report it read. */
+  /** Claude's brief for `question`, the report it read, and whether a search of the filings answered. */
   async function draft(question) {
     const run = await ask(question, { prompt, model });
     const signIn = signedOut(run);
@@ -104,7 +111,8 @@ export async function writeBrief({ url, model, dataDir, promptFile, ask, fetch =
     }
     const text = run.answer.trim();
     if (!text) throw new BriefError("Claude's brief was empty, so none was saved. Try again.");
-    return { text, report, model: run.model ?? model, mismatches: checkBrief(text, report) };
+    const searched = run.calls.some(({ name, isError }) => name === "search_filings" && !isError);
+    return { text, report, searched, model: run.model ?? model, mismatches: checkBrief(text, report, passagesOf(run)) };
   }
 
   let brief = await draft(QUESTION);
@@ -119,11 +127,11 @@ export async function writeBrief({ url, model, dataDir, promptFile, ask, fetch =
   }
 
   const seconds = Math.round((now() - started) / 1000);
-  const { text, report, mismatches } = brief;
+  const { text, report, searched, mismatches } = brief;
   const file = join(dataDir, "briefs", `${report.date}.md`);
   await mkdir(dirname(file), { recursive: true });
   const top = mismatches.length > 0 ? `${warning(mismatches)}\n\n` : "";
-  await writeFile(file, `${top}${text}\n\n---\n\n${footer(report, { model: brief.model, seconds, prompt: hashOf(promptFile), retried })}\n`);
+  await writeFile(file, `${top}${text}\n\n---\n\n${footer(report, { model: brief.model, seconds, prompt: hashOf(promptFile), retried, searched })}\n`);
   return { file, seconds, retried, mismatches };
 }
 
@@ -200,7 +208,7 @@ async function main() {
     const place = await claudeFolder(new URL("/api/mcp", values.url).href, "finterminal-brief-");
     try {
       const { file, seconds, retried, mismatches } = await writeBrief({ url: values.url, model, dataDir, promptFile, wait, ask: (question, options) => askClaude(question, place, options) });
-      const how = mismatches.length > 0 ? `, flagged: ${mismatches.length} figures still don't match the report` : retried ? ", after a second try fixed its figures" : "";
+      const how = mismatches.length > 0 ? `, flagged: ${mismatches.length} of its figures or quotes don't check out` : retried ? ", after a second try fixed its figures or quotes" : "";
       console.log(`Saved today's brief to ${file} in ${seconds} s${how}.`);
       for (const mismatch of mismatches) console.log(`  ${mismatch}`);
       await log(`saved ${file} in ${seconds} s with ${model}${how}`);

@@ -2,7 +2,7 @@
 // answer says when its data is from. What the descriptions say is what Claude goes by, so the evals test them too.
 import { ApiError } from "./api";
 import { lastDayBefore, saveDay } from "./briefStore";
-import { type Change, earningsChange, filingChanges, localDate, rowChanges } from "./changes";
+import { type Change, earningsChange, filingChanges, latestResults, localDate, rowChanges } from "./changes";
 import { isSymbol } from "./commands";
 import { backtest, DCA_TYPES, gradeMonths, type PlanResult, verdictReason, WINDOW_YEARS, windowStats, ZONES, zoneStats } from "./dca";
 import { NEWS_FORMS, searchFilings, updateIndex } from "./filingIndex";
@@ -14,7 +14,7 @@ import * as sec from "./providers/sec";
 import * as yahoo from "./providers/yahoo";
 import { words } from "./search";
 import { readWeeks, summaryRows } from "./thesis";
-import { type History, MAX_QUOTE_SYMBOLS, type Quote, type Thesis } from "./types";
+import { type Filing, type History, MAX_QUOTE_SYMBOLS, type Quote, type Thesis } from "./types";
 import { readWatchlist } from "./watchlistFile";
 
 const YAHOO = "Yahoo Finance (unofficial). Prices may be delayed.";
@@ -259,8 +259,8 @@ export async function reportRow(symbol: string) {
 
 /**
  * The changes that come from outside the rows: 10-Ks, 10-Qs and 8-Ks filed since the last day, and earnings within a
- * week. A source that fails is named in notChecked rather than read as nothing new. EDGAR's 404 means a symbol it
- * doesn't cover, such as a fund or a Swedish share, so that one isn't a failure.
+ * week, with the filings each company has. A source that fails is named in notChecked rather than read as nothing new.
+ * EDGAR's 404 means a symbol it doesn't cover, such as a fund or a Swedish share, so that one isn't a failure.
  */
 async function eventChanges(symbols: string[], since: string | undefined, today: string) {
   const notChecked: string[] = [];
@@ -270,16 +270,19 @@ async function eventChanges(symbols: string[], since: string | undefined, today:
     notChecked.push(what);
     return [];
   };
-  const [earnings, filed] = await Promise.all([
+  const filings = new Map<string, Filing[]>();
+  const [earnings] = await Promise.all([
     yahoo.upcomingEarnings(symbols).catch(failed("earnings dates, from Yahoo Finance")),
-    since === undefined
-      ? []
-      : atMost(REPORT_AT_ONCE, symbols, (symbol) =>
-          sec.filings(symbol, NEWS_FORMS).then(({ filings }) => filingChanges(symbol, filings, since), failed(`${symbol}'s filings, from SEC EDGAR`)),
-        ),
+    since !== undefined &&
+      atMost(REPORT_AT_ONCE, symbols, async (symbol) =>
+        filings.set(symbol, await sec.filings(symbol, NEWS_FORMS).then((company) => company.filings, failed(`${symbol}'s filings, from SEC EDGAR`))),
+      ),
   ]);
-  const changes: Change[] = [...filed.flat(), ...earnings.flatMap(({ symbol, time, estimate }) => earningsChange(symbol, time, estimate, today))];
-  return { changes, notChecked };
+  const changes: Change[] = [
+    ...(since === undefined ? [] : symbols.flatMap((symbol) => filingChanges(symbol, filings.get(symbol) ?? [], since))),
+    ...earnings.flatMap(({ symbol, time, estimate }) => earningsChange(symbol, time, estimate, today)),
+  ];
+  return { changes, filings, notChecked };
 }
 
 const SOURCE = `${YAHOO} Past results, not a recommendation or a forecast.`;
@@ -308,6 +311,7 @@ export async function watchlistReport(symbols?: string[], now = new Date()) {
     comparedWith: previous?.date ?? null,
     generatedAt: now.toISOString(),
     changes,
+    latestResults: latestResults(changes, events.filings),
     ...(events.notChecked.length > 0 && { notChecked: events.notChecked }),
     rows,
     source: `${SOURCE} Filings from SEC EDGAR.`,
@@ -329,7 +333,8 @@ const watchlistReportTool: Tool = {
     "For the watchlist it also saves today's table and lists changes since the last day saved (comparedWith; null on the first day), " +
     "each with its symbol and kind: new (not on that day's list), zone or trend (from, to), line (the close crossed its 40-week line, " +
     "to above or below), signal (a new BUY or VOL, with its week), filing (a 10-K, 10-Q or 8-K filed on or since that day, with its link), " +
-    "and earnings (a report date within 7 days; estimate when it's Yahoo's guess). notChecked names a source that failed, so its changes may be missing.",
+    "and earnings (a report date within 7 days; estimate when it's Yahoo's guess). latestResults links the 8-K with the latest results of each company " +
+    "whose zone, trend, line or signal changed with nothing new filed. notChecked names a source that failed, so its changes may be missing.",
   inputSchema: {
     type: "object",
     properties: { symbols: { type: "array", items: { type: "string" }, minItems: 1, maxItems: MAX_QUOTE_SYMBOLS } },
@@ -351,6 +356,7 @@ const searchFilingsTool: Tool = {
     "It matches words, not meaning, so write query in the words the filing would use, not the user's: " +
     "\"water scarcity\" for droughts, \"customer concentration\" for a few big buyers. If nothing fits, search again in other words. " +
     "Give symbols to search only those companies, and forms to search only those kinds. " +
+    "Give filing, a link from watchlist_report's changes or latestResults, to search that filing alone; without a query it returns how the filing begins, which says what an 8-K is about. " +
     "passages are the 5 best, each word for word from its filing, with the form, the date it was filed, its section (null outside the numbered Items) " +
     "and its link: cite these. A passage repeated from filing to filing comes once, from the latest. " +
     "notIndexed lists symbols with no filings here: funds and foreign companies, or ones added to the watchlist since watchlist_report last ran without symbols, which indexes them.",
@@ -360,24 +366,28 @@ const searchFilingsTool: Tool = {
       query: { type: "string" },
       symbols: { type: "array", items: { type: "string" }, minItems: 1, maxItems: MAX_QUOTE_SYMBOLS },
       forms: { type: "array", items: { type: "string", enum: NEWS_FORMS }, minItems: 1 },
+      filing: { type: "string" },
     },
-    required: ["query"],
     additionalProperties: false,
   },
-  async run({ query, symbols, forms }) {
-    if (typeof query !== "string" || words(query).length === 0) throw new ApiError(400, "Give query as the words to look for, e.g. \"gross margin decreased\"");
+  async run({ query, symbols, forms, filing }) {
+    if (filing !== undefined && typeof filing !== "string") throw new ApiError(400, "Give filing as its link, from watchlist_report's changes");
+    if (!(typeof query === "string" ? words(query).length > 0 : query === undefined && filing)) {
+      throw new ApiError(400, "Give query as the words to look for, e.g. \"gross margin decreased\"");
+    }
     if (symbols !== undefined && (!Array.isArray(symbols) || symbols.length === 0)) throw new ApiError(400, "Give symbols as a list, e.g. [\"AAPL\"], or none for the whole watchlist");
     if (forms !== undefined && (!Array.isArray(forms) || forms.length === 0 || !forms.every((form) => NEWS_FORMS.includes(form)))) {
       throw new ApiError(400, `Give forms as a list from ${NEWS_FORMS.join(", ")}, or none for all of them`);
     }
     const asked = symbols ? [...new Set(symbols.map(readSymbol))] : (await readWatchlist()).symbols;
-    const { searched, notIndexed, passages } = await searchFilings(query, asked, forms);
+    const { searched, notIndexed, passages } = await searchFilings(query as string | undefined, asked, { forms, filing });
     if (notIndexed.length === asked.length) {
       throw new ApiError(
         404,
         `No filings indexed for ${symbols ? asked.join(", ") : "the watchlist"}. Only US companies on the user's watchlist are, when watchlist_report runs without symbols. The user adds a company in FinTerminal's watchlist (W); no tool can.`,
       );
     }
+    if (filing && searched === 0) throw new ApiError(404, `No filing indexed at ${filing}. Give the link as watchlist_report's changes have it, with its symbol.`);
     return { filingsSearched: searched, passages, ...(notIndexed.length > 0 && { notIndexed }), source: "SEC EDGAR" };
   },
 };

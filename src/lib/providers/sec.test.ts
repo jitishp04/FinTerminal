@@ -31,8 +31,9 @@ const SUBMISSIONS = {
       accessionNumber: ["0001-26-000001", "0000320193-25-000079", "0000320193-25-000050", "0001-25-000002"],
       filingDate: ["2026-10-29", "2025-10-31", "2025-08-01", "2025-07-01"],
       reportDate: ["2026-10-27", "2025-09-27", "", "2025-06-28"],
-      form: ["4", "10-K", "10-K/A", "10-Q"],
+      form: ["4", "10-K", "10-K/A", "8-K"],
       primaryDocument: ["xslF345X06/form4.xml", "aapl-20250927.htm", "amend.htm", "aapl-q3.htm"],
+      items: ["", "", "", "2.02,9.01"],
     },
   },
 };
@@ -185,6 +186,10 @@ describe("filings", () => {
     });
   });
 
+  it("gives the Items an 8-K reports under", async () => {
+    expect((await filings("AAPL", ["8-K"])).filings).toMatchObject([{ form: "8-K", items: ["2.02", "9.01"] }]);
+  });
+
   it("filters by form and keeps amendments to those forms", async () => {
     const result = await filings("AAPL", ["10-K"]);
 
@@ -235,6 +240,7 @@ describe("filings", () => {
             reportDate: form.map(() => ""),
             form,
             primaryDocument: form.map(() => "note.htm"),
+            items: form.map(() => ""),
           },
         },
       },
@@ -262,6 +268,7 @@ describe("insiderTrades", () => {
         reportDate: ["2026-10-27", "2026-10-27", "2026-09-29", "2025-09-27"],
         form: ["4", "4/A", "4", "10-K"],
         primaryDocument: ["xslF345X06/form4.xml", "xslF345X06/form4.xml", "xslF345X06/form4.xml", "aapl-20250927.htm"],
+        items: ["", "", "", ""],
       },
     },
   };

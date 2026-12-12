@@ -42,6 +42,8 @@ interface Submissions {
       reportDate: string[];
       form: string[];
       primaryDocument: string[];
+      /** An 8-K's Items, e.g. "2.02,9.01", or "". */
+      items: string[];
     };
   };
 }
@@ -105,6 +107,7 @@ function toFilings(cik: number, submissions: Submissions) {
     filed: recent.filingDate[i],
     reportDate: recent.reportDate[i] || null,
     url: `${WWW}/Archives/edgar/data/${cik}/${recent.accessionNumber[i].replaceAll("-", "")}/${recent.primaryDocument[i]}`,
+    ...(recent.items[i] && { items: recent.items[i].split(",") }),
   }));
   return {
     // With no insiders of its own, its insider forms are about stock it holds elsewhere: Shopify's are all Klaviyo and Affirm.

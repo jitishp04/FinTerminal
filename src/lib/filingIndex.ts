@@ -15,7 +15,7 @@ export const NEWS_FORMS = ["10-K", "10-Q", "8-K"];
 /** A year, and a month more so that there's always a 10-K: they're filed up to a few weeks over a year apart. */
 const KEEP_DAYS = 396;
 /** Raise it when filingText.ts splits filings differently, so that each is read again. */
-const VERSION = 1;
+const VERSION = 2;
 
 interface IndexedFiling {
   form: string;
@@ -84,8 +84,11 @@ export function updateIndex(symbols: string[], now = new Date()): Promise<void> 
 /** How many passages a search returns: the top 5 is what `npm run eval:retrieval` scores. */
 const RESULTS = 5;
 
-/** The passages of `symbols`' filings that best match `query`, from `forms` alone if given. Waits for an update that's running. */
-export async function searchFilings(query: string, symbols: string[], forms: string[] = NEWS_FORMS) {
+/**
+ * The passages of `symbols`' filings that best match `query`, from `forms` alone, or from one `filing`, by its link, if
+ * given. With no query, the passages it begins with. Waits for an update that's running.
+ */
+export async function searchFilings(query: string | undefined, symbols: string[], { forms = NEWS_FORMS, filing }: { forms?: string[]; filing?: string } = {}) {
   await updating;
   const entries: Entry[] = [];
   const docs = [];
@@ -98,7 +101,7 @@ export async function searchFilings(query: string, symbols: string[], forms: str
       notIndexed.push(symbol);
       continue;
     }
-    for (const { form, filed, passages } of company.filings.filter((filing) => forms.includes(baseForm(filing.form)))) {
+    for (const { form, filed, passages } of company.filings.filter((each) => forms.includes(baseForm(each.form)) && (!filing || each.url === filing))) {
       searched += 1;
       for (const passage of passages) {
         const entry = { symbol, name: company.name, form, filed, ...passage };
@@ -107,5 +110,5 @@ export async function searchFilings(query: string, symbols: string[], forms: str
       }
     }
   }
-  return { searched, notIndexed, passages: best(entries, docs, query, RESULTS) };
+  return { searched, notIndexed, passages: query === undefined ? entries.slice(0, RESULTS) : best(entries, docs, query, RESULTS) };
 }

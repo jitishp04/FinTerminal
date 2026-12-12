@@ -97,10 +97,23 @@ describe("searchFilings", () => {
     const all = await searchFilings("water scarcity", ["KO", "PEP", "SPY"]);
     expect(all).toMatchObject({ searched: 3, notIndexed: ["SPY"] });
     expect(all.passages.map(({ symbol }) => symbol)).toContain("PEP");
-    const events = await searchFilings("water scarcity", ["KO", "PEP"], ["8-K"]);
+    const events = await searchFilings("water scarcity", ["KO", "PEP"], { forms: ["8-K"] });
     expect(events.searched).toBe(1);
     expect(events.passages).toEqual([expect.objectContaining({ symbol: "PEP", name: "PEP Inc.", form: "8-K/A", filed: "2026-11-02", url: listed.PEP[0].url })]);
     expect((await searchFilings("dividend", ["KO"])).passages).toEqual([]);
+  });
+
+  it("searches one filing by its link, and without a query gives how it begins", async () => {
+    vi.mocked(sec.document).mockImplementation(async () => `${"<p>Item 7. Discussion</p>"}${Array.from({ length: 8 }, (_, i) => `<p>${`Part ${i} of the story. `.repeat(120)}</p>`).join("")}<p>Water scarcity.</p>`);
+    await updateIndex(["KO"], NOW);
+    const [{ url }] = listed.KO;
+    const opening = await searchFilings(undefined, ["KO"], { filing: url });
+    expect(opening.searched).toBe(1);
+    expect(opening.passages).toHaveLength(5);
+    expect(opening.passages[0].text).toMatch(/^Part 0 of the story\./);
+    expect(opening.passages.every((passage) => passage.url === url && passage.filed === "2026-10-28")).toBe(true);
+    expect((await searchFilings("water scarcity", ["KO"], { filing: url })).passages[0].text).toContain("Water scarcity.");
+    expect(await searchFilings("water", ["KO"], { filing: "https://www.sec.gov/other.htm" })).toEqual({ searched: 0, notIndexed: [], passages: [] });
   });
 
   it("waits for an update that's running, so it has the filing the report just listed", async () => {

@@ -385,7 +385,7 @@ describe("search_filings", () => {
 
   it("says so when none of the symbols is indexed, and how they get to be", async () => {
     vi.mocked(searchFilings).mockResolvedValue({ searched: 0, notIndexed: ["ZZQXW"], passages: [] });
-    await expect(tool("search_filings").run({ query: "water", symbols: ["ZZQXW"] })).rejects.toThrow("No filings indexed for ZZQXW. Only US companies on the user's watchlist are, when watchlist_report runs");
+    await expect(tool("search_filings").run({ query: "water", symbols: ["ZZQXW"] })).rejects.toThrow("No filings indexed for ZZQXW. Only US companies on the user's watchlist are, when watchlist_report runs without symbols. The user adds a company in FinTerminal's watchlist (W); no tool can.");
     vi.mocked(searchFilings).mockResolvedValue({ searched: 0, notIndexed: ["KO", "SPY"], passages: [] });
     await expect(tool("search_filings").run({ query: "water" })).rejects.toThrow("No filings indexed for the watchlist.");
   });

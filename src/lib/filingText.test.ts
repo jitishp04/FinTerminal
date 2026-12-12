@@ -15,6 +15,10 @@ describe("filingText", () => {
     expect(filingText("<table><tr><td><p>Net sales</p></td><td>$</td><td><div>94,036</div></td></tr><tr><td>Costs</td></tr></table>")).toBe("Net sales $ 94,036\nCosts");
   });
 
+  it("leaves out the header EDGAR puts before some exhibits", () => {
+    expect(filingText("<DOCUMENT>\n<TYPE>EX-99.1\n<SEQUENCE>4\n<FILENAME>e1_ex99-1.htm\n<TEXT>\n<html><p>News Release</p></html></TEXT>\n</DOCUMENT>")).toBe("News Release");
+  });
+
   it("reads a line break in the HTML as a space", () => {
     expect(filingText("<p>Item\n  5.02. Departure of\n Directors</p>")).toBe("Item 5.02. Departure of Directors");
   });

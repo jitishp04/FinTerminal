@@ -6,6 +6,8 @@ const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"'
 /** A filing's HTML as text, a line a paragraph or table row, with plain quotes and spaces so words can be matched. */
 export function filingText(html: string): string {
   return html
+    // EDGAR serves some exhibits with the header of its own file: type, number and name.
+    .replace(/^\s*<DOCUMENT>[\s\S]*?<TEXT>/i, "")
     .replace(/<(ix:header|head|style|script)\b[\s\S]*?<\/\1>/gi, "")
     // In HTML a line break is a space: only the tags below end a line.
     .replace(/\s+/g, " ")

@@ -375,7 +375,7 @@ const searchFilingsTool: Tool = {
     if (notIndexed.length === asked.length) {
       throw new ApiError(
         404,
-        `No filings indexed for ${symbols ? asked.join(", ") : "the watchlist"}. Only US companies on the user's watchlist are, when watchlist_report runs without symbols.`,
+        `No filings indexed for ${symbols ? asked.join(", ") : "the watchlist"}. Only US companies on the user's watchlist are, when watchlist_report runs without symbols. The user adds a company in FinTerminal's watchlist (W); no tool can.`,
       );
     }
     return { filingsSearched: searched, passages, ...(notIndexed.length > 0 && { notIndexed }), source: "SEC EDGAR" };

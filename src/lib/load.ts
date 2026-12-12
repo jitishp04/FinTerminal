@@ -7,12 +7,12 @@ import { benchmarkFor } from "./thesis";
 import type { IndexFailure, IndexValuation, Thesis, Valuation } from "./types";
 import { valueIndex } from "./valuation";
 
-/** A symbol's weeks, its market's over the same years, and its report dates. */
-export async function loadThesis(symbol: string): Promise<Thesis> {
-  const stock = await yahoo.weekly(symbol);
+/** A symbol's weeks, its market's over the same years, and its report dates. With `before`, the weeks as they stood before that day. */
+export async function loadThesis(symbol: string, before?: string): Promise<Thesis> {
+  const stock = await yahoo.weekly(symbol, before);
   const benchmark = benchmarkFor(stock.currency);
   // The chart stands without the dates: their row in the table just says n/a.
-  const [market, earnings] = await Promise.all([yahoo.weekly(benchmark.symbol), yahoo.earningsDates(symbol).catch(() => [])]);
+  const [market, earnings] = await Promise.all([yahoo.weekly(benchmark.symbol, before), yahoo.earningsDates(symbol).catch(() => [])]);
   // The market's last close before the stock begins is kept, for a first week the market didn't trade.
   const first = market.weeks.findLastIndex(({ time }) => time <= stock.weeks[0]?.time);
   const weeks = market.weeks.slice(Math.max(first, 0)).map(({ time, close }) => ({ time, close }));

@@ -12,6 +12,7 @@
     "check:keys": "node scripts/check-keys.mjs",
     "eval": "node evals/run.mjs",
     "brief": "node scripts/brief.mjs",
+    "brief:cloud": "node scripts/brief-cloud.mjs",
     "brief:schedule": "node scripts/brief.mjs --schedule",
     "brief:unschedule": "node scripts/brief.mjs --unschedule",
     "service": "node scripts/service.mjs",

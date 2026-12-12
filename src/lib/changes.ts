@@ -34,6 +34,12 @@ export const localDate = (time: Date) =>
 /** `date` moved `days` on, e.g. "2026-12-31" and 1 give "2027-01-01". */
 const addDays = (date: string, days: number) => new Date(Date.parse(`${date}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
 
+/** The weekday before `date`: Friday, from a Monday or a weekend. */
+export function weekdayBefore(date: string): string {
+  const before = addDays(date, -1);
+  return [0, 6].includes(new Date(`${before}T00:00:00Z`).getUTCDay()) ? weekdayBefore(before) : before;
+}
+
 /**
  * What moved for each of today's symbols since the last day: a symbol not on that day's list is new. A half that
  * failed on either day says nothing, so a failure never reads as a change.

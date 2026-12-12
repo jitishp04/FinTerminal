@@ -270,7 +270,7 @@ describe("watchlist_report", () => {
     vi.mocked(readWatchlist).mockClear();
     expect((await report({ symbols: ["KO", "ko"] })).from).toBe("the symbols asked for");
     expect(readWatchlist).not.toHaveBeenCalled();
-    expect(loadThesis).toHaveBeenLastCalledWith("KO");
+    expect(loadThesis).toHaveBeenLastCalledWith("KO", undefined);
   });
 
   it("turns away an empty list, too many symbols, or a bad one before asking Yahoo", async () => {
@@ -364,6 +364,44 @@ describe("watchlist_report", () => {
       const monday = await run(MONDAY);
       expect(monday.changes).toEqual([]);
       expect(monday.notChecked).toEqual(["earnings dates, from Yahoo Finance", "KO's filings, from SEC EDGAR", "PEP's filings, from SEC EDGAR"]);
+    });
+
+    describe("with REBUILD_LAST_DAY, where no day is kept", () => {
+      // By Friday morning's closes KO was a 4X, and by Monday's a plain 1X.
+      const steady = { ...dropped, days: monthly(Array.from({ length: 70 }, (_, m) => 100 + m)) };
+      beforeEach(() => {
+        vi.stubEnv("REBUILD_LAST_DAY", "true");
+        vi.mocked(history).mockImplementation(async (symbol, before) => ({ ...(symbol === "KO" && before ? dropped : steady), symbol }));
+      });
+
+      it("works the last weekday's rows out again from the prices before it, and saves only today's", async () => {
+        const monday = await run(MONDAY);
+        expect(monday).toMatchObject({ date: "2026-12-07", comparedWith: "2026-12-04" });
+        expect(monday.changes).toEqual([{ symbol: "KO", kind: "zone", from: "4X Extreme buy", to: "1X Add" }]);
+        expect(monday.notChecked).toBeUndefined();
+        expect(loadThesis).toHaveBeenCalledWith("KO", "2026-12-04");
+        expect(history).toHaveBeenCalledWith("PEP", "2026-12-04");
+        expect(filings).toHaveBeenCalledWith("KO", ["10-K", "10-Q", "8-K"]);
+        expect(await readdir(join(folder, "briefs"))).toEqual(["2026-12-07.json"]);
+      });
+
+      it("uses a day that was saved, if there is one", async () => {
+        await run(FRIDAY);
+        vi.mocked(history).mockClear();
+        expect(await run(MONDAY)).toMatchObject({ comparedWith: "2026-12-04", changes: [] });
+        expect(history).not.toHaveBeenCalledWith("KO", "2026-12-04");
+      });
+
+      it("names a symbol whose last day couldn't be worked out, rather than reporting no change", async () => {
+        vi.mocked(history).mockImplementation(async (symbol, before) => {
+          if (symbol === "KO" && before) throw new ApiError(502, "Yahoo didn't answer");
+          // DCA works on neither day for a currency, so nothing is missing.
+          return { ...steady, symbol, ...(symbol === "PEP" && { type: "CURRENCY" }) };
+        });
+        const monday = await run(MONDAY);
+        expect(monday.changes).toEqual([]);
+        expect(monday.notChecked).toEqual(["KO's table on 2026-12-04, from Yahoo Finance"]);
+      });
     });
 
     it("saves nothing, and compares nothing, for a report on symbols asked for", async () => {

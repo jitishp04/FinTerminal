@@ -229,7 +229,15 @@ The retrieval set has 60 questions over six companies' year of filings, three of
 
 **Verification:** tests for the citation check, the eval set with its new baseline, and one real brief.
 
-**Dependencies:** Tasks 6 and 8. **Files:** `scripts/brief-prompt.json`, `src/lib/briefCheck.ts`, `evals/brief.mjs`, tests. **Scope:** S.
+**Outcome:** the first try searched a company's whole year of filings for "the reason", and its quotes were real but wrong for the job: a division's profit, a table's row, last winter's results. So:
+- **New filings are read by their link.** `search_filings` takes a filing's link, and without a query shows how it begins, which is where an 8-K says what it's about.
+- **Code finds the latest results.** For a company that moved with nothing new filed, the report links the 8-K that announced its latest results (Item 2.02). A search had the latest in its top 5 for only 4 of 7 companies.
+- **Quotes are context, not causes.** The brief doesn't say a filing is why a price moved.
+- **The check also keeps a filing's figures inside quotes,** and each quote under its own company.
+
+Claude Code gives a tool 60 seconds by default, less than a first index takes, so the brief's runs allow five minutes.
+
+**Dependencies:** Tasks 6 and 8. **Files:** `scripts/brief-prompt.json`, `scripts/briefCheck.mjs`, `scripts/brief.mjs`, `src/lib/changes.ts`, `src/lib/mcpTools.ts`, `evals/briefCases.mjs`, tests. **Scope:** M.
 
 ### Checkpoint: filings (Phase 3)
 - [ ] The README's sections on the brief and retrieval give the retrieval numbers and a real, anonymised brief.
@@ -268,7 +276,7 @@ Tasks 1 → 2 → 3 → 4 → 5 and 6 → 9 (#131 → #132 → #133 → #134 →
 | The Claude app redirects writes from its sessions | Medium | The data folder is in the home folder, not `%LOCALAPPDATA%`, and `FINTERMINAL_DATA` can move it. Task 1 checks that the background server and a session's dev server see the same file. |
 | Keyword search misses an answer in other words | Medium | The tool's description has Claude write the filing's words. `npm run eval:retrieval` scores it, and search by meaning can be added if the score falls short: Task 7 showed it runs in Next's server. |
 | Filings are large (a 10-K is often 300–500 KB) | Low | Index only the watched companies, a year back, fetching only new filings. The text lives in plain files. |
-| A brief states a wrong figure | Medium | Task 6's check against the table, one retry, then a flag. The table itself comes from code. |
+| A brief states a wrong figure, or misquotes a filing | Medium | The check against the table and the filings, one retry, then a flag. The table itself comes from code. |
 | Your positions leak | High | They stay in the data folder and the cloud environment's settings. Examples in issues, PRs and the README use public symbols only. |
 | Subscription usage | Low | One brief a day on Haiku by default. Evals with Claude are run by hand, not in CI. |
 | The brief reads as advice | Medium | The prompt keeps to the tools and filings, the eval set grades "no advice", and every brief ends "Not investment advice." |

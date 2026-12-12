@@ -134,8 +134,8 @@ Then ask Claude things like "Is NVDA above its 40-week line?", "Give me today's 
 | `thesis_check` | What `THS` shows for a symbol: trend, against the 40-week line, the 12-month return beside its market's, relative strength, distance from the 52-week high, and the latest BUY or VOL signal |
 | `index_valuation` | What `VAL` shows: the S&P 500's and Nasdaq-100's P/E and EPS, trailing and on estimates, and the 10-year Treasury |
 | `dca_optimizer` | What `DCA` shows for a symbol: this month's zone and why, the last twelve months' zones, the backtest against plain DCA, and in how many 1, 3, 5 and 10-year windows the zones came out ahead |
-| `watchlist_report` | One row a symbol on your watchlist, or for the symbols asked about: `THS`'s summary, latest week and signal, and `DCA`'s zone this month and why. A symbol that can't be checked, such as a currency for `DCA`, shows why on its own row. 20 symbols take a few seconds, and moments once cached. For your watchlist it also saves the day's table and lists what changed since the last day saved: zones, trends, crossings of the 40-week line, new signals, new symbols, 10-Ks, 10-Qs and 8-Ks filed since, and earnings within a week. |
-| `search_filings` | The passages of your companies' SEC filings that best match some words, each with its form, date, section and link: the last year's 10-Ks, 10-Qs and 8-Ks, with their press releases |
+| `watchlist_report` | One row a symbol on your watchlist, or for the symbols asked about: `THS`'s summary, latest week and signal, and `DCA`'s zone this month and why. A symbol that can't be checked, such as a currency for `DCA`, shows why on its own row. 20 symbols take a few seconds, and moments once cached. For your watchlist it also saves the day's table and lists what changed since the last day saved: zones, trends, crossings of the 40-week line, new signals, new symbols, 10-Ks, 10-Qs and 8-Ks filed since, and earnings within a week. It links the latest results of each company that moved with nothing new filed. |
+| `search_filings` | The passages of your companies' SEC filings that best match some words, each with its form, date, section and link: the last year's 10-Ks, 10-Qs and 8-Ks, with their press releases. Given a filing's link, it searches that one, or shows how it begins |
 
 ### Searching filings
 
@@ -145,11 +145,20 @@ The search matches words, not meaning, and Claude writes the query in a filing's
 
 ### The daily brief
 
-`npm run brief` has Claude write a brief of your watchlist, with FinTerminal running and a watchlist saved in `W`. It runs Claude Code headless on your subscription, with only FinTerminal's tools and the prompt in `scripts/brief-prompt.json`. Claude calls `watchlist_report`, then writes:
+`npm run brief` has Claude write a brief of your watchlist, with FinTerminal running and a watchlist saved in `W`. It runs Claude Code headless on your subscription, with only FinTerminal's tools and the prompt in `scripts/brief-prompt.json`. Claude calls `watchlist_report`, and `search_filings` for what the filings say, then writes:
 - the table: each symbol's close, trend, gap to the 40-week line, 12-month return, distance from the 52-week high and DCA zone;
-- the changes since the last day saved, symbol by symbol, with filings' links and earnings coming up.
+- the changes since the last day saved, symbol by symbol, with filings' links and earnings coming up;
+- a sentence quoted from each new filing, and from the latest results of a company whose trend, zone, 40-week line or signal changed with nothing new filed.
 
-The brief is saved as `~/.finterminal/briefs/YYYY-MM-DD.md`, beside that day's table. Under it, the script itself writes the data's dates, the model, the prompt's fingerprint and "Not investment advice." A brief takes 10 to 20 seconds with Haiku. Read it in FinTerminal with `BRIEF`: it shows the latest brief, earlier days from its Day list, and `THS` and `DCA` buttons beside each symbol in the table.
+So a new 8-K says what it's about, not just that it exists:
+
+> **KO**
+> - DCA zone: 2X Buy to 1X Add.
+> - 8-K, 2026-11-23 (link): "The Coca-Cola Company today announced that David Elkins, a finance leader with extensive experience across global pharmaceuticals and consumer products companies, will become executive vice president and chief financial officer of Coca-Cola April 2, 2027, succeeding John Murphy." (press release)
+
+The quotes are context: the brief doesn't say they're why a price moved.
+
+The brief is saved as `~/.finterminal/briefs/YYYY-MM-DD.md`, beside that day's table. Under it, the script itself writes the data's dates, the model, the prompt's fingerprint and "Not investment advice." A brief takes 10 to 45 seconds with Haiku, depending on how many filings it reads. The first one also waits a minute or two for the filings to be indexed. Read it in FinTerminal with `BRIEF`: it shows the latest brief, earlier days from its Day list, and `THS` and `DCA` buttons beside each symbol in the table.
 
 ```bash
 npm run brief
@@ -158,7 +167,7 @@ npm run brief -- --model sonnet
 
 Haiku writes it unless `--model` or `BRIEF_MODEL` in `.env.local` says otherwise. If FinTerminal isn't running, no watchlist is saved, or Claude Code is signed out, it stops with what to do and saves nothing. Each run adds a line to `~/.finterminal/brief.log`.
 
-Before saving, it checks the brief's figures against the report Claude read (`scripts/briefCheck.mjs`). A line about a symbol may state only that symbol's close, within rounding, the percentages in its row, and its DCA zone, or a zone it moved from. So a made-up figure, or one put on another symbol's row, is caught. If any figure is wrong, Claude writes the brief again, told which figures; the footer then says "on a second try". If some are still wrong, the brief is saved with a warning at the top naming each one, and `BRIEF` shows it in red.
+Before saving, it checks the brief's figures against the report Claude read (`scripts/briefCheck.mjs`). A line about a symbol may state only that symbol's close, within rounding, the percentages in its row, and its DCA zone, or a zone it moved from. So a made-up figure, or one put on another symbol's row, is caught. Each quote must be word for word in the filing it links, and under its own company, and a filing's figures may appear only inside a quote. If anything is wrong, Claude writes the brief again, told what; the footer then says "on a second try". If some are still wrong, the brief is saved with a warning at the top naming each one, and `BRIEF` shows it in red. If the filings couldn't be searched, the brief has their links alone, and the footer says "no filings were searched".
 
 To have it written every weekday, run this once in your own terminal, such as PowerShell. From inside an app like Claude's, Windows may keep the change private to that app.
 
@@ -187,7 +196,7 @@ Three sets of questions:
 | `core`, the default | Twelve hand-written questions, two of them for the table: your watchlist's, and four symbols' | About a minute |
 | `dev` | 66 questions generated from templates, across 60 symbols: US stocks, ETFs, indices, Swedish shares, listings too young to grade, currencies and tickers that don't exist | About 5 minutes |
 | `holdout` | 61 more, each with a symbol or a wording that `dev` never uses | About 5 minutes |
-| `brief` | Six daily briefs, with `npm run brief`'s prompt, from a recorded report of seven public symbols with changes planted in it. The report is in the question and Claude has no tools, so every run grades the same input, with no FinTerminal running. Each brief must pass the figure check, name every symbol, tell every planted change under its symbol, and give no advice | About a minute |
+| `brief` | Nine daily briefs, with `npm run brief`'s prompt, from a recorded report of seven public symbols with changes planted in it, and recorded passages of their filings. They're in the question and Claude has no tools, so every run grades the same input, with no FinTerminal running. Each brief must pass the check of its figures and quotes, name every symbol, tell every planted change under its symbol, quote every filing it was given, and give no advice | Two minutes |
 
 Change prompts, tools or the model by looking at `dev` only, then check `holdout`: a gain there means the change generalises, rather than fitting the questions you looked at. After changing the brief's prompt, run `npm run eval -- --set brief --baseline haiku-brief`.
 
@@ -226,7 +235,7 @@ That run fails if it scores more than 5 points (`--margin`) below the baseline o
 npm run eval:baseline -- <results file> <name>
 ```
 
-The baseline, from 10 December 2026: Claude Haiku 5.5 answers all 61 `holdout` questions, at a median of 4 seconds an answer. For the brief, `haiku-brief`, from 11 December 2026: it writes all six briefs right, each asked three times, at about 9 seconds a brief.
+The baseline, from 10 December 2026: Claude Haiku 5.5 answers all 61 `holdout` questions, at a median of 4 seconds an answer. For the brief, `haiku-brief`, from 12 December 2026: it writes all nine briefs right, each asked three times, at a median of 11 seconds a brief.
 
 **The filing search** has its own test, which needs no Claude and no server:
 

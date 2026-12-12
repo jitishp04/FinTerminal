@@ -65,6 +65,23 @@ export function rowChanges(previous: DayRow[], today: DayRow[]): Change[] {
 export const filingChanges = (symbol: string, filings: Filing[], since: string): Change[] =>
   filings.filter(({ filed }) => filed >= since).map(({ form, filed, url }) => ({ symbol, kind: "filing", form, filed, url }));
 
+/** The Item an 8-K announces results under. */
+const RESULTS_ITEM = "2.02";
+
+/**
+ * The latest results of each company whose zone, trend, line or signal changed with nothing new filed, as the 8-K that
+ * announced them, for the brief to say how the company was last doing. Worked out here as a search can't tell which are
+ * the latest. `filings` are each symbol's, newest first.
+ */
+export function latestResults(changes: Change[], filings: Map<string, Filing[]>): { symbol: string; form: string; filed: string; url: string }[] {
+  const having = (...kinds: Change["kind"][]) => new Set(changes.filter(({ kind }) => kinds.includes(kind)).map(({ symbol }) => symbol));
+  const filed = having("filing");
+  return [...having("zone", "trend", "line", "signal")].flatMap((symbol) => {
+    const latest = filed.has(symbol) ? undefined : filings.get(symbol)?.find(({ form, items }) => form === "8-K" && items?.includes(RESULTS_ITEM));
+    return latest ? [{ symbol, form: latest.form, filed: latest.filed, url: latest.url }] : [];
+  });
+}
+
 /** An earnings date from `today` to EARNINGS_DAYS ahead, as a change; `time` is in epoch seconds. */
 export function earningsChange(symbol: string, time: number, estimate: boolean, today: string): Change[] {
   const date = localDate(new Date(time * 1000));

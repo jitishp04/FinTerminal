@@ -281,7 +281,7 @@ describe("watchlist_report", () => {
   });
 
   describe("on the watchlist, day to day", () => {
-    type Daily = Report & { date: string; comparedWith: string | null; changes: Record<string, unknown>[]; notChecked?: string[] };
+    type Daily = Report & { date: string; comparedWith: string | null; changes: Record<string, unknown>[]; latestResults: unknown[]; notChecked?: string[] };
     const run = async (now: Date) => (await watchlistReport(undefined, now)) as unknown as Daily;
     // Friday 4 and Monday 7 December 2026, at 9 in the morning on the PC's clock.
     const FRIDAY = new Date(2026, 11, 4, 9);
@@ -331,6 +331,18 @@ describe("watchlist_report", () => {
       ]);
       expect(filings).toHaveBeenCalledWith("KO", ["10-K", "10-Q", "8-K"]);
       expect(monday.notChecked).toBeUndefined();
+      // KO filed something new, and EDGAR has nothing on PEP.
+      expect(monday.latestResults).toEqual([]);
+    });
+
+    it("links the latest results of a company that moved with nothing new filed", async () => {
+      await run(FRIDAY);
+      vi.mocked(history).mockImplementation(async (symbol) => ({ ...dropped, symbol, days: monthly(Array.from({ length: 70 }, (_, m) => 100 + m)) }));
+      const results = { form: "8-K", filed: "2026-10-27", reportDate: null, url: "https://www.sec.gov/ko-q3.htm", items: ["2.02", "9.01"] };
+      vi.mocked(filings).mockImplementation(async (symbol) => ({ symbol, name: symbol, filesAsHolder: false, filings: symbol === "KO" ? [results] : [] }));
+      const monday = await run(MONDAY);
+      expect(monday.changes?.map(({ symbol, kind }) => `${symbol} ${kind}`)).toEqual(["KO zone", "PEP zone"]);
+      expect(monday.latestResults).toEqual([{ symbol: "KO", form: "8-K", filed: "2026-10-27", url: "https://www.sec.gov/ko-q3.htm" }]);
     });
 
     it("replaces the day's file on a second run, still comparing with the day before", async () => {
@@ -373,14 +385,25 @@ describe("search_filings", () => {
 
   it("searches the symbols and forms asked for, in capitals and once each", async () => {
     const answer = await tool("search_filings").run({ query: "water scarcity", symbols: ["ko", "KO"], forms: ["10-K"] });
-    expect(searchFilings).toHaveBeenCalledWith("water scarcity", ["KO"], ["10-K"]);
+    expect(searchFilings).toHaveBeenCalledWith("water scarcity", ["KO"], { forms: ["10-K"] });
     expect(answer).toEqual({ filingsSearched: 14, passages: [passage], source: "SEC EDGAR" });
   });
 
   it("searches the whole watchlist when given no symbols, and names the ones with no filings", async () => {
     vi.mocked(searchFilings).mockResolvedValue({ searched: 14, notIndexed: ["SPY"], passages: [passage] });
     expect(await tool("search_filings").run({ query: "water scarcity" })).toMatchObject({ notIndexed: ["SPY"] });
-    expect(searchFilings).toHaveBeenCalledWith("water scarcity", ["KO", "SPY"], undefined);
+    expect(searchFilings).toHaveBeenCalledWith("water scarcity", ["KO", "SPY"], {});
+  });
+
+  it("reads one filing by its link, with a query or without, and says when it isn't indexed", async () => {
+    const filing = "https://www.sec.gov/ko-8k.htm";
+    vi.mocked(searchFilings).mockResolvedValue({ searched: 1, notIndexed: [], passages: [passage] });
+    expect(await tool("search_filings").run({ symbols: ["KO"], filing })).toMatchObject({ filingsSearched: 1, passages: [passage] });
+    expect(searchFilings).toHaveBeenLastCalledWith(undefined, ["KO"], { filing });
+    await tool("search_filings").run({ query: "revenue", symbols: ["KO"], filing });
+    expect(searchFilings).toHaveBeenLastCalledWith("revenue", ["KO"], { filing });
+    vi.mocked(searchFilings).mockResolvedValue({ searched: 0, notIndexed: [], passages: [] });
+    await expect(tool("search_filings").run({ symbols: ["KO"], filing })).rejects.toThrow(`No filing indexed at ${filing}.`);
   });
 
   it("says so when none of the symbols is indexed, and how they get to be", async () => {
@@ -394,6 +417,8 @@ describe("search_filings", () => {
     for (const query of [undefined, "", "what is it?"]) await expect(tool("search_filings").run({ query })).rejects.toThrow("Give query as the words to look for");
     await expect(tool("search_filings").run({ query: "water", symbols: ["no spaces"] })).rejects.toThrow("Invalid symbol");
     await expect(tool("search_filings").run({ query: "water", symbols: [] })).rejects.toThrow("or none for the whole watchlist");
+    await expect(tool("search_filings").run({ query: "what is it?", filing: "https://www.sec.gov/ko.htm" })).rejects.toThrow("Give query as the words to look for");
+    await expect(tool("search_filings").run({ query: "water", filing: 7 })).rejects.toThrow("Give filing as its link");
     await expect(tool("search_filings").run({ query: "water", forms: ["4"] })).rejects.toThrow("Give forms as a list from 10-K, 10-Q, 8-K");
     expect(searchFilings).not.toHaveBeenCalled();
   });

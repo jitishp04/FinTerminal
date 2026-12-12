@@ -1,7 +1,13 @@
 // SEC filings as passages a search can return: the HTML as text, split by Item, then into pieces of about 500 tokens.
 // No imports, so `npm run eval:retrieval` can load it straight into Node.
 
-const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " };
+const ENTITIES: Record<string, string> = {
+  ...{ amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " ", ldquo: "“", rdquo: "”", lsquo: "‘", rsquo: "’" },
+  ...{ ndash: "–", mdash: "—", hellip: "…", bull: "•", reg: "®", trade: "™", copy: "©", sup1: "¹", sup2: "²", sup3: "³" },
+};
+/** What the numbers 128 to 159 stand for in HTML: Windows' own characters, so 149 is a bullet. Spaces are unused. */
+const WINDOWS = "€ ‚ƒ„…†‡ˆ‰Š‹Œ Ž  ‘’“”•–—˜™š›œ žŸ";
+const character = (code: number) => WINDOWS[code - 128] ?? String.fromCodePoint(code);
 
 /** A filing's HTML as text, a line a paragraph or table row, with plain quotes and spaces so words can be matched. */
 export function filingText(html: string): string {
@@ -16,8 +22,8 @@ export function filingText(html: string): string {
     .replace(/<br\b[^>]*>|<\/(p|div|tr|li|h[1-6])>/gi, "\n")
     // Inline tags go without a space: filings often split one word across two spans.
     .replace(/<[^>]+>/g, "")
-    .replace(/&#x([\da-f]+);/gi, (_, code) => String.fromCodePoint(parseInt(code, 16)))
-    .replace(/&#(\d+);/g, (_, code) => String.fromCodePoint(Number(code)))
+    .replace(/&#x([\da-f]+);/gi, (_, code) => character(parseInt(code, 16)))
+    .replace(/&#(\d+);/g, (_, code) => character(Number(code)))
     .replace(/&(\w+);/g, (entity, name) => ENTITIES[name.toLowerCase()] ?? entity)
     .replace(/[\u2018\u2019]/g, "'")
     .replace(/[\u201c\u201d]/g, '"')

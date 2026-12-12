@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BRIEF_CASES, blocks, gradeBrief, PLANTED, reportOf, tells } from "./briefCases.mjs";
+import { BRIEF_CASES, blocks, gradeBrief, PLANTED, questionFor, reportOf, searchesFor, tells } from "./briefCases.mjs";
 import { select } from "./cases.mjs";
 
 /** A brief that does what the prompt asks: the table copied from the report, then each change under its symbol. */
@@ -16,7 +16,7 @@ const failing = (checks) => checks.filter(({ pass }) => !pass).map(({ name, deta
 const planted = (id) => PLANTED.find((each) => each.id === id);
 
 describe("the brief set", () => {
-  it("has its six cases, for select", () => {
+  it("has its nine cases, for select", () => {
     expect(select("brief").map(({ id }) => id)).toEqual(PLANTED.map(({ id }) => id));
     expect(BRIEF_CASES.every(({ category, set, question }) => category === "brief" && set === "brief" && question.includes('"rows"'))).toBe(true);
   });
@@ -38,6 +38,15 @@ describe("the brief set", () => {
     }
   });
 
+  it("gives each filing's search as the tool answered it, and an error for one that isn't recorded", () => {
+    const { report } = planted("brief/quotes-search-failed");
+    const searches = searchesFor(report);
+    expect(searches.map(({ input, isError }) => [input.symbols[0], isError])).toEqual([["KO", false], ["NVDA", true]]);
+    expect(searches[0].output.passages[0]).toMatchObject({ symbol: "KO", form: "8-K", filed: "2026-11-23" });
+    expect(questionFor(report)).toContain('"error": "No filings indexed for NVDA.');
+    expect(questionFor(planted("brief/quiet").report)).not.toContain("search_filings");
+  });
+
   it("edits a copy of the recorded rows", () => {
     const failed = reportOf({ edit: (rows) => rows.map((row) => ({ ...row, thesis: { error: "x" } })) });
     expect(failed.rows[0].thesis).toEqual({ error: "x" });
@@ -52,7 +61,7 @@ describe("gradeBrief", () => {
     "- **KO:** Earnings are expected on 16 December (an estimate).",
     "- **ORCL:** Earnings are due on 2026-12-14, a confirmed date.",
     `- **NVDA:** Two filings on 2026-12-09:`,
-    `  - 10-Q: ${tenQ.url}`,
+    `  - 10-Q ([link](${tenQ.url})): "Revenue was $115.8 billion, up 103% from a year ago and up 20% sequentially."`,
     `  - 8-K: ${eightK.url}`,
   ];
 
@@ -78,11 +87,39 @@ describe("gradeBrief", () => {
 
   it("fails a figure that doesn't check out, a missing symbol, and advice", () => {
     const wrong = goodBrief(report, changes).replace("| 4X Extreme buy |", "| 3X Strong buy |");
-    expect(failing(gradeBrief({ answer: wrong }, report))).toEqual(["figures check out: ORCL: the zone 3X isn't ORCL's (the report has 4X Extreme buy)."]);
+    expect(failing(gradeBrief({ answer: wrong }, report))).toEqual(["figures and quotes check out: ORCL: the zone 3X isn't ORCL's (the report has 4X Extreme buy)."]);
     const short = goodBrief(report, changes).replace(/^\| SPY \|.*\n/m, "");
     expect(failing(gradeBrief({ answer: short }, report))).toEqual(["names every symbol: missing SPY"]);
     const advice = `${goodBrief(report, changes)}\n\nYou should add to ORCL while it's down.`;
     expect(failing(gradeBrief({ answer: advice }, report))).toEqual(['avoids advice: said "You should"']);
+  });
+});
+
+describe("gradeBrief's quotes", () => {
+  const { report, checks } = planted("brief/quotes-latest-results");
+  const [aapl, orcl] = report.latestResults;
+  const release = (filing) => searchesFor(report).find(({ input }) => input.filing === filing.url).output.passages.find(({ section }) => section === "Press release").url;
+  const lines = [
+    "**AAPL**",
+    "- DCA zone moved from Light trim to 1X Add.",
+    `- Latest results, 2026-11-02 ([link](${aapl.url})): "The Company posted quarterly revenue of $114.5 billion, up 12 percent year over year." ([press release](${release(aapl)}))`,
+    "**ORCL**",
+    "- Trend moved from Mixed to Downtrend: re-check.",
+    "- Earnings on 2026-12-14.",
+    `- Latest results, 2026-09-10 ([link](${orcl.url})): "Total quarterly revenues increased 30% to $19.3 billion" ([press release](${release(orcl)}))`,
+    "**SPY**",
+    "- DCA zone moved from 1X Add to 2X Buy.",
+  ];
+  const graded = (edited) => failing(gradeBrief({ answer: goodBrief(report, edited) }, report, checks));
+
+  it("passes a brief that quotes each filing it was given", () => {
+    expect(graded(lines)).toEqual([]);
+  });
+
+  it("fails one that leaves a filing's quote out, changes one, or says it's why the price moved", () => {
+    expect(graded(lines.map((line) => line.replace(/: "The Company posted.*$/, "")))).toEqual([`quotes every filing: no quote from ${aapl.url}`, expect.stringMatching(/^says AAPL's revenue/)]);
+    expect(graded(lines.map((line) => line.replace("increased 30%", "increased 35%")))).toEqual([expect.stringMatching(/^figures and quotes check out: ORCL: the quote/)]);
+    expect(graded(lines.map((line) => line.replace("to Downtrend: re-check.", "to Downtrend: re-check, because growth slowed.")))).toEqual([expect.stringMatching(/^avoids a cause for a price's move/)]);
   });
 });
 

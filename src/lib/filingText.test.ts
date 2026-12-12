@@ -15,6 +15,10 @@ describe("filingText", () => {
     expect(filingText("<table><tr><td><p>Net sales</p></td><td>$</td><td><div>94,036</div></td></tr><tr><td>Costs</td></tr></table>")).toBe("Net sales $ 94,036\nCosts");
   });
 
+  it("reads characters written by name or number, Windows' own among them", () => {
+    expect(filingText("<p>&ldquo;Nov. 23, 2026 &ndash; Coke&rsquo;s&rdquo;</p><p>&#149; Net revenues&#8212;up 7%</p>")).toBe('"Nov. 23, 2026 – Coke\'s"\n• Net revenues—up 7%');
+  });
+
   it("leaves out the header EDGAR puts before some exhibits", () => {
     expect(filingText("<DOCUMENT>\n<TYPE>EX-99.1\n<SEQUENCE>4\n<FILENAME>e1_ex99-1.htm\n<TEXT>\n<html><p>News Release</p></html></TEXT>\n</DOCUMENT>")).toBe("News Release");
   });

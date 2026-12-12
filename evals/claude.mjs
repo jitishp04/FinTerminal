@@ -18,7 +18,8 @@ const TIMEOUT = 5 * 60_000;
 export async function claudeFolder(endpoint, name = "finterminal-claude-") {
   const folder = await mkdtemp(join(tmpdir(), name));
   const config = join(folder, "mcp.json");
-  await writeFile(config, JSON.stringify({ mcpServers: endpoint ? { [SERVER]: { type: "http", url: endpoint } } : {} }));
+  // Claude Code gives a tool 60 seconds unless told otherwise, and the first search_filings waits for a whole index.
+  await writeFile(config, JSON.stringify({ mcpServers: endpoint ? { [SERVER]: { type: "http", url: endpoint, timeout: TIMEOUT } } : {} }));
   return { folder, config, remove: () => rm(folder, { recursive: true, force: true }) };
 }
 
@@ -26,7 +27,6 @@ export async function claudeFolder(endpoint, name = "finterminal-claude-") {
 export function askClaude(question, { folder, config }, { prompt, model, timeout = TIMEOUT }) {
   const args = [
     "-p",
-    question,
     "--output-format",
     "stream-json",
     "--verbose",
@@ -46,7 +46,11 @@ export function askClaude(question, { folder, config }, { prompt, model, timeout
     model,
   ];
   return new Promise((resolve) => {
-    const child = spawn("claude", args, { cwd: folder, stdio: ["ignore", "pipe", "pipe"] });
+    const child = spawn("claude", args, { cwd: folder, stdio: ["pipe", "pipe", "pipe"] });
+    // By standard input, as Windows allows a command line 32,767 characters, and a brief case's question can be longer.
+    // If Claude Code doesn't start, "error" below says so, not this.
+    child.stdin.on("error", () => {});
+    child.stdin.end(question);
     let out = "";
     let err = "";
     child.stdout.on("data", (chunk) => (out += chunk));

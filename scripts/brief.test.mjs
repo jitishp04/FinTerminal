@@ -109,7 +109,7 @@ describe("writeBrief's check of the figures", () => {
     const text = await readFile(result.file, "utf8");
     expect(text.startsWith(`${warning(WRONG_FIGURES)}\n\n${WRONG}\n\n---\n\n`)).toBe(true);
     expect(warning(WRONG_FIGURES)).toBe(
-      "> **Check these figures.** They don't match the day's report, even after a retry:\n> - KO: +12% isn't in KO's row.\n> - KO: the zone 3X isn't KO's (the report has 2X Buy, 1X Add).",
+      "> **Check these.** They don't match the day's report or its filings, even after a retry:\n> - KO: +12% isn't in KO's row.\n> - KO: the zone 3X isn't KO's (the report has 2X Buy, 1X Add).",
     );
   });
 
@@ -118,6 +118,36 @@ describe("writeBrief's check of the figures", () => {
     const result = await brief({ ask });
     expect(result.mismatches).toEqual(WRONG_FIGURES);
     expect(await readFile(result.file, "utf8")).toContain(`${warning(WRONG_FIGURES)}\n\n${WRONG}`);
+  });
+});
+
+describe("writeBrief's quotes from filings", () => {
+  const URL_8K = "https://www.sec.gov/Archives/edgar/data/21344/1/ko-8k.htm";
+  const report = { ...REPORT, changes: [...REPORT.changes, { symbol: "KO", kind: "filing", form: "8-K", filed: "2026-12-10", url: URL_8K }], latestResults: [] };
+  const search = { name: "search_filings", input: { symbols: ["KO"], filing: URL_8K }, output: { passages: [{ symbol: "KO", text: "David Elkins will become Chief Financial Officer.", url: URL_8K }] }, isError: false };
+  const quoting = (quote) => `${BRIEF}\n\n**KO**\n- 8-K, 2026-12-10 ([link](${URL_8K})): "${quote}"`;
+  const RIGHT = quoting("David Elkins will become Chief Financial Officer.");
+
+  it("checks each against the passages Claude was given, and asks again for one that's wrong", async () => {
+    const calls = [reportCall(report), search];
+    const ask = vi.fn().mockResolvedValueOnce(answered(quoting("David Elkins will become Chief Executive Officer."), calls)).mockResolvedValueOnce(answered(RIGHT, calls));
+    const result = await brief({ ask });
+    expect(ask.mock.calls[1][0]).toContain('- KO: the quote "David Elkins will become Chief Executive Officer." isn\'t word for word in a passage search_filings gave.\n');
+    expect(result).toMatchObject({ retried: true, mismatches: [] });
+    expect(await readFile(result.file, "utf8")).not.toContain("no filings were searched");
+  });
+
+  it("still writes the brief when the index is empty, and the footer says no filings were searched", async () => {
+    const links = `${BRIEF}\n\n**KO**\n- 8-K, 2026-12-10 ([link](${URL_8K}))`;
+    const failed = { ...search, output: "No filings indexed for KO.", isError: true };
+    for (const calls of [[reportCall(report), failed], [reportCall(report)]]) {
+      const { file, retried } = await brief({ ask: async () => answered(links, calls) });
+      expect(retried).toBe(false);
+      expect(await readFile(file, "utf8")).toContain("changes since 2026-12-10, no filings were searched. Prices may be delayed.");
+    }
+    // With nothing filed, there was nothing to search for.
+    const { file } = await brief({ ask: async () => answered(BRIEF, [reportCall({ ...REPORT, latestResults: [] })]) });
+    expect(await readFile(file, "utf8")).not.toContain("no filings were searched");
   });
 });
 

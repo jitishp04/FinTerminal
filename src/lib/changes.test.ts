@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type DayRow, earningsChange, filingChanges, localDate, rowChanges } from "./changes";
+import { type Change, type DayRow, earningsChange, filingChanges, latestResults, localDate, rowChanges } from "./changes";
 import type { Filing } from "./types";
 
 /** A report row as the comparison reads it. */
@@ -68,6 +68,27 @@ describe("filingChanges", () => {
       { symbol: "KO", kind: "filing", form: "10-K/A", filed: "2026-12-05", url: "https://www.sec.gov/10-K/A-2026-12-05.htm" },
     ]);
     expect(filingChanges("KO", filings, "2026-12-11")).toEqual([]);
+  });
+});
+
+describe("latestResults", () => {
+  const filing = (form: string, filed: string, items?: string[]): Filing => ({ form, filed, reportDate: null, url: `https://www.sec.gov/${filed}.htm`, items });
+  const filings = new Map([
+    ["KO", [filing("10-Q", "2026-10-28"), filing("8-K", "2026-10-27", ["2.02", "9.01"]), filing("8-K", "2026-07-28", ["2.02", "9.01"])]],
+    ["PEP", [filing("8-K/A", "2026-11-02", ["2.02"]), filing("8-K", "2026-11-01", ["5.02"])]],
+  ]);
+  const zone = (symbol: string): Change => ({ symbol, kind: "zone", from: "1X Add", to: "2X Buy" });
+  const links = (changes: Change[]) => latestResults(changes, filings).map(({ symbol, filed }) => `${symbol} ${filed}`);
+
+  it("gives the 8-K with the latest results of a company that moved, once", () => {
+    expect(latestResults([zone("KO"), { symbol: "KO", kind: "line", to: "above" }], filings)).toEqual([{ symbol: "KO", form: "8-K", filed: "2026-10-27", url: "https://www.sec.gov/2026-10-27.htm" }]);
+  });
+
+  it("leaves out a company with something new filed, one that's only new or reporting, and one with no results", () => {
+    expect(links([zone("KO"), { symbol: "KO", kind: "filing", form: "8-K", filed: "2026-12-07", url: "https://www.sec.gov/x.htm" }])).toEqual([]);
+    expect(links([{ symbol: "KO", kind: "new" }, { symbol: "KO", kind: "earnings", date: "2026-12-10", estimate: false }])).toEqual([]);
+    // PEP's only results are an amendment, and SPY files nothing.
+    expect(links([zone("PEP"), zone("SPY")])).toEqual([]);
   });
 });
 

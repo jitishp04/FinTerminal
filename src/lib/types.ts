@@ -91,6 +91,8 @@ export interface Filing {
   /** The date the form gives: a period's end, an event, an insider's trade, a proxy's meeting. */
   reportDate: string | null;
   url: string;
+  /** The Items an 8-K reports under, e.g. ["2.02", "9.01"]. */
+  items?: string[];
 }
 
 export interface Filings {

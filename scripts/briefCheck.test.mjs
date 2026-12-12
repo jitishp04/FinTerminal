@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { checkBrief } from "./briefCheck.mjs";
+import { checkBrief, passagesOf } from "./briefCheck.mjs";
 
 /** watchlist_report's rows for seven public symbols, recorded for the brief evals. */
 const { rows } = JSON.parse(readFileSync(new URL("../evals/brief-report.json", import.meta.url), "utf8"));
@@ -78,5 +78,56 @@ describe("checkBrief", () => {
     ];
     // KOF isn't KO, so its line names no symbol, and 99% is in no row.
     expect(checkBrief(brief(...lines), report())).toEqual(["A line that names no symbol: 99% isn't in the report."]);
+  });
+});
+
+describe("checkBrief's quotes", () => {
+  const SEC = "https://www.sec.gov/Archives/edgar/data";
+  const [FILING, RELEASE, NVDA_10Q] = [`${SEC}/21344/1/ko-8k.htm`, `${SEC}/21344/1/ex99-1.htm`, `${SEC}/1045810/2/nvda-10q.htm`];
+  const passages = [
+    { symbol: "KO", text: 'The Coca-Cola Company (the "Company") announced that David Elkins\nwill become Chief Financial Officer.', url: FILING },
+    { symbol: "KO", text: "Global Unit Case Volume Grew 5%\nNet revenues grew 7% to $13.4 billion, and the company's margin was 33.4%.", url: RELEASE },
+    { symbol: "NVDA", text: "Revenue was $115.8 billion, up 103% from a year ago.", url: NVDA_10Q },
+  ];
+  const check = (...lines) => checkBrief(brief(...lines), report(), passages);
+  const REVENUES = "Net revenues grew 7% to $13.4 billion, and the company's margin was 33.4%.";
+
+  it("passes a quote that's word for word in a passage its line links, whose figures aren't the report's", () => {
+    const line = `- Latest results, 2026-10-27 ([link](${FILING})): "${REVENUES}" ([press release](${RELEASE})).`;
+    expect(check("**KO**", line)).toEqual([]);
+    expect(check(`- **KO:** 8-K ([link](${RELEASE})): “${REVENUES.replace("'", "’")}”`)).toEqual([]);
+    expect(check("**NVDA**", `- 10-Q ([link](${NVDA_10Q})): "Revenue was \\$115.8 billion, up 103% from a year ago."`)).toEqual([]);
+  });
+
+  it("reads a quote with quotes in it as one, and two on a line as two", () => {
+    expect(check("**KO**", `- 8-K ([link](${FILING})): "The Coca-Cola Company (the "Company") announced that David Elkins will become Chief Financial Officer."`)).toEqual([]);
+    expect(check("**KO**", `- 8-K ([link](${RELEASE})): "${REVENUES}" and "Global Unit Case Volume Grew 5%"`)).toEqual([]);
+  });
+
+  it("catches a quote that's changed by a word or a figure, or made up", () => {
+    for (const wrong of [REVENUES.replace("7%", "9%"), REVENUES.replace("grew", "fell"), "Sales were strong in every region."]) {
+      expect(check("**KO**", `- 8-K ([link](${RELEASE})): "${wrong}"`)).toEqual([`KO: the quote "${wrong}" isn't word for word in a passage search_filings gave.`]);
+    }
+  });
+
+  it("catches a quote put under another company, or without its passage's link on the line", () => {
+    const line = `- 10-Q ([link](${NVDA_10Q})): "Revenue was $115.8 billion, up 103% from a year ago."`;
+    expect(check("**NVDA**", line)).toEqual([]);
+    expect(check("**KO**", line)).toEqual(['KO: the quote "Revenue was $115.8 billion, up 103% from a year ago." is from NVDA\'s filing.']);
+    expect(check("**KO**", `- 8-K ([link](${FILING})): "Global Unit Case Volume Grew 5%"`)).toEqual([`KO: the quote "Global Unit Case Volume Grew 5%" needs its passage's link on its line: ${RELEASE}`]);
+  });
+
+  it("catches a filing's figures outside a quote, and knows a close in dollars", () => {
+    expect(check("- **KO:** revenue rose 7% to $13.4 billion.")).toEqual(["KO: 7% isn't in KO's row.", "KO: $13.4 isn't in KO's row. A filing's figures belong inside a quote from it."]);
+    expect(check("- **KO:** closed at $94.84.")).toEqual([]);
+  });
+
+  it("lets a brief quote the report's own words", () => {
+    expect(check('- **NVDA:** the trend is "Downtrend: re-check".')).toEqual([]);
+  });
+
+  it("takes the passages from a run's searches that answered", () => {
+    const search = (output, isError = false) => ({ name: "search_filings", input: {}, output, isError });
+    expect(passagesOf({ calls: [{ name: "watchlist_report", input: {}, output: {}, isError: false }, search({ passages: passages.slice(0, 2) }), search("No filings indexed for SPY.", true), search({ passages: passages.slice(2) })] })).toEqual(passages);
   });
 });

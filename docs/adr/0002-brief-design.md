@@ -1,8 +1,8 @@
 # ADR 0002: How Claude writes a daily brief that can be trusted
 
-**Status:** accepted, 12 December 2026 · **Issues:** #131 to #139 (milestone M9, Phases 1 to 3)
+**Status:** accepted, 12 December 2026 · **Issues:** #131 to #140 (milestone M9)
 
-> **Amended, 12 December 2026 (#155):** the script now writes the brief's table, where Claude used to copy it from the report, and the check now reads dates. Decisions 1 and 4, and what the check doesn't catch, are updated below.
+> **Amended, 12 December 2026 (#155):** the script now writes the brief's table, where Claude used to copy it from the report, and the check now reads dates. Decisions 1 and 4, and what the check doesn't catch, are updated below. Decision 7 is new (#140).
 
 ## Context
 
@@ -61,6 +61,13 @@ It has caught a regression already. A prompt that added quotes made one quiet-da
 
 ### 6. Private data stays in one folder outside the repo
 The watchlist, the daily tables, the briefs and the filings live in `~/.finterminal`. Tests, evals, examples and issues use public symbols only.
+
+### 7. In the cloud, the last day is worked out again, not stored
+With the PC off, a scheduled Claude Code cloud session runs the same brief (`npm run brief:cloud`). Its machine starts empty every time, so there's no table from the last day to compare with.
+- **The last weekday's table is rebuilt from prices.** Every row comes from daily closes, so dropping the closes from that day on gives the table as it stood that morning. For the 21 symbols on a real watchlist, the rebuilt table had the same zone, trend, side of the 40-week line and latest signal as the one the PC had saved that day, and led to the same changes.
+- **We rejected storing it,** in a private repo or gist. That would put someone's positions in one more place, and need a key that can write there.
+- **We rejected hosting FinTerminal** for a scheduled Claude to call. It has no sign-in, Yahoo's data is for personal use, and a host would need a database for the watchlist. A cloud session is private, and gone when the brief is done.
+- **If a symbol's last day can't be rebuilt, the report says so** under `notChecked`, so a failure doesn't read as "no change".
 
 ## What the check doesn't catch
 

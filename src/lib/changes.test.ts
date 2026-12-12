@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type Change, type DayRow, earningsChange, filingChanges, latestResults, localDate, rowChanges } from "./changes";
+import { type Change, type DayRow, earningsChange, filingChanges, latestResults, localDate, rowChanges, weekdayBefore } from "./changes";
 import type { Filing } from "./types";
 
 /** A report row as the comparison reads it. */
@@ -9,6 +9,14 @@ const row = (symbol: string, { trend = "Uptrend", gap = "+5%", signal = null as 
   dca: { zone },
 });
 const failed = { error: "The data source failed. Try again shortly." };
+
+describe("weekdayBefore", () => {
+  it("is the day before, or Friday from a Monday or a weekend", () => {
+    expect(weekdayBefore("2026-12-15")).toBe("2026-12-14");
+    for (const date of ["2026-12-12", "2026-12-13", "2026-12-14"]) expect(weekdayBefore(date), date).toBe("2026-12-11");
+    expect(weekdayBefore("2027-01-01")).toBe("2026-12-31");
+  });
+});
 
 describe("rowChanges", () => {
   it("reports nothing for an unchanged day", () => {

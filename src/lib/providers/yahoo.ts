@@ -218,9 +218,9 @@ export function chart(symbol: string, range: ChartRange): Promise<Chart> {
   );
 }
 
-/** Every daily close since the symbol began, to the last full day, with its dividends. */
-export function history(symbol: string): Promise<History> {
-  return cached(`history:${symbol}`, HISTORY_TTL, () =>
+/** Every daily close since the symbol began, to the last full day, or to the last before `before` ("2026-12-11"), with its dividends. */
+export async function history(symbol: string, before?: string): Promise<History> {
+  const whole = await cached(`history:${symbol}`, HISTORY_TTL, () =>
     orNotFound(symbol, async () => {
       const { meta, quotes, events } = await yahoo.chart(symbol, {
         period1: new Date(0),
@@ -231,18 +231,22 @@ export function history(symbol: string): Promise<History> {
       return toHistory(meta, quotes, events?.dividends ?? [], new Date());
     }),
   );
+  if (before === undefined) return whole;
+  const earlier = ({ date }: { date: string }) => date < before;
+  return { ...whole, days: whole.days.filter(earlier), dividends: whole.dividends.filter(earlier) };
 }
 
 /**
- * A symbol's whole history in weeks, this week so far included. They're built from daily bars:
- * Yahoo's own weekly data ends with a stray bar of the latest day alone.
+ * A symbol's whole history in weeks, this week so far included, or as it stood before the day `before` ("2026-12-11").
+ * They're built from daily bars: Yahoo's own weekly data ends with a stray bar of the latest day alone.
  */
-export function weekly(symbol: string): Promise<Weekly> {
-  return cached(`weekly:${symbol}`, WEEKLY_TTL, () =>
+export function weekly(symbol: string, before?: string): Promise<Weekly> {
+  return cached(`weekly:${symbol}${before ? `:${before}` : ""}`, WEEKLY_TTL, () =>
     orNotFound(symbol, async () => {
       const { meta, quotes } = await yahoo.chart(symbol, { period1: new Date(0), interval: "1d", includePrePost: false });
       const timeZone = meta.exchangeTimezoneName;
-      return { symbol: meta.symbol, currency: meta.currency, timeZone, weeks: toWeeks(toBars(quotes), timeZone) };
+      const days = toBars(quotes).filter(({ time }) => before === undefined || dateOn(time, timeZone) < before);
+      return { symbol: meta.symbol, currency: meta.currency, timeZone, weeks: toWeeks(days, timeZone) };
     }),
   );
 }
@@ -464,9 +468,12 @@ export function toProfile(symbol: string, r: QuoteSummaryResult): Profile {
   };
 }
 
+/** The date of `time` on an exchange, e.g. "2026-12-11". */
+const dateOn = (time: number, timeZone: string) => new Date(wallClock(time, timeZone) * 1000).toISOString().slice(0, 10);
+
 /** Daily bars as dated closes, in the exchange's time zone. Today's is left out: it may still be trading. */
 export function toHistory(meta: ChartMeta, rows: ChartResultArrayQuote[], dividends: ChartEventDividend[], now: Date): History {
-  const day = (time: number) => new Date(wallClock(time, meta.exchangeTimezoneName) * 1000).toISOString().slice(0, 10);
+  const day = (time: number) => dateOn(time, meta.exchangeTimezoneName);
   const today = day(seconds(now));
   return {
     symbol: meta.symbol,

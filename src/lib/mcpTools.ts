@@ -2,7 +2,7 @@
 // answer says when its data is from. What the descriptions say is what Claude goes by, so the evals test them too.
 import { ApiError } from "./api";
 import { lastDayBefore, saveDay } from "./briefStore";
-import { type Change, earningsChange, filingChanges, latestResults, localDate, rowChanges } from "./changes";
+import { type Change, earningsChange, filingChanges, latestResults, localDate, rowChanges, weekdayBefore } from "./changes";
 import { isSymbol } from "./commands";
 import { backtest, DCA_TYPES, gradeMonths, type PlanResult, verdictReason, WINDOW_YEARS, windowStats, ZONES, zoneStats } from "./dca";
 import { NEWS_FORMS, searchFilings, updateIndex } from "./filingIndex";
@@ -237,17 +237,20 @@ function rowError(error: unknown) {
   return { error: error instanceof ApiError ? error.message : "The data source failed. Try again shortly." };
 }
 
-/** A symbol's row: thesis_check's latest week and dca_optimizer's month, as those tools give them, or each one's error. */
-export async function reportRow(symbol: string) {
+/**
+ * A symbol's row: thesis_check's latest week and dca_optimizer's month, as those tools give them, or each one's error.
+ * With `before`, the row as it stood on the morning of that day, from the closes before it.
+ */
+export async function reportRow(symbol: string, before?: string) {
   const [thesis, dca] = await Promise.all([
-    loadThesis(symbol)
+    loadThesis(symbol, before)
       .then((loaded) => {
         const { week, close, currency, summary, line40wRising, latestSignal } = thesisOut(loaded);
         return { week, close, currency, summary, line40wRising, latestSignal };
       })
       .catch(rowError),
     yahoo
-      .history(symbol)
+      .history(symbol, before)
       .then((history) => {
         const { asOf, thisMonth } = dcaOut(history);
         return { asOf, ...thisMonth };
@@ -285,12 +288,24 @@ async function eventChanges(symbols: string[], since: string | undefined, today:
   return { changes, filings, notChecked };
 }
 
+/**
+ * The last weekday's rows, worked out again from the closes before it, for a machine that keeps no days: the cloud
+ * brief's (scripts/brief-cloud.mjs). A symbol that has a half today but not then is in notChecked, as its changes can't be told.
+ */
+async function rebuildLastDay(symbols: string[], today: string, rows: Awaited<ReturnType<typeof reportRow>>[]) {
+  const date = weekdayBefore(today);
+  const before = await atMost(REPORT_AT_ONCE, symbols, (symbol) => reportRow(symbol, date));
+  const missing = before.filter(({ thesis, dca }, i) => ("error" in thesis && !("error" in rows[i].thesis)) || ("error" in dca && !("error" in rows[i].dca)));
+  return { date, rows: before, notChecked: missing.map(({ symbol }) => `${symbol}'s table on ${date}, from Yahoo Finance`) };
+}
+
 const SOURCE = `${YAHOO} Past results, not a recommendation or a forecast.`;
 
 /**
  * The report on `symbols`, or on the watchlist the server keeps, a few symbols at a time. On the watchlist it also
  * saves the day's rows, lists what changed since the last day saved before today, and starts bringing the filing index
  * up to date: that can take a minute the first time, so search_filings waits for it and the report doesn't.
+ * With no day saved, it compares with nothing, or under REBUILD_LAST_DAY=true with the last weekday, worked out again.
  */
 export async function watchlistReport(symbols?: string[], now = new Date()) {
   const list = symbols ? { symbols, saved: true } : await readWatchlist();
@@ -299,12 +314,15 @@ export async function watchlistReport(symbols?: string[], now = new Date()) {
   if (symbols) return { from, generatedAt: now.toISOString(), rows, source: SOURCE };
 
   const date = localDate(now);
-  const previous = await lastDayBefore(date);
+  const saved = await lastDayBefore(date);
+  const rebuilt = !saved && process.env.REBUILD_LAST_DAY === "true" ? await rebuildLastDay(list.symbols, date, rows) : undefined;
+  const previous = saved ?? rebuilt;
   await saveDay(date, rows);
   const events = await eventChanges(list.symbols, previous?.date, date);
   void updateIndex(list.symbols, now);
   const order = new Map(list.symbols.map((symbol, i) => [symbol, i]));
   const changes = [...(previous ? rowChanges(previous.rows, rows) : []), ...events.changes].sort((a, b) => order.get(a.symbol)! - order.get(b.symbol)!);
+  const notChecked = [...(rebuilt?.notChecked ?? []), ...events.notChecked];
   return {
     from,
     date,
@@ -312,7 +330,7 @@ export async function watchlistReport(symbols?: string[], now = new Date()) {
     generatedAt: now.toISOString(),
     changes,
     latestResults: latestResults(changes, events.filings),
-    ...(events.notChecked.length > 0 && { notChecked: events.notChecked }),
+    ...(notChecked.length > 0 && { notChecked }),
     rows,
     source: `${SOURCE} Filings from SEC EDGAR.`,
   };

@@ -6,7 +6,7 @@ https://github.com/user-attachments/assets/9ed9ea67-4b52-4a2b-b38a-f7f3ce52fda0
 
 **Covers:** US stocks and ETFs, world indices, FX, commodities, SEC fundamentals and filings, and US macro and rates.
 
-**With Claude:** it's an MCP server too, so Claude can answer from its data. Every weekday Claude can also write [a brief of your watchlist](docs/sample-brief.md), and code checks its figures and quotes against their sources before it's saved. [How the brief is designed](docs/adr/0002-brief-design.md).
+**With Claude:** it's an MCP server too, so Claude can answer from its data. Every weekday Claude can also write [a brief of your watchlist](docs/sample-brief.md), even [with the PC off](#the-brief-with-the-pc-off), and code checks its figures and quotes against their sources before it's saved. [How the brief is designed](docs/adr/0002-brief-design.md).
 
 It's for personal use on your own machine. Don't host it publicly: Yahoo Finance's data is unofficial and limited to personal use.
 
@@ -179,6 +179,26 @@ npm run brief:schedule 11:00
 
 That adds a "FinTerminal brief" task to Windows Task Scheduler, Monday to Friday at 11:00 your time. It runs with no window, wakes the PC from sleep for it, and runs late if the PC was off. It waits up to 3 minutes for FinTerminal to answer, as the background server may still be starting. You need to be signed in to Windows. `npm run brief:unschedule` removes it. `brief.log` says how each run went.
 
+### The brief with the PC off
+
+A scheduled [Claude Code cloud session](https://code.claude.com/docs/en/routines) can write the same brief, for you to read in the Claude app on your phone. Each run gets a fresh virtual machine of Anthropic's, where `npm run brief:cloud` builds FinTerminal, serves it on that machine alone, writes and checks the brief, prints it and cleans up. Nothing is hosted, and runs count towards your Claude plan's usage.
+
+1. At [claude.ai/code](https://claude.ai/code), make a cloud environment. Allow the domains and add the keys listed under "Cloud environment" in [CLAUDE.md](CLAUDE.md#local-and-cloud-sessions).
+2. Add your symbols to the same environment's variables, as `WATCHLIST="AAPL, KO, VOLV-B.ST"`. Keep them out of the repo. Anyone who can use the environment can read them.
+3. Schedule a task on this repo in that environment, on weekdays, with this prompt. No connectors are needed.
+
+```text
+Run `npm run -s brief:cloud` in the repository's folder, allowing it 10 minutes. It prints today's market brief, which starts at "# Brief for", or at a warning just above that.
+Reply with the brief exactly as printed, as Markdown, and nothing else: no summary, no comment, no code block. If the command fails, reply with its error instead.
+Change no files, and don't commit, push or open anything.
+```
+
+What differs from the brief on your PC:
+- **It compares with the last weekday, not the last day saved,** as nothing is kept between runs. FinTerminal works that day's table out again from the prices before it. If a run is missed, the next one doesn't cover it.
+- **It can't tell that a symbol is new to your list.** The PC's brief says so.
+- **A share that's already trading when it runs,** such as a Swedish one in the morning, can have a change told on two days: once as it happens, and again after that day's close.
+- **`BRIEF` doesn't show it,** and your PC's watchlist isn't linked to it: change `WATCHLIST` when you change `W`.
+
 The tools only read. FinTerminal listens only on 127.0.0.1, the background server and `npm run dev` alike, so other devices can't reach it. The endpoint turns away web pages from other sites, and from other ports of this PC.
 
 ## Evals
@@ -266,6 +286,7 @@ Panels show the message in the first column. Fuller errors appear in the termina
 | Coinbase shows `DOWN`, and the terminal says `Coinbase's stream failed before it opened` | The live crypto stream can't reach Coinbase. It retries the same way, and crypto prices refresh every 10 seconds meanwhile. Check that your network lets through `ws-feed.exchange.coinbase.com`. |
 | `npm run brief` says `Claude Code isn't signed in.` | Run `claude` in your terminal and sign in with `/login`. The brief uses your subscription. |
 | A scheduled brief didn't appear | `~/.finterminal/brief.log` has a line for each run. No line for that day means the task didn't start: check "FinTerminal brief" in Task Scheduler, and that you were signed in to Windows. |
+| `npm run brief:cloud` says `WATCHLIST isn't set.` | Add `WATCHLIST` to the variables of the cloud environment the task runs in. A run reads them when it starts. |
 | In PowerShell, `npm warn Unknown cli config "--…"`, and the command ignores its options | Windows PowerShell drops the bare `--` in `npm run eval -- --set dev`, so npm takes the options as its own. Quote it, `npm run eval '--' --set dev`, or type `npm.cmd` for `npm`. |
 | `Can't reach the FinTerminal server.` | The server has stopped. Start `npm run dev` again, or `npm run service start`. If the background one won't stay up, the end of `%LOCALAPPDATA%\FinTerminal\server.log` says why. |
 | Something is failing that shouldn't be | Check whether `FAIL_SOURCES` is set in `.env.local`. See below. |

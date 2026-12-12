@@ -315,6 +315,17 @@ describe("history", () => {
     expect(result.dividends).toEqual([]);
   });
 
+  it("stops before a day if given one, from the same download", async () => {
+    yahoo.chart.mockResolvedValue(NVDA);
+
+    await history("NVDA");
+    const earlier = await history("NVDA", "2024-06-11");
+
+    expect(earlier.days.map(({ date }) => date)).toEqual(["2024-06-07", "2024-06-10"]);
+    expect(earlier.dividends).toEqual([{ date: "2024-03-05", amount: 0.004 }]);
+    expect(yahoo.chart).toHaveBeenCalledOnce();
+  });
+
   it("answers an unknown symbol with a 404", async () => {
     yahoo.chart.mockRejectedValue(new Error("No data found, symbol may be delisted"));
     await expect(history("ZZZZ")).rejects.toMatchObject({ status: 404 });
@@ -355,6 +366,16 @@ describe("weekly", () => {
         { time: Date.UTC(2026, 10, 2) / 1000, open: 305, high: 305, low: 305, close: 305, volume: 30 },
       ],
     });
+  });
+
+  it("stops before a day on the exchange if given one, leaving that week part done, and keeps it apart from the whole", async () => {
+    yahoo.chart.mockResolvedValue(VOLVO);
+    const monday = { time: Date.UTC(2026, 9, 26) / 1000, open: 300, high: 305, low: 295, close: 300, volume: 10 };
+
+    expect((await weekly("VOLV-B.ST", "2026-10-30")).weeks).toEqual([monday]);
+    // Monday's bar is stamped on the Sunday in UTC.
+    expect((await weekly("VOLV-B.ST", "2026-10-26")).weeks).toEqual([]);
+    expect((await weekly("VOLV-B.ST")).weeks).toHaveLength(2);
   });
 
   it("answers 404 for a symbol Yahoo doesn't know", async () => {

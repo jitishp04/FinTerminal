@@ -264,6 +264,8 @@ The brief is the session's last message, so you can read it in the Claude app on
 
 **Dependencies:** Tasks 4 and 6 (and Task 9 for filings). **Files:** `scripts/brief.mjs` (`WATCHLIST`), README, CLAUDE.md. **Scope:** S.
 
+As built: a test session showed that Yahoo, EDGAR and headless Claude all work in a cloud VM, with the session's own sign-in. `npm run brief:cloud` (`scripts/brief-cloud.mjs`) does the whole run there. Nothing is kept between runs: `watchlist_report` works the last weekday's rows out again from the prices before it (decision 7 in the ADR).
+
 ### Checkpoint: complete
 - [ ] All acceptance criteria met, CI passes, and the README shows the brief end to end.
 - [ ] Review with you.
@@ -289,4 +291,4 @@ Tasks 1 → 2 → 3 → 4 → 5 and 6 → 9 (#131 → #132 → #133 → #134 →
   - Task 10's cloud brief is readable in the Claude app.
   - Locally, the brief is in `BRIEF` on this PC.
   - Should a local brief also reach your phone?
-- **The cloud brief's history:** is a run with no earlier days enough? Or should the day's table be kept somewhere private, such as a private repo or gist, so the cloud can compare?
+- ~~**The cloud brief's history**~~ — answered 12 December 2026 (#140): neither. The last weekday's table is worked out again from prices, so nothing is stored.

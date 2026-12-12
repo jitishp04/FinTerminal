@@ -147,16 +147,16 @@ The search matches words, not meaning, and Claude writes the query in a filing's
 
 ### The daily brief
 
-`npm run brief` has Claude write a brief of your watchlist, with FinTerminal running and a watchlist saved in `W`. It runs Claude Code headless on your subscription, with only FinTerminal's tools and the prompt in `scripts/brief-prompt.json`. Claude calls `watchlist_report`, and `search_filings` for what the filings say, then writes:
-- the table: each symbol's close, trend, gap to the 40-week line, 12-month return, distance from the 52-week high and DCA zone;
-- the changes since the last day saved, symbol by symbol, with filings' links and earnings coming up;
+`npm run brief` has Claude write a brief of your watchlist, with FinTerminal running and a watchlist saved in `W`. It runs Claude Code headless on your subscription, with only FinTerminal's tools and the prompt in `scripts/brief-prompt.json`. Claude calls `watchlist_report`, and `search_filings` for what the filings say. The brief then has:
+- the table: each symbol's close, trend, gap to the 40-week line, 12-month return, distance from the 52-week high and DCA zone. The script writes it from the report, so Claude can't get a figure in it wrong;
+- what changed since the last day saved, written by Claude symbol by symbol, with filings' links and earnings coming up;
 - a sentence quoted from each new filing, and from the latest results of a company whose trend, zone, 40-week line or signal changed with nothing new filed.
 
 So a new 8-K says what it's about, not just that it exists. From a [real brief](docs/sample-brief.md) of eight public symbols:
 
-> - **KO**
->   - DCA zone changed from Light trim to 1X Add.
->   - 8-K, 2026-11-23 ([link](https://www.sec.gov/Archives/edgar/data/21344/000155278126000567/e26458_ko-8k.htm)): "David Elkins, a finance leader with extensive experience across global pharmaceuticals and consumer products companies, will become executive vice president and chief financial officer of Coca-Cola April 2, 2027, succeeding John Murphy." ([press release](https://www.sec.gov/Archives/edgar/data/21344/000155278126000567/e26458_ex99-1.htm))
+> **KO**
+> - DCA zone changed from Light trim to 1X Add.
+> - 8-K, 2026-11-23 ([link](https://www.sec.gov/Archives/edgar/data/21344/000155278126000567/e26458_ko-8k.htm)): "The Coca-Cola Company today announced that David Elkins, a finance leader with extensive experience across global pharmaceuticals and consumer products companies, will become executive vice president and chief financial officer of Coca-Cola April 2, 2027, succeeding John Murphy." ([press release](https://www.sec.gov/Archives/edgar/data/21344/000155278126000567/e26458_ex99-1.htm))
 
 The quotes are context: the brief doesn't say they're why a price moved.
 
@@ -169,7 +169,7 @@ npm run brief -- --model sonnet
 
 Haiku writes it unless `--model` or `BRIEF_MODEL` in `.env.local` says otherwise. If FinTerminal isn't running, no watchlist is saved, or Claude Code is signed out, it stops with what to do and saves nothing. Each run adds a line to `~/.finterminal/brief.log`.
 
-Before saving, it checks the brief's figures against the report Claude read (`scripts/briefCheck.mjs`). A line about a symbol may state only that symbol's close, within rounding, the percentages in its row, and its DCA zone, or a zone it moved from. So a made-up figure, or another symbol's, is caught unless the row happens to hold the same number. Each quote must be word for word in the filing it links, and under its own company, and a filing's figures may appear only inside a quote. If anything is wrong, Claude writes the brief again, told what; the footer then says "on a second try". If some are still wrong, the brief is saved with a warning at the top naming each one, and `BRIEF` shows it in red. It doesn't check a trend's name, a date, or that a figure is in the right column: [what the check misses](docs/adr/0002-brief-design.md#what-the-check-doesnt-catch) has the measurements. If the filings couldn't be searched, the brief has their links alone, and the footer says "no filings were searched".
+Before saving, it checks what Claude wrote against the report it read (`scripts/briefCheck.mjs`). A line about a symbol may state only that symbol's close, within rounding, the percentages in its row, its DCA zone, or a zone it moved from, and its dates. So a made-up figure, or another symbol's, is caught unless the row happens to hold the same number. Each quote must be word for word in the filing it links, and under its own company, and a filing's figures may appear only inside a quote. If anything is wrong, Claude writes the brief again, told what; the footer then says "on a second try". If some are still wrong, the brief is saved with a warning at the top naming each one, and `BRIEF` shows it in red. It doesn't check a trend's name, or which side of the 40-week line a close moved to: the table has both right. [What the check misses](docs/adr/0002-brief-design.md#what-the-check-doesnt-catch) has the measurements. If the filings couldn't be searched, the brief has their links alone, and the footer says "no filings were searched".
 
 To have it written every weekday, run this once in your own terminal, such as PowerShell. From inside an app like Claude's, Windows may keep the change private to that app.
 
@@ -198,7 +198,7 @@ Four sets of questions:
 | `core`, the default | Twelve hand-written questions, two of them for the table: your watchlist's, and four symbols' | About a minute |
 | `dev` | 66 questions generated from templates, across 60 symbols: US stocks, ETFs, indices, Swedish shares, listings too young to grade, currencies and tickers that don't exist | About 5 minutes |
 | `holdout` | 61 more, each with a symbol or a wording that `dev` never uses | About 5 minutes |
-| `brief` | Nine daily briefs, with `npm run brief`'s prompt, from a recorded report of seven public symbols with changes planted in it, and recorded passages of their filings. They're in the question and Claude has no tools, so every run grades the same input, with no FinTerminal running. Each brief must pass the check of its figures and quotes, name every symbol, tell every planted change under its symbol, quote every filing it was given, and give no advice | Two minutes |
+| `brief` | Nine daily briefs, with `npm run brief`'s prompt, from a recorded report of seven public symbols with changes planted in it, and recorded passages of their filings. They're in the question and Claude has no tools, so every run grades the same input, with no FinTerminal running. Each brief must pass the check of its figures, dates and quotes, leave the table to the script, tell every planted change under its symbol, quote every filing it was given, and give no advice | Two minutes |
 
 Change prompts, tools or the model by looking at `dev` only, then check `holdout`: a gain there means the change generalises, rather than fitting the questions you looked at. After changing the brief's prompt, run `npm run eval -- --set brief --baseline haiku-brief`.
 
@@ -237,7 +237,7 @@ That run fails if it scores more than 5 points (`--margin`) below the baseline o
 npm run eval:baseline -- <results file> <name>
 ```
 
-The baseline, from 10 December 2026: Claude Haiku 5.5 answers all 61 `holdout` questions, at a median of 4 seconds an answer. For the brief, `haiku-brief`, from 12 December 2026: it writes all nine briefs right, each asked three times, at a median of 11 seconds a brief.
+The baseline, from 10 December 2026: Claude Haiku 5.5 answers all 61 `holdout` questions, at a median of 4 seconds an answer. For the brief, `haiku-brief`, from 12 December 2026: it writes all nine briefs right, each asked three times, at a median of 6 seconds a brief.
 
 **The filing search** has its own test, which needs no Claude and no server:
 

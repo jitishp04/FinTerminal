@@ -3,67 +3,67 @@
   "agent": "claude",
   "set": "brief",
   "model": "claude-haiku-5-5",
-  "commit": "8242e47",
+  "commit": "bc9fb3f",
   "dirty": false,
-  "prompt": "2b175e1fc2e3",
+  "prompt": "fc7550007489",
   "tools": "none",
   "repeat": 3,
-  "date": "2026-12-12T15:11:10.369Z",
+  "date": "2026-12-12T16:50:46.143Z",
   "cases": [
     {
       "id": "brief/first-day",
       "category": "brief",
       "passRate": 1,
-      "ms": 8174
+      "ms": 4306
     },
     {
       "id": "brief/zones-and-trends",
       "category": "brief",
       "passRate": 1,
-      "ms": 7737
+      "ms": 5844
     },
     {
       "id": "brief/lines-signals-new",
       "category": "brief",
       "passRate": 1,
-      "ms": 10859
+      "ms": 6742
     },
     {
       "id": "brief/filings-earnings",
       "category": "brief",
       "passRate": 1,
-      "ms": 13934
+      "ms": 6412
     },
     {
       "id": "brief/quiet",
       "category": "brief",
       "passRate": 1,
-      "ms": 6519
+      "ms": 2741
     },
     {
       "id": "brief/failed-rows",
       "category": "brief",
       "passRate": 1,
-      "ms": 7988
+      "ms": 4269
     },
     {
       "id": "brief/quotes-new-filings",
       "category": "brief",
       "passRate": 1,
-      "ms": 17999
+      "ms": 14123
     },
     {
       "id": "brief/quotes-latest-results",
       "category": "brief",
       "passRate": 1,
-      "ms": 15778
+      "ms": 11306
     },
     {
       "id": "brief/quotes-search-failed",
       "category": "brief",
       "passRate": 1,
-      "ms": 12757
+      "ms": 7562
     }
   ],
-  "graded": "8242e47"
+  "graded": "bc9fb3f"
 }

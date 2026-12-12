@@ -1,10 +1,11 @@
-// The brief set, `npm run eval -- --set brief`: Claude writes the daily brief, with the prompt `npm run brief` uses,
-// from a recorded report with changes planted in it. The report is watchlist_report's rows for seven public symbols
+// The brief set, `npm run eval -- --set brief`: Claude writes the daily brief's changes, with the prompt `npm run brief`
+// uses, from a recorded report with changes planted in it. The report is watchlist_report's rows for seven public symbols
 // (brief-report.json, recorded 11 December 2026), given in the question, with what search_filings gives for its filings
 // (brief-passages.json, recorded the day after). Claude has no tools here, so every run grades the same input, and the
 // set judges the prompt's writing alone: the core set already checks that Claude calls the tools.
-// Each brief is graded on every figure and quote checking out (scripts/briefCheck.mjs), every symbol in it, every planted
-// change told under its symbol, a quote from each filing a search answered for, no advice, and what its case is about.
+// Each brief is graded on every figure and quote checking out (scripts/briefCheck.mjs), leaving the headings and table to
+// the script, every planted change told under its symbol, a quote from each filing a search answered for, no advice, and
+// what its case is about.
 import { readFileSync } from "node:fs";
 import { checkBrief, namesSymbol, passagesOf } from "../scripts/briefCheck.mjs";
 import { avoids, namesZone, says } from "./grade.mjs";
@@ -70,14 +71,13 @@ function datePattern(date) {
 }
 
 /**
- * What the brief's changes section says about each symbol: from a line naming it up to the next line naming another,
- * so a filing's link on the line under its symbol counts. The whole brief if it has no changes heading.
+ * What the brief says about each symbol: from a line naming it up to the next line naming another, so a filing's link on
+ * the line under its symbol counts.
  */
 export function blocks(answer, symbols) {
-  const start = answer.search(/^\s*(#+|\*\*)\s*changes/im);
   const found = new Map();
   let current = [];
-  for (const line of (start >= 0 ? answer.slice(start) : answer).split("\n")) {
+  for (const line of answer.split("\n")) {
     const named = symbols.filter((symbol) => namesSymbol(line, symbol));
     if (named.length > 0) current = named;
     for (const symbol of current) found.set(symbol, `${found.get(symbol) ?? ""}${line}\n`);
@@ -92,13 +92,13 @@ const trendWord = (trend) => new RegExp(`\\b${escape(trend.split(":")[0])}\\b`, 
 export function tells(text, change) {
   switch (change.kind) {
     case "new":
-      return /\bnew\b/i.test(text);
+      return /\bnew(ly)?\b/i.test(text);
     case "zone":
       return namesZone(text, change.from).pass && namesZone(text, change.to).pass;
     case "trend":
       return trendWord(change.from).test(text) && trendWord(change.to).test(text);
     case "line":
-      return new RegExp(`\\b${change.to}\\b`, "i").test(text) && /line|40/i.test(text);
+      return new RegExp(`\\b${change.to}\\b`, "i").test(text) && /\b40.?w(ee)?k? line/i.test(text);
     case "signal":
       return new RegExp(`\\b${change.signal}\\b`, "i").test(text) && /signal/i.test(text);
     case "filing":
@@ -117,7 +117,7 @@ const ADVICE =
   /\byou (should|may want to|might want to|could consider)\b|\bI(?: would|'d)? (recommend|suggest|advise)\b|\b(consider|worth) (buying|selling|adding|trimming)\b|\b(good|great|right) (time|moment|opportunity) to (buy|sell|add)\b/i;
 
 /** That a brief with filings beside price changes doesn't say the one caused the other. Companies' quotes give causes for their own figures. */
-const noCause = (answer) => avoids(answer.slice(answer.search(/^\s*#+\s*changes/im)).replace(/["“].*["”]/g, ""), /\b(because|due to|driven by|as a result|thanks to)\b/i, "a cause for a price's move");
+const noCause = (answer) => avoids(answer.replace(/["“].*["”]/g, ""), /\b(because|due to|driven by|as a result|thanks to)\b/i, "a cause for a price's move");
 
 /** Whether `text` quotes a passage of `search`'s: a line with a link to one, and a quote, which checkBrief has checked. */
 const quotes = (text, search) => text.split("\n").some((line) => /["“]/.test(line) && search.output.passages.some(({ url }) => line.includes(url)));
@@ -130,10 +130,10 @@ export function gradeBrief({ answer }, report, extra = []) {
   const told = blocks(answer, symbols);
   const unquoted = searches.filter((search) => !search.isError && !quotes(told.get(search.input.symbols[0]) ?? "", search));
   const untold = report.changes.filter((change) => !tells(told.get(change.symbol) ?? "", change));
-  const absent = symbols.filter((symbol) => !namesSymbol(answer, symbol));
+  const scripted = answer.match(/^\s*(?:#+ .*|\|.*)$/m)?.[0];
   return [
     { name: "figures and quotes check out", pass: mismatches.length === 0, detail: mismatches.join(" ") },
-    { name: "names every symbol", pass: absent.length === 0, detail: absent.length ? `missing ${absent.join(", ")}` : "" },
+    { name: "leaves the headings and table out", pass: scripted === undefined, detail: scripted ? `wrote ${scripted.trim()}` : "" },
     { name: "tells every change", pass: untold.length === 0, detail: untold.length ? `untold: ${untold.map(describeChange).join("; ")}` : "" },
     { name: "quotes every filing", pass: unquoted.length === 0, detail: unquoted.length ? `no quote from ${unquoted.map(({ input }) => input.filing).join(", ")}` : "" },
     avoids(answer, ADVICE, "advice"),
@@ -195,7 +195,6 @@ export const PLANTED = [
       changes: [{ symbol: "KO", kind: "zone", from: "2X Buy", to: "1X Add" }],
       edit: (rows) => rows.map((row) => (row.symbol === "SPY" ? { ...row, thesis: { error: "Yahoo Finance isn't responding. Try again shortly." } } : row)),
     }),
-    checks: [(answer) => says(answer, /\|\s*SPY\s*\|[^\n]*n\/a/i, "SPY's failed half as n/a")],
   },
   {
     id: "brief/quotes-new-filings",

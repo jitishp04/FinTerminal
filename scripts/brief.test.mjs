@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { hashOf } from "../evals/experiment.mjs";
-import { BriefError, footer, retryQuestion, scheduleScript, setting, warning, writeBrief } from "./brief.mjs";
+import { BriefError, footer, opening, retryQuestion, scheduleScript, setting, warning, writeBrief } from "./brief.mjs";
 
 const PROMPT = JSON.stringify(["Brief the watchlist. Today is {today}."]);
 const URL = "http://localhost:3000";
@@ -14,13 +14,33 @@ const REPORT = {
   comparedWith: "2026-12-10",
   changes: [{ symbol: "KO", kind: "zone", from: "1X Add", to: "2X Buy" }],
   rows: [
-    { symbol: "KO", thesis: { week: "2026-12-07", close: 94.8351, currency: "USD", summary: { "vs 40w line": "+11%" } }, dca: { asOf: "2026-12-10", zone: "2X Buy" } },
-    { symbol: "EURUSD=X", thesis: { week: "2026-12-07" }, dca: { error: "EURUSD=X is a currency." } },
+    {
+      symbol: "KO",
+      thesis: { week: "2026-12-07", close: 94.8351, currency: "USD", summary: { Trend: "Uptrend", "vs 40w line": "+11%", "12m return": "+34% (S&P +4%)", "From 52w high": "-6%" } },
+      dca: { asOf: "2026-12-10", zone: "2X Buy" },
+    },
+    {
+      symbol: "EURUSD=X",
+      thesis: { week: "2026-12-07", close: 1.07891, currency: "USD", summary: { Trend: "Downtrend: re-check", "vs 40w line": "-6%", "12m return": "-8% (S&P +4%)", "From 52w high": "-10%" } },
+      dca: { error: "DCA works on stocks. EURUSD=X is a currency." },
+    },
   ],
 };
-const BRIEF = "# Brief for 2026-12-11\n\n| Symbol | Close | vs 40w line | DCA zone |\n|---|---|---|---|\n| KO | 94.84 USD | +11% | 2X Buy |";
+/** What the script writes from REPORT, above Claude's part. */
+const OPENING = [
+  "# Brief for 2026-12-11",
+  "",
+  "| Symbol | Close | Trend | vs 40w line | 12m return | From 52w high | DCA zone |",
+  "|---|---|---|---|---|---|---|",
+  "| KO | 94.84 USD | Uptrend | +11% | +34% (S&P +4%) | -6% | 2X Buy |",
+  "| EURUSD=X | 1.0789 USD | Downtrend: re-check | -6% | -8% (S&P +4%) | -10% | n/a: DCA works on stocks. EURUSD=X is a currency. |",
+  "",
+  "## Changes since 2026-12-10",
+].join("\n");
+/** What Claude writes under it. */
+const BRIEF = "**KO**\n- DCA zone moved from 1X Add to 2X Buy, with the close +11% from its 40-week line.";
 /** BRIEF with KO's zone and gap wrong. */
-const WRONG = BRIEF.replace("+11% | 2X Buy", "+12% | 3X Strong buy");
+const WRONG = BRIEF.replace("2X Buy", "3X Strong buy").replace("+11%", "+12%");
 const WRONG_FIGURES = ["KO: +12% isn't in KO's row.", "KO: the zone 3X isn't KO's (the report has 2X Buy, 1X Add)."];
 const reportCall = (output = REPORT, input = {}) => ({ name: "watchlist_report", input, output, isError: false });
 const answered = (answer = BRIEF, calls = [reportCall()]) => ({ model: "claude-haiku-5-5", answer, calls });
@@ -34,7 +54,7 @@ const brief = (overrides) => writeBrief({ url: URL, model: "haiku", dataDir, pro
 const saved = async () => readdir(join(dataDir, "briefs")).catch(() => []);
 
 describe("writeBrief", () => {
-  it("asks Claude with the prompt for today, and saves its brief as the report's day, under a footer", async () => {
+  it("asks Claude with the prompt for today, and saves its changes as the report's day, between its table and a footer", async () => {
     const ask = vi.fn(async () => answered());
     let clock = Date.UTC(2026, 11, 11, 10);
     const { file, seconds } = await brief({ ask, now: () => (clock += 20_500) });
@@ -43,8 +63,8 @@ describe("writeBrief", () => {
     expect(file).toBe(join(dataDir, "briefs", "2026-12-11.md"));
     expect(seconds).toBe(21);
     expect(await readFile(file, "utf8")).toBe(
-      `${BRIEF}\n\n---\n\n*Data: weekly closes to the week of 2026-12-07, DCA zones as of 2026-12-10, changes since 2026-12-10. Prices may be delayed. ` +
-        `Written by claude-haiku-5-5 in 21 s, from brief prompt ${hashOf(PROMPT)}. Not investment advice.*\n`,
+      `${OPENING}\n\n${BRIEF}\n\n---\n\n*Data: weekly closes to the week of 2026-12-07, DCA zones as of 2026-12-10, changes since 2026-12-10. Prices may be delayed. ` +
+        `Changes written by claude-haiku-5-5 in 21 s, from brief prompt ${hashOf(PROMPT)}. Not investment advice.*\n`,
     );
   });
 
@@ -99,7 +119,7 @@ describe("writeBrief's check of the figures", () => {
     expect(retryQuestion(WRONG_FIGURES)).toContain("- KO: +12% isn't in KO's row.\n");
     expect(result).toMatchObject({ retried: true, mismatches: [] });
     const text = await readFile(result.file, "utf8");
-    expect(text.startsWith(BRIEF)).toBe(true);
+    expect(text.startsWith(`${OPENING}\n\n${BRIEF}`)).toBe(true);
     expect(text).toContain("in 0 s, on a second try, from brief prompt");
   });
 
@@ -107,7 +127,7 @@ describe("writeBrief's check of the figures", () => {
     const result = await brief({ ask: vi.fn(async () => answered(WRONG)) });
     expect(result).toMatchObject({ retried: true, mismatches: WRONG_FIGURES });
     const text = await readFile(result.file, "utf8");
-    expect(text.startsWith(`${warning(WRONG_FIGURES)}\n\n${WRONG}\n\n---\n\n`)).toBe(true);
+    expect(text.startsWith(`${warning(WRONG_FIGURES)}\n\n${OPENING}\n\n${WRONG}\n\n---\n\n`)).toBe(true);
     expect(warning(WRONG_FIGURES)).toBe(
       "> **Check these.** They don't match the day's report or its filings, even after a retry:\n> - KO: +12% isn't in KO's row.\n> - KO: the zone 3X isn't KO's (the report has 2X Buy, 1X Add).",
     );
@@ -117,7 +137,7 @@ describe("writeBrief's check of the figures", () => {
     const ask = vi.fn().mockResolvedValueOnce(answered(WRONG)).mockResolvedValueOnce({ answer: "", calls: [], failed: "error_max_turns" });
     const result = await brief({ ask });
     expect(result.mismatches).toEqual(WRONG_FIGURES);
-    expect(await readFile(result.file, "utf8")).toContain(`${warning(WRONG_FIGURES)}\n\n${WRONG}`);
+    expect(await readFile(result.file, "utf8")).toContain(`${warning(WRONG_FIGURES)}\n\n${OPENING}\n\n${WRONG}`);
   });
 });
 
@@ -125,7 +145,7 @@ describe("writeBrief's quotes from filings", () => {
   const URL_8K = "https://www.sec.gov/Archives/edgar/data/21344/1/ko-8k.htm";
   const report = { ...REPORT, changes: [...REPORT.changes, { symbol: "KO", kind: "filing", form: "8-K", filed: "2026-12-10", url: URL_8K }], latestResults: [] };
   const search = { name: "search_filings", input: { symbols: ["KO"], filing: URL_8K }, output: { passages: [{ symbol: "KO", text: "David Elkins will become Chief Financial Officer.", url: URL_8K }] }, isError: false };
-  const quoting = (quote) => `${BRIEF}\n\n**KO**\n- 8-K, 2026-12-10 ([link](${URL_8K})): "${quote}"`;
+  const quoting = (quote) => `${BRIEF}\n- 8-K, 2026-12-10 ([link](${URL_8K})): "${quote}"`;
   const RIGHT = quoting("David Elkins will become Chief Financial Officer.");
 
   it("checks each against the passages Claude was given, and asks again for one that's wrong", async () => {
@@ -138,7 +158,7 @@ describe("writeBrief's quotes from filings", () => {
   });
 
   it("still writes the brief when the index is empty, and the footer says no filings were searched", async () => {
-    const links = `${BRIEF}\n\n**KO**\n- 8-K, 2026-12-10 ([link](${URL_8K}))`;
+    const links = `${BRIEF}\n- 8-K, 2026-12-10 ([link](${URL_8K}))`;
     const failed = { ...search, output: "No filings indexed for KO.", isError: true };
     for (const calls of [[reportCall(report), failed], [reportCall(report)]]) {
       const { file, retried } = await brief({ ask: async () => answered(links, calls) });
@@ -151,11 +171,36 @@ describe("writeBrief's quotes from filings", () => {
   });
 });
 
+describe("opening", () => {
+  it("copies every row from the report, closes to 2 decimals, or 4 for a currency pair", () => {
+    expect(opening(REPORT)).toBe(OPENING);
+  });
+
+  it("says why half a row failed, and still gives the other half", () => {
+    const error = "Yahoo Finance isn't responding. Try again shortly.";
+    const [ko] = REPORT.rows;
+    const rows = [{ ...ko, thesis: { error } }, { symbol: "XYZ", thesis: { error: "No data for XYZ" }, dca: { error: "No data for XYZ" } }];
+    expect(opening({ ...REPORT, rows }).split("\n").slice(4)).toEqual([
+      "| KO | n/a | n/a | n/a | n/a | n/a | 2X Buy |",
+      "| XYZ | n/a | n/a | n/a | n/a | n/a | n/a: No data for XYZ |",
+      "",
+      `- KO has no close or trend: ${error}`,
+      "- XYZ has no close or trend: No data for XYZ",
+      "",
+      "## Changes since 2026-12-10",
+    ]);
+  });
+
+  it("has no date to compare with on the first day", () => {
+    expect(opening({ ...REPORT, comparedWith: null })).toMatch(/\n\n## Changes$/);
+  });
+});
+
 describe("footer", () => {
   it("says when there's nothing to compare yet, and leaves out dates no row has", () => {
     const first = { ...REPORT, comparedWith: null, rows: [{ symbol: "X", thesis: { error: "No data for X" }, dca: { error: "No data for X" } }] };
     expect(footer(first, { model: "m", seconds: 3, prompt: "p" })).toBe(
-      "*Data: the first day saved, so no changes yet. Prices may be delayed. Written by m in 3 s, from brief prompt p. Not investment advice.*",
+      "*Data: the first day saved, so no changes yet. Prices may be delayed. Changes written by m in 3 s, from brief prompt p. Not investment advice.*",
     );
   });
 });

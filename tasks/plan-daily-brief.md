@@ -22,7 +22,7 @@ It's also a portfolio piece. It shows tool design for LLM agents (MCP), agent au
   - The home folder, not `%LOCALAPPDATA%`: the Claude app redirects AppData writes from its sessions into a private copy, so the background server and a session's dev server would see different files.
   - The background server and dev servers share the folder.
 - **Each day's table is saved as JSON, and changes are computed against the last day before it.** Changes are zone moves, trend changes, crossings of the 40-week line, new BUY or VOL signals, new filings, and earnings coming up. Plain files, one a day, are enough for a watchlist of at most 50 symbols, with no database.
-- **Saving the day's table is the report's only side effect.** The tools stay read-only for your data. The report writes today's file, overwriting any earlier one from the same day.
+- **The report writes only to the data folder.** The tools stay read-only for your data. The report writes today's file, overwriting any earlier one from the same day, and brings the filing index up to date.
 - **The brief is `claude -p`, as the evals already run it.** Its settings:
   - FinTerminal's MCP tools only (`--strict-mcp-config`, no built-in tools);
   - a prompt kept in the repo;
@@ -191,7 +191,7 @@ The embedding model is about 35–130 MB and downloads on first use, so ask firs
 
 transformers.js does run inside the Next server and passes `npm run build`, so it can be added later if a larger set shows it's worth it.
 
-**Dependencies:** none (it can run beside Phase 2). **Files:** `evals/retrieval-spike.mjs` (new), `evals/retrieval-questions.mjs` (new). **Scope:** M.
+**Dependencies:** none (it can run beside Phase 2). **Files:** `evals/retrieval-spike.mjs` (since replaced by Task 8's eval; it's in commit f94ad1b), `evals/retrieval-questions.mjs` (new). **Scope:** M.
 
 #### Task 8 (#138): The filing index and `search_filings`
 **Description:** The method Task 7 chose, built for the watchlist:
@@ -207,7 +207,14 @@ transformers.js does run inside the Next server and passes `npm run build`, so i
 
 **Verification:** tests on recorded filings; one real index of the watchlist, with its size and time; the retrieval eval and its baseline.
 
-**Dependencies:** Tasks 1 and 7. **Files:** `src/lib/filingIndex.ts` (new), `src/lib/search.ts` (new), `src/lib/mcpTools.ts`, `evals/retrieval.mjs` (new), tests. **Scope:** L, so split it if indexing and search don't land together.
+**Outcome:** 19 companies' 432 filings took 86 seconds and 32 MB, once. What real filings added to the plan:
+- **Press releases.** An 8-K on results says little more than "see the attached press release", so the index follows the link to it.
+- **Repeats.** Each 10-Q repeats much of the last one, so a paragraph takes one place in the results, as the latest filing has it.
+- **Layouts.** JPMorgan's reports aren't under Item headings, so their passages are cited as outside the Items rather than as "Exhibits".
+
+The retrieval set has 60 questions over six companies' year of filings, three of them held out. With Claude's queries, a right passage is in the top 5 for 52 (87%): 27 of 30 on the companies tuned on, 25 of 30 held out. Task 7's was 18 of 20, over two filings a company.
+
+**Dependencies:** Tasks 1 and 7. **Files:** `src/lib/filingIndex.ts` (new), `src/lib/filingText.ts` (new), `src/lib/search.ts` (new), `src/lib/mcpTools.ts`, `evals/retrieval.mjs` (new), tests. **Scope:** L, so split it if indexing and search don't land together.
 
 #### Task 9 (#139): The brief cites filings for what changed
 **Description:**

@@ -130,6 +130,9 @@ export async function filings(symbol: string, forms: string[]): Promise<Filings>
   return { symbol, name: company.name, filesAsHolder, filings: wanted.slice(0, MAX_FILINGS) };
 }
 
+/** A filed document's HTML. Empty if the SEC has none at that address. */
+export const document = async (url: string): Promise<string> => (await request(url, (response) => response.text())) ?? "";
+
 /**
  * The common-stock transactions in a company's latest Form 4 filings, newest first.
  * Amendments are left out, so a corrected filing isn't counted twice, and so are filings

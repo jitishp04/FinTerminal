@@ -18,7 +18,8 @@
     "demo": "node scripts/demo.mjs",
     "demo:studio": "remotion studio demo/index.ts --public-dir=demo/public --port=3100",
     "eval:compare": "node evals/compare.mjs",
-    "eval:baseline": "node evals/baseline.mjs"
+    "eval:baseline": "node evals/baseline.mjs",
+    "eval:retrieval": "node --experimental-strip-types --disable-warning=ExperimentalWarning --disable-warning=MODULE_TYPELESS_PACKAGE_JSON evals/retrieval.mjs"
   },
   "dependencies": {
     "@tanstack/react-query": "^5.105.0",

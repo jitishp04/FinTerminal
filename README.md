@@ -103,7 +103,7 @@ Type anywhere to search, then press Enter to open the result in the focused pane
 
 Clicking a ticker in a list opens its thesis check (`THS`) in that panel. Each panel remembers its last 20 views for Back.
 
-Your layout and each panel's history are saved in the browser. Your watchlist is saved on the PC, in `~/.finterminal/watchlist.json`, so every browser on it shows the same list. Each day's table from `watchlist_report` goes beside it, in `briefs/`, one file a day. To keep it somewhere else, set `FINTERMINAL_DATA` to a folder in `.env.local`. The first time, the list your browser kept moves there.
+Your layout and each panel's history are saved in the browser. Your watchlist is saved on the PC, in `~/.finterminal/watchlist.json`, so every browser on it shows the same list. Each day's table from `watchlist_report` goes beside it, in `briefs/`, one file a day, and your companies' SEC filings in `filings/`, ready to search. To keep it somewhere else, set `FINTERMINAL_DATA` to a folder in `.env.local`. The first time, the list your browser kept moves there.
 
 ### The status bar
 
@@ -135,6 +135,13 @@ Then ask Claude things like "Is NVDA above its 40-week line?", "Give me today's 
 | `index_valuation` | What `VAL` shows: the S&P 500's and Nasdaq-100's P/E and EPS, trailing and on estimates, and the 10-year Treasury |
 | `dca_optimizer` | What `DCA` shows for a symbol: this month's zone and why, the last twelve months' zones, the backtest against plain DCA, and in how many 1, 3, 5 and 10-year windows the zones came out ahead |
 | `watchlist_report` | One row a symbol on your watchlist, or for the symbols asked about: `THS`'s summary, latest week and signal, and `DCA`'s zone this month and why. A symbol that can't be checked, such as a currency for `DCA`, shows why on its own row. 20 symbols take a few seconds, and moments once cached. For your watchlist it also saves the day's table and lists what changed since the last day saved: zones, trends, crossings of the 40-week line, new signals, new symbols, 10-Ks, 10-Qs and 8-Ks filed since, and earnings within a week. |
+| `search_filings` | The passages of your companies' SEC filings that best match some words, each with its form, date, section and link: the last year's 10-Ks, 10-Qs and 8-Ks, with their press releases |
+
+### Searching filings
+
+Ask Claude "Why did NVIDIA's gross margin go up?" or "Could droughts hurt Coca-Cola's bottling plants?" and it searches the filings of the companies on your watchlist, then answers with the passages it found. `watchlist_report` keeps them up to date, so a company you add is searchable after the next report. The first time takes a minute or two: 19 companies' 432 filings took 86 seconds and 32 MB. After that only new filings are fetched. Funds and foreign companies don't file these, so they can't be searched.
+
+The search matches words, not meaning, and Claude writes the query in a filing's words: "water scarcity" for droughts. Search by meaning, with an embedding model, was measured too and added too little to be worth a model. A paragraph that each 10-Q repeats comes up once, from the latest.
 
 ### The daily brief
 
@@ -220,6 +227,15 @@ npm run eval:baseline -- <results file> <name>
 ```
 
 The baseline, from 10 December 2026: Claude Haiku 5.5 answers all 61 `holdout` questions, at a median of 4 seconds an answer. For the brief, `haiku-brief`, from 11 December 2026: it writes all six briefs right, each asked three times, at about 9 seconds a brief.
+
+**The filing search** has its own test, which needs no Claude and no server:
+
+```bash
+npm run eval:retrieval
+npm run eval:retrieval -- --questions
+```
+
+It asks 60 questions of a year of filings from six companies, 109 in all, pinned by URL and downloaded once from EDGAR (about 115 MB). Each question has a known right passage, and is asked as it's put and as Claude would search for it. With Claude's queries, a right passage is in the top 5 for 52 of the 60 (87%): 27 of 30 on the three companies the search was tuned on, and 25 of 30 on the three held out. It fails if a change finds fewer.
 
 The hand-written questions are in `evals/cases.mjs`, the templates and symbols behind `dev` and `holdout` in `evals/templates.mjs`, the brief set in `evals/briefCases.mjs`, and the graders in `evals/grade.mjs`. Change the tools' descriptions or the instructions, then run it again to see whether answers got better.
 

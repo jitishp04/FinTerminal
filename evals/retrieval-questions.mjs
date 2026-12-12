@@ -1,21 +1,13 @@
-// What the retrieval spike searches and asks (retrieval-spike.mjs, #137). The filings are the latest 10-K and 10-Q of
-// three companies on 12 December 2026, by URL, so a later run reads the same text. The questions were written from the
-// filings before any search had run on them.
-const ARCHIVES = "https://www.sec.gov/Archives/edgar/data";
+// What `npm run eval:retrieval` asks (retrieval.mjs), of the filings in retrieval-filings.json: every 10-K, 10-Q and 8-K that
+// six companies filed in the year to 12 December 2026, by URL, so a later run reads the same text. The questions were
+// written from the filings before any search had run on them.
 
-export const FILINGS = [
-  { symbol: "AAPL", company: "Apple", form: "10-K", filed: "2026-11-03", url: `${ARCHIVES}/320193/000032019326000026/aapl-20260926.htm` },
-  { symbol: "AAPL", company: "Apple", form: "10-Q", filed: "2026-07-31", url: `${ARCHIVES}/320193/000032019326000020/aapl-20260627.htm` },
-  { symbol: "NVDA", company: "NVIDIA", form: "10-K", filed: "2026-02-25", url: `${ARCHIVES}/1045810/000104581026000021/nvda-20260125.htm` },
-  { symbol: "NVDA", company: "NVIDIA", form: "10-Q", filed: "2026-12-09", url: `${ARCHIVES}/1045810/000104581026000101/nvda-20261025.htm` },
-  { symbol: "KO", company: "Coca-Cola", form: "10-K", filed: "2026-02-20", url: `${ARCHIVES}/21344/000162828026010047/ko-20251231.htm` },
-  { symbol: "KO", company: "Coca-Cola", form: "10-Q", filed: "2026-10-28", url: `${ARCHIVES}/21344/000162828026067844/ko-20261002.htm` },
-];
+/** Companies the splitting and search weren't tuned on: tune on the others, and judge on these. */
+export const HELD_OUT = ["JPM", "PFE", "WMT"];
 
 /**
- * `answer` matches the words that answer the question, so any passage of the company's with them is a right one: a
- * 10-Q often repeats its 10-K. `wording` is "filing" when the question uses the filing's own terms, as a search written
- * from a report would, and "own" when it asks in other words.
+ * `answer` matches the words that answer the question, so any passage of the company's with them is a right one.
+ * `wording` is "filing" when the question uses the filing's own terms, and "own" when it asks in other words.
  *
  * `query` is what Claude would search for, since Claude calls the tool rather than a person: Haiku's first answer, word
  * for word, given the numbered questions alone, with no filings and no answers, and told only that the search matches
@@ -28,7 +20,7 @@ export const QUESTIONS = [
   { id: "apple-memory", symbol: "AAPL", wording: "own", question: "Could pricier chips squeeze Apple's profits?", query: "pricier chips memory component costs gross margin pressure", answer: /expects these trends to intensify/ },
   { id: "apple-search-deal", symbol: "AAPL", wording: "own", question: "Could Apple lose what it is paid for the default search engine on its phones?", query: "Google default search engine payments revenue share distribution agreement", answer: /licensing arrangements with Google/ },
   { id: "apple-europe", symbol: "AAPL", wording: "own", question: "Is Europe looking into how Apple lets app makers steer users to outside deals?", query: "European Commission anti-steering App Store developers link out", answer: /how developers may communicate and promote offers/ },
-  { id: "apple-buyback", symbol: "AAPL", wording: "own", question: "How much money does Apple have left for buying back its own stock?", query: "share repurchase program remaining authorization Apple", answer: /remaining availability under the May 2025 program/ },
+  { id: "apple-buyback", symbol: "AAPL", wording: "own", question: "How much money does Apple have left for buying back its own stock?", query: "share repurchase program remaining authorization Apple", answer: /remaining availability under the May 2025 program was \$14\.0 billion/ },
   { id: "nvidia-h200", symbol: "NVDA", wording: "filing", question: "What happened to NVIDIA's H200 sales to China?", query: "NVIDIA H200 China export license sales", answer: /small amounts of H200 products|no longer shipping H200s/ },
   { id: "nvidia-margin", symbol: "NVDA", wording: "filing", question: "Why did NVIDIA's gross margin increase in the third quarter of fiscal year 2027?", query: "NVIDIA gross margin increase third quarter fiscal 2027", answer: /Gross margin increased (from a year ago|to 74\.8%)/ },
   { id: "nvidia-commitments", symbol: "NVDA", wording: "filing", question: "How large are NVIDIA's supply and capacity commitments?", query: "NVIDIA supply commitments capacity purchase obligations", answer: /commitments to \$390 billion/ },
@@ -42,4 +34,44 @@ export const QUESTIONS = [
   { id: "coke-nigeria", symbol: "KO", wording: "own", question: "Why did Coca-Cola sell less juice in Europe and Africa?", query: "Coca-Cola juice volume decline Europe Middle East Africa", answer: /sale of our finished product operations in Nigeria/ },
   { id: "coke-drought", symbol: "KO", wording: "own", question: "Could droughts hurt Coca-Cola's bottling plants?", query: "Coca-Cola drought water scarcity bottling plants", answer: /Water scarcity and poor quality could|resulting in water scarcity or flooding/ },
   { id: "coke-weight", symbol: "KO", wording: "own", question: "Are worries about people's weight bad for Coca-Cola's drinks?", query: "Coca-Cola obesity weight-loss GLP-1 sugar-sweetened beverage demand", answer: /Obesity and other health-related concerns may reduce|ongoing public concern about obesity/ },
+  { id: "apple-ceo", symbol: "AAPL", wording: "own", question: "Who is taking over from Tim Cook?", query: "chief executive officer succession Tim Cook", answer: /Ternus[^]{0,300}(appoint|succe|becom)|(appoint|succe)[^]{0,200}Ternus/ },
+  { id: "apple-dividend", symbol: "AAPL", wording: "filing", question: "What cash dividend did Apple's board declare in November 2026?", query: "cash dividend declared per share board of directors", answer: /dividend of \$0\.27 per share[^]{0,80}November 16, 2026/ },
+  { id: "apple-notes", symbol: "AAPL", wording: "own", question: "How much did Apple borrow in November 2026?", query: "commercial paper term debt issued notes proceeds", answer: /issuance and sale of \$500,000,000 aggregate principal amount/ },
+  { id: "nvidia-ceo", symbol: "NVDA", wording: "own", question: "Why is Jensen Huang being investigated by NVIDIA's own board?", query: "special committee investigation Huang", answer: /commenced an independent investigation/ },
+  { id: "nvidia-outlook", symbol: "NVDA", wording: "filing", question: "What revenue does NVIDIA expect in the fourth quarter of fiscal 2027?", query: "outlook fourth quarter fiscal 2027 revenue expected", answer: /Revenue is expected to be \$130\.0 billion/ },
+  { id: "nvidia-dividend", symbol: "NVDA", wording: "own", question: "Did NVIDIA start paying its shareholders more each quarter?", query: "quarterly cash dividend per share increased", answer: /quarterly cash dividend from \$0\.01 per share to \$0\.25/ },
+  { id: "coke-cfo", symbol: "KO", wording: "own", question: "Who will run Coca-Cola's finances next year?", query: "chief financial officer succession", answer: /Elkins[^]{0,80}will succeed John Murphy|Elkins[^]{0,200}Chief Financial Officer/ },
+  { id: "coke-organic", symbol: "KO", wording: "filing", question: "How much did Coca-Cola's organic revenues grow in the third quarter of 2026?", query: "organic revenue growth third quarter", answer: /organic revenues \(non-GAAP\) grew 7%/ },
+  { id: "coke-ceo", symbol: "KO", wording: "own", question: "Is Coca-Cola changing its boss?", query: "chief executive officer succession retirement", answer: /Braun[^]{0,300}(succe|elected)[^]{0,200}Chief Executive Officer|Chief Executive Officer[^]{0,200}(succe|elected)[^]{0,200}Braun/ },
+  { id: "coke-vote", symbol: "KO", wording: "filing", question: "Did Coca-Cola's shareowners approve executive compensation in the advisory vote?", query: "say-on-pay advisory vote shareowners approved compensation named executive officers", answer: /Advisory Vote to Approve Executive Compensation[^]{0,60}Votes/ },
+  { id: "jpmorgan-outlook", symbol: "JPM", wording: "filing", question: "What net interest income does JPMorgan's management expect for full-year 2026?", query: "net interest income full year 2026 outlook", answer: /net interest income to be approximately \$106\.2 billion|net interest income[^]{0,80}~?\$106/ },
+  { id: "jpmorgan-nii", symbol: "JPM", wording: "filing", question: "Why did JPMorgan's net interest income increase in the third quarter of 2026?", query: "net interest income increased third quarter 2026 driven by", answer: /driven by higher Markets net interest income, higher deposit balances/ },
+  { id: "jpmorgan-apple", symbol: "JPM", wording: "filing", question: "What is JPMorgan's Apple Card transaction?", query: "Apple Card portfolio acquisition", answer: /new issuer of Apple Card|acquire the Apple credit card portfolio/ },
+  { id: "jpmorgan-buffer", symbol: "JPM", wording: "filing", question: "What is JPMorgan's Stress Capital Buffer requirement?", query: "stress capital buffer requirement", answer: /SCB requirement is 2\.5%|SCB\S* requirement[^]{0,80}2\.5%/ },
+  { id: "jpmorgan-cards", symbol: "JPM", wording: "filing", question: "What was JPMorgan's Card Services net charge-off rate in the third quarter of 2026?", query: "Card Services net charge-off rate third quarter", answer: /net charge-off rate of 2\.91%/ },
+  { id: "jpmorgan-cfo", symbol: "JPM", wording: "own", question: "Who will be JPMorgan's next finance chief?", query: "Chief Financial Officer succession", answer: /de Best[^]{0,60}succeed Jeremy Barnum|Bregje as my successor/ },
+  { id: "jpmorgan-buyback", symbol: "JPM", wording: "own", question: "How much of its own stock can JPMorgan buy back?", query: "share repurchase program authorized common stock repurchase", answer: /new \$50 billion common share repurchase program, effective July 1, 2026/ },
+  { id: "jpmorgan-bad-loans", symbol: "JPM", wording: "own", question: "Is JPMorgan setting aside more money for loans that go bad?", query: "allowance for credit losses build reserve release", answer: /net addition to the allowance for credit losses/ },
+  { id: "jpmorgan-hackers", symbol: "JPM", wording: "own", question: "How exposed is JPMorgan to hackers?", query: "cybersecurity attacks breach risk", answer: /techniques used in cyber attacks evolve|unauthorized parties to access information/ },
+  { id: "jpmorgan-crypto", symbol: "JPM", wording: "own", question: "Could digital dollars take payments business away from JPMorgan?", query: "stablecoins central bank digital currency payments competition", answer: /cryptocurrency, including stablecoins/ },
+  { id: "pfizer-paxlovid", symbol: "PFE", wording: "filing", question: "Why did Pfizer's Paxlovid revenues decline?", query: "Paxlovid revenues decreased", answer: /Paxlovid[^]{0,200}(lower COVID-19 infections)/ },
+  { id: "pfizer-medicare", symbol: "PFE", wording: "filing", question: "How does the Medicare Drug Price Negotiation Program affect Eliquis?", query: "Eliquis Medicare Drug Price Negotiation", answer: /became effective for Eliquis on January 1, 2026/ },
+  { id: "pfizer-tariffs", symbol: "PFE", wording: "filing", question: "What do Section 232 tariffs on pharmaceuticals mean for Pfizer?", query: "Section 232 pharmaceutical tariffs", answer: /Section 232 tariffs on imported patented pharmaceuticals/ },
+  { id: "pfizer-cfo", symbol: "PFE", wording: "filing", question: "Who did Pfizer elect as Chief Financial Officer?", query: "elected Chief Financial Officer", answer: /elected Cecile Guegan|Guegan[^]{0,200}Chief Financial Officer/ },
+  { id: "pfizer-savings", symbol: "PFE", wording: "filing", question: "What additional net cost savings did Pfizer announce in the third quarter of 2026?", query: "additional cost savings net cost savings program", answer: /\$1\.0 billion of additional anticipated net cost savings/ },
+  { id: "pfizer-weight", symbol: "PFE", wording: "own", question: "What did Pfizer pay to get into weight-loss drugs?", query: "Metsera acquisition obesity", answer: /\$65\.60 per share in cash/ },
+  { id: "pfizer-heartburn", symbol: "PFE", wording: "own", question: "Is Pfizer being sued over a heartburn medicine?", query: "ranitidine litigation Zantac", answer: /ingestion of Zantac/ },
+  { id: "pfizer-vaccine", symbol: "PFE", wording: "own", question: "Why are fewer people getting Pfizer's Covid shot?", query: "Comirnaty decline demand vaccination rates", answer: /narrower recommendation for vaccination/ },
+  { id: "pfizer-year", symbol: "PFE", wording: "own", question: "Does Pfizer think this year will turn out better than it said before?", query: "raised full-year 2026 guidance adjusted diluted EPS", answer: /raising our full-year 2026 Revenue/ },
+  { id: "pfizer-copies", symbol: "PFE", wording: "own", question: "Are cheaper copies of Pfizer's heart drug on the way?", query: "Eliquis generic competition entry", answer: /settled patent litigations relating to Vyndamax|relating to Vyndamax is ongoing|Eliquis[^]{0,200}generic|generic[^]{0,200}(Eliquis|apixaban)/ },
+  { id: "walmart-outlook", symbol: "WMT", wording: "filing", question: "What net sales growth does Walmart expect for FY27?", query: "fiscal 2027 consolidated net sales growth expected", answer: /expected to grow 4\.9% to 5\.2%|4\.9% to 5\.2%/ },
+  { id: "walmart-margin", symbol: "WMT", wording: "filing", question: "Why did Walmart's gross profit rate increase in the third quarter?", query: "gross profit rate increased third quarter", answer: /[Gg]ross profit rate"?\)? increased 28 and 44 basis points/ },
+  { id: "walmart-sams", symbol: "WMT", wording: "filing", question: "Why did Sam's Club U.S. comparable sales increase?", query: "Sam's Club U.S. comparable sales increased", answer: /Sam's Club U\.S\. comparable sales increased/ },
+  { id: "walmart-ecommerce", symbol: "WMT", wording: "filing", question: "How much did Walmart's eCommerce sales grow in the third quarter?", query: "eCommerce sales increased third quarter", answer: /eCommerce sales up 17% globally/ },
+  { id: "walmart-opioids", symbol: "WMT", wording: "filing", question: "What opioid-related litigation does Walmart face?", query: "opioid litigation", answer: /prescription opioid medications/ },
+  { id: "walmart-refund", symbol: "WMT", wording: "own", question: "Did Walmart get money back from import duties?", query: "tariff refunds import duties IEEPA", answer: /received tariff refunds of approximately/ },
+  { id: "walmart-india", symbol: "WMT", wording: "own", question: "Is India's government going after Walmart's online business there?", query: "Flipkart Indian government investigation e-commerce", answer: /Directorate of Enforcement in India/ },
+  { id: "walmart-theft", symbol: "WMT", wording: "own", question: "Does stealing hurt Walmart?", query: "shrink theft losses inventory", answer: /as a result of shrink or theft|shrink[^]{0,60}(theft|increase)/ },
+  { id: "walmart-ceo", symbol: "WMT", wording: "own", question: "Who became Walmart's boss in 2026?", query: "chief executive officer John Furner", answer: /Furner[^]{0,200}(effective February|succe|appointed|elected)/ },
+  { id: "walmart-medicine", symbol: "WMT", wording: "own", question: "Are government limits on medicine prices hurting Walmart's stores?", query: "prescription drug pricing government regulations pharmacy reimbursement", answer: /maximum fair pric/ },
 ];

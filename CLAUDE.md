@@ -41,7 +41,7 @@ src/lib/briefStore.ts, changes.ts each day's watchlist table (briefs/YYYY-MM-DD.
 src/components/functions/*.tsx   one component per function code
 scripts/service.mjs              `npm run service`: serves `main` in the background from Windows sign-in
 scripts/brief.mjs                `npm run brief`: Claude writes the day's brief of the watchlist (prompt in brief-prompt.json), briefCheck.mjs checks its figures against the report, and `--schedule` sets it up in Task Scheduler
-evals/                           `npm run eval`: questions for Claude through MCP (cases.mjs, templates.mjs), the brief set (briefCases.mjs), its prompt (agent-prompt.json), graders, the runner, run comparisons (compare.mjs) and baselines (baseline.mjs, baselines/, BASELINES.md)
+evals/                           `npm run eval`: questions for Claude through MCP (cases.mjs, templates.mjs), the brief set (briefCases.mjs), its prompt (agent-prompt.json), graders, the runner, run comparisons (compare.mjs) and baselines (baseline.mjs, baselines/, BASELINES.md). retrieval-spike.mjs is the filing-search experiment behind M9's choice of keyword search
 demo/                            the README's demo video in Remotion (copy in features.ts); scripts/demo.mjs shoots its clips
 ```
 

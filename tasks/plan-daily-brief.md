@@ -9,7 +9,7 @@ Four phases, each ending in something you use:
 
 1. **The table.** The watchlist moves to the server. One MCP tool builds the whole table in code, and saves each day's, so the changes are worked out in code too. You can ask Claude for the brief from here on.
 2. **The brief, automated.** `npm run brief` has Claude write it on a schedule, and a `BRIEF` panel shows it. Every figure Claude writes is checked against the table.
-3. **Context from filings (RAG).** The watched companies' SEC filings are indexed on this PC and searched by keyword and by meaning. Claude cites the passages behind each change. Retrieval gets its own evals.
+3. **Context from filings (RAG).** The watched companies' SEC filings are indexed on this PC and searched by keyword. Claude cites the passages behind each change. Retrieval gets its own evals.
 4. **In the cloud (optional).** The same brief runs in a scheduled cloud session, so it arrives when the PC is off.
 
 It's also a portfolio piece. It shows tool design for LLM agents (MCP), agent automation, RAG with measured retrieval, checking an LLM's output against its sources, and a cloud workflow. Each phase ends with its results in the README.
@@ -30,12 +30,11 @@ It's also a portfolio piece. It shows tool design for LLM agents (MCP), agent au
 
   Its output is Markdown, saved beside the day's table. The logic lives in the repo, is tested, and is the same on this PC and in the cloud. The schedule only starts it.
 - **Claude's figures are checked, not trusted.** Before the brief is saved, every zone and percentage in it must match the day's table or a cited passage. On a mismatch Claude retries once, told what didn't match. If it still doesn't match, the brief is saved flagged. This is M8's check step (#119), applied to Claude.
-- **Retrieval runs locally and stays free:**
-  - **Keyword search:** BM25, which catches tickers, figures and exact terms.
-  - **Search by meaning:** a small embedding model run in Node with transformers.js. It runs on the CPU, with no new service, and works the same in a cloud session.
-  - **Merging the two rankings:** reciprocal rank fusion.
+- **Retrieval is keyword search (BM25), run locally and free.** Task 7 measured it against search by meaning (two small embedding models) and both merged, on 20 questions about six filings:
+  - **Merging finds at most two more answers of the 20** at any passage size, where the bar set beforehand was three. That isn't worth a 455 MB dependency, a 34 MB model and about a minute of embedding for six filings.
+  - **Claude writes the query, so wording matters less.** Asked in words the filing doesn't use, keyword search alone finds 5 of 10 answers. With the queries Claude writes when told the search matches words, it finds 9 of 10.
 
-  The index is a few files in the data folder. Indexing the filings of at most 50 companies doesn't need a vector database. A spike decides between the options on measured recall before any of it is built.
+  The index is a few files in the data folder. Indexing the filings of at most 50 companies doesn't need a vector database.
 - **The app still never calls Claude.** Claude calls in through MCP, started by `npm run brief` or by you, as CLAUDE.md allows.
 - **The brief isn't advice.** Its prompt keeps it to the tools' findings and filings, and every brief ends with "Not investment advice."
 
@@ -182,19 +181,29 @@ The embedding model is about 35–130 MB and downloads on first use, so ask firs
 
 **Verification:** the numbers in the PR, run twice with the same results.
 
-**Dependencies:** none (it can run beside Phase 2). **Files:** `evals/retrieval-spike.mjs` (new), `evals/retrieval-questions.mjs` (new), `package.json`. **Scope:** M.
+**Outcome:** keyword search alone, with passages of about 500 tokens and no embedding model. Right answers in the top 5, of 20, at 500 tokens:
+
+| Method | The question as asked | Claude's query |
+|---|---|---|
+| Keywords | 14 | 18 |
+| Meaning (bge-small-en-v1.5 / all-MiniLM-L6-v2) | 15 / 16 | 19 / 18 |
+| Both merged (bge-small-en-v1.5 / all-MiniLM-L6-v2) | 15 / 15 | 19 / 19 |
+
+transformers.js does run inside the Next server and passes `npm run build`, so it can be added later if a larger set shows it's worth it.
+
+**Dependencies:** none (it can run beside Phase 2). **Files:** `evals/retrieval-spike.mjs` (new), `evals/retrieval-questions.mjs` (new). **Scope:** M.
 
 #### Task 8 (#138): The filing index and `search_filings`
 **Description:** The method Task 7 chose, built for the watchlist:
 - **Indexing:** each watched company's 10-K, 10-Qs and 8-Ks from the last year, indexed into the data folder. Only new filings are fetched, within SEC's 10 requests a second and with its User-Agent.
-- **The tool:** a new MCP tool, `search_filings(query, symbols?, forms?)`, returns the best passages, each with its form, filing date, section and link.
-- **Evals:** retrieval gets its own set (`npm run eval:retrieval`), scored on recall@5 and MRR with a saved baseline. A change to splitting, the model or the merging is judged on it.
+- **The tool:** a new MCP tool, `search_filings(query, symbols?, forms?)`, returns the best passages, each with its form, filing date, section and link. Its description tells Claude that the search matches words, not meaning, and to write the query in the filing's own words: Task 7's scores depend on it.
+- **Evals:** retrieval gets its own set (`npm run eval:retrieval`), scored on recall@5 and MRR with a saved baseline. A change to splitting or to the search is judged on it, including adding search by meaning.
 
 **Acceptance criteria:**
 - [ ] A new symbol on the watchlist is indexed on the next report, and a new filing on the next run.
 - [ ] `search_filings` returns cited passages, and an unknown symbol or empty index says so.
 - [ ] The retrieval baseline is within noise of Task 7's recommendation.
-- [ ] Tests and CI stay off the network, with recorded filings and the embedding model stubbed.
+- [ ] Tests and CI stay off the network, with recorded filings.
 
 **Verification:** tests on recorded filings; one real index of the watchlist, with its size and time; the retrieval eval and its baseline.
 
@@ -250,8 +259,8 @@ Tasks 1 → 2 → 3 → 4 → 5 and 6 → 9 (#131 → #132 → #133 → #134 →
 |---|---|---|
 | Yahoo throttles 20–50 symbols at once | Medium | A few symbols at a time, with the existing cache. The report shows a failed row rather than failing whole. |
 | The Claude app redirects writes from its sessions | Medium | The data folder is in the home folder, not `%LOCALAPPDATA%`, and `FINTERMINAL_DATA` can move it. Task 1 checks that the background server and a session's dev server see the same file. |
-| transformers.js needs a native module in Next's server | Medium | Task 7 proves it before anything is built on it. The fallback is keyword search alone, which needs no model. |
-| Filings are large (a 10-K is often 300–500 KB) | Low | Index only the watched companies, a year back, fetching only new filings. Text and vectors live in plain files. |
+| Keyword search misses an answer in other words | Medium | The tool's description has Claude write the filing's words. `npm run eval:retrieval` scores it, and search by meaning can be added if the score falls short: Task 7 showed it runs in Next's server. |
+| Filings are large (a 10-K is often 300–500 KB) | Low | Index only the watched companies, a year back, fetching only new filings. The text lives in plain files. |
 | A brief states a wrong figure | Medium | Task 6's check against the table, one retry, then a flag. The table itself comes from code. |
 | Your positions leak | High | They stay in the data folder and the cloud environment's settings. Examples in issues, PRs and the README use public symbols only. |
 | Subscription usage | Low | One brief a day on Haiku by default. Evals with Claude are run by hand, not in CI. |

@@ -5,6 +5,10 @@
 //   node evals/retrieval-spike.mjs --sections          what each filing split into
 //   node evals/retrieval-spike.mjs                     keyword search's scores, for each passage size
 //   node evals/retrieval-spike.mjs --questions         and each question's rank
+//   node evals/retrieval-spike.mjs --models            and search by meaning, and both merged, for each embedding model
+// --models needs transformers.js, which isn't one of the project's dependencies (about 455 MB on disk):
+//   npm install --no-save @huggingface/transformers@4.3.2
+// The models (34 and 23 MB) download once from huggingface.co into .cache/models (gitignored), and run on the CPU.
 // Filings download once into .cache/filings (gitignored), with SEC_USER_AGENT from .env.local, as the SEC asks.
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
@@ -141,6 +145,28 @@ export const score = (places) => ({
   mrr: places.reduce((sum, place) => sum + 1 / place, 0) / places.length,
 });
 
+/** Embedding models to compare, pinned to a commit. `reads` is the most tokens each takes: the rest of a passage is cut off. */
+const MODELS = [
+  { name: "bge-small", id: "Xenova/bge-small-en-v1.5", revision: "ea104dacec62c0de699686887e3f920caeb4f3e3", pooling: "cls", reads: 512, ask: "Represent this sentence for searching relevant passages: " },
+  { name: "MiniLM", id: "Xenova/all-MiniLM-L6-v2", revision: "751bff37182d3f1213fa05d7196b954e230abad9", pooling: "mean", reads: 256, ask: "" },
+];
+
+/** A model as { embed(text) → unit vector, size(text) → its real token count }, 8-bit and on the CPU. */
+async function loadModel({ id, revision, pooling, reads }) {
+  const { env, pipeline } = await import("@huggingface/transformers");
+  env.cacheDir = join(REPO, ".cache", "models");
+  const extract = await pipeline("feature-extraction", id, { revision, dtype: "q8", device: "cpu" });
+  // Its own setting, which the library offers no option for: MiniLM was trained on up to 256 tokens, but its file says 512.
+  extract.tokenizer._tokenizerConfig.model_max_length = reads;
+  return {
+    // One text at a time: an 8-bit model scales its numbers to the whole batch, so a text's vector would depend on its neighbours.
+    embed: async (text) => (await extract(text, { pooling, normalize: true })).data,
+    size: (text) => extract.tokenizer.encode(text).length,
+  };
+}
+
+const dot = (a, b) => a.reduce((sum, x, i) => sum + x * b[i], 0);
+
 const REPO = fileURLToPath(new URL("..", import.meta.url));
 
 /** A filing's HTML, from .cache/filings or EDGAR: one at a time, so well within its ten requests a second. */
@@ -162,7 +188,7 @@ async function download(url) {
 }
 
 async function main() {
-  const { values } = parseArgs({ options: { sections: { type: "boolean" }, questions: { type: "boolean" } } });
+  const { values } = parseArgs({ options: { sections: { type: "boolean" }, questions: { type: "boolean" }, models: { type: "boolean" } } });
   const filings = [];
   for (const filing of FILINGS) filings.push({ ...filing, sections: sections(filingText(await download(filing.url))) });
   if (values.sections) {
@@ -172,8 +198,12 @@ async function main() {
     }
     return;
   }
+
+  const models = [];
+  for (const model of values.models ? MODELS : []) models.push({ ...model, ...(await loadModel(model)) });
   const rows = [];
   const places = [];
+  const costs = [];
   for (const size of SIZES) {
     const index = filings.flatMap(({ symbol, company, form, filed, sections }) =>
       sections.flatMap(({ item, title, lines }) =>
@@ -182,35 +212,63 @@ async function main() {
     );
     const started = performance.now();
     const keywords = keywordIndex(index.map(({ indexed }) => indexed));
-    const built = performance.now() - started;
-    for (const within of ["its company", "all three"]) {
-      const found = [];
-      const searching = performance.now();
-      for (const { id, symbol, wording, question, answer } of QUESTIONS) {
-        const right = new Set(index.flatMap((each, i) => (each.symbol === symbol && answer.test(each.text) ? [i] : [])));
-        if (right.size === 0) throw new Error(`No passage answers ${id}: its answer isn't in ${symbol}'s filings.`);
-        const allowed = within === "its company" ? (i) => index[i].symbol === symbol : undefined;
-        found.push({ id, wording, right: right.size, keywords: firstRight(rank(keywords(question), allowed), right) });
+    // Each way to score the passages for a question, and how long its index took to build and it takes to answer.
+    const ways = [{ name: "keywords", search: async (question) => keywords(question), built: performance.now() - started, searching: 0 }];
+    for (const { name, ask, reads, embed, size: count } of models) {
+      const embedding = performance.now();
+      const vectors = [];
+      for (const { indexed } of index) vectors.push(await embed(indexed));
+      const built = performance.now() - embedding;
+      ways.push({ name, search: async (question) => { const vector = await embed(ask + question); return vectors.map((each) => dot(vector, each)); }, built, searching: 0 });
+      costs.push({ model: name, "passage size": size, passages: index.length, "cut off": percent(index.filter(({ indexed }) => count(indexed) > reads).length / index.length) });
+    }
+
+    const found = [];
+    for (const { id, symbol, wording, question, query, answer } of QUESTIONS) {
+      const right = new Set(index.flatMap((each, i) => (each.symbol === symbol && answer.test(each.text) ? [i] : [])));
+      if (right.size === 0) throw new Error(`No passage answers ${id}: its answer isn't in ${symbol}'s filings.`);
+      for (const [asked, text] of [["question", question], ["query", query]]) {
+        const rankings = {};
+        for (const way of ways) {
+          const searching = performance.now();
+          rankings[way.name] = rank(await way.search(text), (i) => index[i].symbol === symbol);
+          way.searching += performance.now() - searching;
+        }
+        for (const { name } of models) rankings[`keywords + ${name}`] = fuse([rankings.keywords, rankings[name]]);
+        for (const [method, ranking] of Object.entries(rankings)) found.push({ id, wording, asked, method, right: right.size, place: firstRight(ranking, right) });
       }
-      const each = (performance.now() - searching) / QUESTIONS.length;
-      const of = (wording) => score(found.filter((one) => !wording || one.wording === wording).map((one) => one.keywords));
+    }
+    places.push(...found.map((one) => ({ size, ...one })));
+
+    for (const method of new Set(found.map((one) => one.method))) {
+      const of = (asked, wording) => score(found.filter((one) => one.method === method && one.asked === asked && (!wording || one.wording === wording)).map(({ place }) => place));
+      const used = ways.filter(({ name }) => method.split(" + ").includes(name));
+      const sum = (key) => used.reduce((total, way) => total + way[key], 0);
       rows.push({
-        method: "keywords",
         "passage size": size,
-        passages: index.length,
-        searching: within,
-        "recall@5": percent(of().found),
-        MRR: of().mrr.toFixed(3),
-        "filing's words": percent(of("filing").found),
-        "own words": percent(of("own").found),
-        "index built": `${Math.round(built)} ms`,
-        "a search": `${each.toFixed(1)} ms`,
+        method,
+        "recall@5": percent(of("question").found),
+        MRR: of("question").mrr.toFixed(3),
+        "filing's words": percent(of("question", "filing").found),
+        "own words": percent(of("question", "own").found),
+        "Claude's query": percent(of("query").found),
+        "its MRR": of("query").mrr.toFixed(3),
+        "index built": `${(sum("built") / 1000).toFixed(1)} s`,
+        "a search": `${(sum("searching") / QUESTIONS.length / 2).toFixed(1)} ms`,
       });
-      if (within === "its company") places.push(...found.map((one) => ({ size, ...one })));
     }
   }
   console.table(rows);
-  if (values.questions) console.table(QUESTIONS.map(({ id, wording }) => ({ question: id, wording, ...Object.fromEntries(places.filter((one) => one.id === id).map(({ size, right, keywords }) => [`${size}: place (right ones)`, `${keywords} (${right})`])) })));
+  if (costs.length > 0) console.table(costs);
+  if (values.questions) {
+    for (const size of SIZES) {
+      console.log(`\nPlace of the first right passage, ${size}-token passages: the question / Claude's query`);
+      console.table(QUESTIONS.map(({ id, wording }) => {
+        const own = places.filter((one) => one.id === id && one.size === size);
+        return { question: id, wording, right: own[0].right, ...Object.fromEntries(own.filter(({ asked }) => asked === "question").map(({ method, place }) => [method, `${place} / ${own.find((one) => one.method === method && one.asked === "query").place}`])) };
+      }));
+    }
+  }
 }
 
 /** Passage sizes to compare, in tokens: the small embedding models read at most 512. */

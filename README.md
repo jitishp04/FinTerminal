@@ -6,6 +6,8 @@ https://github.com/user-attachments/assets/9ed9ea67-4b52-4a2b-b38a-f7f3ce52fda0
 
 **Covers:** US stocks and ETFs, world indices, FX, commodities, SEC fundamentals and filings, and US macro and rates.
 
+**With Claude:** it's an MCP server too, so Claude can answer from its data. Every weekday Claude can also write [a brief of your watchlist](docs/sample-brief.md), and code checks its figures and quotes against their sources before it's saved. [How the brief is designed](docs/adr/0002-brief-design.md).
+
 It's for personal use on your own machine. Don't host it publicly: Yahoo Finance's data is unofficial and limited to personal use.
 
 ## Setup
@@ -141,7 +143,7 @@ Then ask Claude things like "Is NVDA above its 40-week line?", "Give me today's 
 
 Ask Claude "Why did NVIDIA's gross margin go up?" or "Could droughts hurt Coca-Cola's bottling plants?" and it searches the filings of the companies on your watchlist, then answers with the passages it found. `watchlist_report` keeps them up to date, so a company you add is searchable after the next report. The first time takes a minute or two: 19 companies' 432 filings took 86 seconds and 32 MB. After that only new filings are fetched. Funds and foreign companies don't file these, so they can't be searched.
 
-The search matches words, not meaning, and Claude writes the query in a filing's words: "water scarcity" for droughts. Search by meaning, with an embedding model, was measured too and added too little to be worth a model. A paragraph that each 10-Q repeats comes up once, from the latest.
+The search matches words, not meaning, and Claude writes the query in a filing's words: "water scarcity" for droughts. In a test of 60 questions, a right passage was in the top 5 for 52 of them ([Evals](#evals)). Search by meaning, with an embedding model, was measured too, on 20 questions: it found at most two more answers, too few to be worth a model. A paragraph that each 10-Q repeats comes up once, from the latest.
 
 ### The daily brief
 
@@ -150,11 +152,11 @@ The search matches words, not meaning, and Claude writes the query in a filing's
 - the changes since the last day saved, symbol by symbol, with filings' links and earnings coming up;
 - a sentence quoted from each new filing, and from the latest results of a company whose trend, zone, 40-week line or signal changed with nothing new filed.
 
-So a new 8-K says what it's about, not just that it exists:
+So a new 8-K says what it's about, not just that it exists. From a [real brief](docs/sample-brief.md) of eight public symbols:
 
-> **KO**
-> - DCA zone: 2X Buy to 1X Add.
-> - 8-K, 2026-11-23 (link): "The Coca-Cola Company today announced that David Elkins, a finance leader with extensive experience across global pharmaceuticals and consumer products companies, will become executive vice president and chief financial officer of Coca-Cola April 2, 2027, succeeding John Murphy." (press release)
+> - **KO**
+>   - DCA zone changed from Light trim to 1X Add.
+>   - 8-K, 2026-11-23 ([link](https://www.sec.gov/Archives/edgar/data/21344/000155278126000567/e26458_ko-8k.htm)): "David Elkins, a finance leader with extensive experience across global pharmaceuticals and consumer products companies, will become executive vice president and chief financial officer of Coca-Cola April 2, 2027, succeeding John Murphy." ([press release](https://www.sec.gov/Archives/edgar/data/21344/000155278126000567/e26458_ex99-1.htm))
 
 The quotes are context: the brief doesn't say they're why a price moved.
 
@@ -167,7 +169,7 @@ npm run brief -- --model sonnet
 
 Haiku writes it unless `--model` or `BRIEF_MODEL` in `.env.local` says otherwise. If FinTerminal isn't running, no watchlist is saved, or Claude Code is signed out, it stops with what to do and saves nothing. Each run adds a line to `~/.finterminal/brief.log`.
 
-Before saving, it checks the brief's figures against the report Claude read (`scripts/briefCheck.mjs`). A line about a symbol may state only that symbol's close, within rounding, the percentages in its row, and its DCA zone, or a zone it moved from. So a made-up figure, or one put on another symbol's row, is caught. Each quote must be word for word in the filing it links, and under its own company, and a filing's figures may appear only inside a quote. If anything is wrong, Claude writes the brief again, told what; the footer then says "on a second try". If some are still wrong, the brief is saved with a warning at the top naming each one, and `BRIEF` shows it in red. If the filings couldn't be searched, the brief has their links alone, and the footer says "no filings were searched".
+Before saving, it checks the brief's figures against the report Claude read (`scripts/briefCheck.mjs`). A line about a symbol may state only that symbol's close, within rounding, the percentages in its row, and its DCA zone, or a zone it moved from. So a made-up figure, or another symbol's, is caught unless the row happens to hold the same number. Each quote must be word for word in the filing it links, and under its own company, and a filing's figures may appear only inside a quote. If anything is wrong, Claude writes the brief again, told what; the footer then says "on a second try". If some are still wrong, the brief is saved with a warning at the top naming each one, and `BRIEF` shows it in red. It doesn't check a trend's name, a date, or that a figure is in the right column: [what the check misses](docs/adr/0002-brief-design.md#what-the-check-doesnt-catch) has the measurements. If the filings couldn't be searched, the brief has their links alone, and the footer says "no filings were searched".
 
 To have it written every weekday, run this once in your own terminal, such as PowerShell. From inside an app like Claude's, Windows may keep the change private to that app.
 
@@ -189,7 +191,7 @@ The tools only read. FinTerminal listens only on 127.0.0.1, the background serve
 
 It asks Claude Code, signed in as in your terminal, with only FinTerminal's MCP tools and the instructions in `evals/agent-prompt.json`. Each question is one short conversation on your Claude subscription, so the evals aren't in CI.
 
-Three sets of questions:
+Four sets of questions:
 
 | Set | What it is | A run |
 |---|---|---|

@@ -1,8 +1,10 @@
 // Checks a brief's figures and quotes against what Claude wrote it from, as `npm run brief` does before saving it and
 // the eval's brief set does to grade it.
-// - Figures, against the report: a line that names a symbol may state only that symbol's, i.e. its close, within
-//   rounding, the percentages in its row, and its DCA zone or one its changes name. So a figure that's made up, or put on
-//   another symbol's row, is caught. A line that names no symbol may state any symbol's. Links and quotes aren't read.
+// - Figures, against the report: a line that names a symbol, or is under one, may state only that symbol's, i.e. its
+//   close, within rounding, the percentages in its row, and its DCA zone or one its changes name. So a figure that's made
+//   up, or put under another symbol, is caught. A line under no symbol may state any symbol's. Links and quotes aren't read.
+// - Dates, against the report's and the filings' for that symbol.
+// - A table, as the script writes the brief's own.
 // - Quotes, against the filings' passages search_filings gave: each must be in a passage word for word, with that
 //   passage's link on its line, under the symbol whose filing it is.
 import { namesZone } from "../evals/grade.mjs";
@@ -16,6 +18,8 @@ const SIGNED = /([+\-−]?)(\d+(?:\.\d+)?)/g;
 const CLOSE = /(\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?)\s?([A-Z]{3})\b/g;
 /** An amount in dollars, as filings give them: "$115.8 billion". A close may be written so too. */
 const DOLLARS = /\$\s?(\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?)/g;
+/** A date as the report gives them: "2026-12-14". */
+const DATE = /\b\d{4}-\d{2}-\d{2}\b/g;
 /** A zone as a brief names it: "2X", "4×", "Light trim". */
 const ZONE = /\b[1-4]\s?[x×](?![a-z])|\b(?:light|strong) trim\b/gi;
 
@@ -27,15 +31,17 @@ const stringsIn = (value) => (typeof value === "string" ? [value] : value && typ
 const escape = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 /** What a brief may say about `row`'s symbol. */
-function allowed(row, changes) {
+function allowed(row, { date, comparedWith, changes = [], latestResults = [] }, passages) {
+  const own = ({ symbol }) => symbol === row.symbol;
   // Every number in a text with a %: THS gives its earnings weeks as "+1  +2  +5  +2 %", one % for four figures.
   const percents = stringsIn(row)
     .filter((text) => text.includes("%"))
     .flatMap((text) => [...text.matchAll(SIGNED)].map(([, sign, number]) => (sign && sign !== "+" ? -1 : 1) * Number(number)));
   // DCA's own percentages, e.g. belowHigh52wPct, have their direction in their name, so either sign may be written.
   for (const [key, value] of Object.entries(row.dca ?? {})) if (key.endsWith("Pct") && typeof value === "number") percents.push(value, -value);
-  const zones = [row.dca?.zone, ...changes.filter((change) => change.symbol === row.symbol && change.kind === "zone").flatMap(({ from, to }) => [from, to])];
-  return { symbol: row.symbol, percents, zones: zones.filter(Boolean), close: row.thesis?.close, currency: row.thesis?.currency };
+  const zones = [row.dca?.zone, ...changes.filter((change) => own(change) && change.kind === "zone").flatMap(({ from, to }) => [from, to])];
+  const dates = stringsIn([row, date, comparedWith, changes.filter(own), latestResults.filter(own), passages.filter(own).map(({ filed }) => filed)]);
+  return { symbol: row.symbol, percents, dates, zones: zones.filter(Boolean), close: row.thesis?.close, currency: row.thesis?.currency };
 }
 
 /** Whether `line` names `symbol`, as a whole symbol: "KO" in "| KO |" or "**KO:**", not in "KOF". */
@@ -76,11 +82,12 @@ function quoteProblem(quote, links, symbols, passages) {
  * Claude to fix and for the warning on a brief that's still wrong. None means every figure and quote checks out.
  */
 export function checkBrief(text, report, passages = []) {
-  const rows = (report.rows ?? []).map((row) => allowed(row, report.changes ?? []));
+  const rows = (report.rows ?? []).map((row) => allowed(row, report, passages));
   const inReport = stringsIn(report).map(plain);
   const known = (quote) => [...inReport, ...passages.map((passage) => plain(passage.text))].some((each) => each.includes(quoted(quote)));
   const mismatches = [];
-  // The symbols the last line to name one named: a quote on the line under "**KO**" is KO's.
+  if (/^\s*\|/m.test(text)) mismatches.push("Claude wrote a table of its own. FinTerminal writes the brief's table.");
+  // The rows of the symbols the last line to name one named: what's on the line under "**KO**" is KO's.
   let under = [];
   for (const raw of text.split("\n")) {
     const links = [...raw.matchAll(LINK)].map(([link]) => link.replace(/[.,;:]+$/, ""));
@@ -88,16 +95,17 @@ export function checkBrief(text, report, passages = []) {
     const quotes = quotesIn(linkless, known);
     const line = quotes.reduce((rest, quote) => rest.replace(quote, () => ""), linkless);
     const named = rows.filter(({ symbol }) => namesSymbol(line, symbol));
-    if (named.length > 0) under = named.map(({ symbol }) => symbol);
+    if (named.length > 0) under = named;
+    const symbols = under.map(({ symbol }) => symbol);
+    const who = symbols.join(", ") || "A line under no symbol";
     for (const quote of quotes) {
       // The report's own words, such as a trend's name, need no link.
       if (inReport.some((each) => each.includes(quoted(quote)))) continue;
-      const problem = quoteProblem(quote, links, under, passages);
-      if (problem) mismatches.push(`${under.join(", ") || "A line under no symbol"}: ${problem}`);
+      const problem = quoteProblem(quote, links, symbols, passages);
+      if (problem) mismatches.push(`${who}: ${problem}`);
     }
-    const scope = named.length > 0 ? named : rows;
-    const who = named.length > 0 ? named.map(({ symbol }) => symbol).join(", ") : "A line that names no symbol";
-    const whose = named.length === 1 ? `${who}'s row` : "the report";
+    const scope = under.length > 0 ? under : rows;
+    const whose = under.length === 1 ? `${who}'s row` : "the report";
     for (const [written, sign, number] of line.matchAll(PERCENT)) {
       const shown = Number(number);
       const matches = (value) => (sign ? roundsTo(sign === "+" ? shown : -shown, value, places(number)) : roundsTo(shown, Math.abs(value), places(number)));
@@ -106,7 +114,10 @@ export function checkBrief(text, report, passages = []) {
     for (const [written] of line.matchAll(ZONE)) {
       if (scope.some(({ zones }) => zones.some((zone) => namesZone(written, zone).pass))) continue;
       const zones = [...new Set(scope.flatMap(({ zones }) => zones))];
-      mismatches.push(`${who}: the zone ${written} isn't ${named.length === 1 ? `${who}'s` : "theirs"} (the report has ${zones.join(", ") || "no zone"}).`);
+      mismatches.push(`${who}: the zone ${written} isn't ${under.length === 1 ? `${who}'s` : "theirs"} (the report has ${zones.join(", ") || "no zone"}).`);
+    }
+    for (const [written] of line.matchAll(DATE)) {
+      if (!scope.some(({ dates }) => dates.includes(written))) mismatches.push(`${who}: the date ${written} isn't one the report gives${symbols.length > 0 ? ` for ${who}` : ""}.`);
     }
     for (const [written, number, currency] of line.matchAll(CLOSE)) {
       const closes = scope.filter((row) => row.currency === currency && typeof row.close === "number");

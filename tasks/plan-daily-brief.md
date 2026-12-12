@@ -244,7 +244,7 @@ Claude Code gives a tool 60 seconds by default, less than a first index takes, s
 - [ ] `docs/adr/0002-brief-design.md` records: code builds the table, Claude only explains it; how retrieval was chosen; and why the checks are generic.
 - [ ] Review with you before Phase 4.
 
-As built: the sample is `docs/sample-brief.md`, from eight public symbols. Altering it one detail at a time showed what the check misses: trends, dates, the side of the 40-week line, and figures in the wrong column. None of those was wrong in the 137 briefs saved while testing. The fix to consider before Phase 4 is for the script to write the table itself, so Claude writes only the changes.
+As built: the sample is `docs/sample-brief.md`, from eight public symbols. Altering it one detail at a time showed what the check misses: trends, dates, the side of the 40-week line, and figures in the wrong column. The script now writes the table itself, so Claude writes only the changes, and the check reads dates (#155): one test brief had given a filing the wrong year.
 
 ### Phase 4: in the cloud (optional)
 

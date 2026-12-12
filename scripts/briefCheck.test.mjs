@@ -7,25 +7,21 @@ const { rows } = JSON.parse(readFileSync(new URL("../evals/brief-report.json", i
 const report = (changes = []) => ({ date: "2026-12-11", comparedWith: "2026-12-10", changes, rows });
 const row = (symbol) => rows.find((each) => each.symbol === symbol);
 
-/** The brief's table as the prompt asks for it, copied right from the report. */
-function table() {
-  const lines = ["| Symbol | Close | Trend | vs 40w line | 12m return | From 52w high | DCA zone |", "|---|---|---|---|---|---|---|"];
-  for (const { symbol, thesis, dca } of rows) {
-    const close = `${thesis.close.toFixed(symbol.endsWith("=X") ? 4 : 2)} ${thesis.currency}`;
-    const { Trend, "vs 40w line": line, "12m return": year, "From 52w high": high } = thesis.summary;
-    lines.push(`| ${symbol} | ${close} | ${Trend} | ${line} | ${year} | ${high} | ${dca.error ? "n/a (DCA doesn't cover currencies)" : dca.zone} |`);
-  }
-  return lines.join("\n");
-}
-const brief = (...more) => ["# Brief for 2026-12-11", "", table(), "", "## Changes since 2026-12-10", "", ...more].join("\n");
-/** The brief with `symbol`'s table row changed by `edit`. */
-const withRow = (symbol, edit) => brief().replace(new RegExp(`^\\| ${symbol.replace(/[.=]/g, "\\$&")} \\|.*$`, "m"), (line) => edit(line));
+/** A line for each symbol with its figures, copied right from the report. */
+const lines = rows.map(({ symbol, thesis, dca }) => {
+  const close = `${thesis.close.toFixed(symbol.endsWith("=X") ? 4 : 2)} ${thesis.currency}`;
+  const { Trend, "vs 40w line": line, "12m return": year, "From 52w high": high } = thesis.summary;
+  return `- **${symbol}:** ${close}, ${Trend}, ${line}, ${year}, ${high}, ${dca.zone ?? "no DCA zone"}`;
+});
+const brief = (...more) => [...lines, "", ...more].join("\n");
+/** The brief with `symbol`'s line changed by `edit`. */
+const withRow = (symbol, edit) => brief().replace(lines.find((line) => line.startsWith(`- **${symbol}:**`)), (line) => edit(line));
 
 describe("checkBrief", () => {
   it("passes a brief that copies the report, rounded as the prompt asks", () => {
     expect(checkBrief(brief("There were no changes."), report())).toEqual([]);
     expect(row("KO").thesis.close).toBe(94.8351);
-    expect(brief()).toContain("| KO | 94.84 USD |");
+    expect(brief()).toContain("- **KO:** 94.84 USD,");
   });
 
   it("catches a wrong zone, or another symbol's zone on a row", () => {
@@ -59,9 +55,16 @@ describe("checkBrief", () => {
     expect(checkBrief(brief(...prose), report())).toEqual([]);
   });
 
-  it("checks a line that names no symbol against every row", () => {
-    expect(checkBrief(brief("The S&P 500 is up 4% over the year."), report())).toEqual([]);
-    expect(checkBrief(brief("Markets fell 13% this week."), report())).toEqual(["A line that names no symbol: 13% isn't in the report."]);
+  it("checks a line that names no symbol against the one it's under, or every row if it's under none", () => {
+    const moved = report([{ symbol: "KO", kind: "zone", from: "2X Buy", to: "1X Add" }]);
+    expect(checkBrief("**KO**\n- DCA zone moved from 2X Buy to 1X Add.\n- +11% from its 40-week line.", moved)).toEqual([]);
+    // ORCL's zone and NVDA's gap.
+    expect(checkBrief("**KO**\n- DCA zone moved from 2X Buy to 4X Extreme buy.\n- -37% from its 40-week line.", moved)).toEqual([
+      "KO: the zone 4X isn't KO's (the report has 1X Add, 2X Buy).",
+      "KO: -37% isn't in KO's row.",
+    ]);
+    expect(checkBrief("The S&P 500 is up 4% over the year.", report())).toEqual([]);
+    expect(checkBrief("Markets fell 13% this week.", report())).toEqual(["A line under no symbol: 13% isn't in the report."]);
   });
 
   it("catches a close that isn't the report's, within rounding", () => {
@@ -70,14 +73,38 @@ describe("checkBrief", () => {
     expect(checkBrief(withRow("VOLV-B.ST", (line) => line.replace("340.00 SEK", "345.00 SEK")), report())).toEqual(["VOLV-B.ST: the close 345.00 SEK isn't the report's (340 SEK)."]);
   });
 
+  it("catches a date the report doesn't give for that symbol", () => {
+    const url = "https://www.sec.gov/Archives/edgar/data/21344/000155278126000567/2025-01-01.htm";
+    const filed = report([
+      { symbol: "KO", kind: "filing", form: "8-K", filed: "2026-11-23", url },
+      { symbol: "ORCL", kind: "earnings", date: "2026-12-14", estimate: false },
+    ]);
+    const dated = (date) => `**KO**\n- 8-K, ${date} ([link](${url}))`;
+    expect(checkBrief(dated("2026-11-23"), filed)).toEqual([]);
+    expect(checkBrief(dated("2023-11-23"), filed)).toEqual(["KO: the date 2023-11-23 isn't one the report gives for KO."]);
+    // ORCL's earnings date.
+    expect(checkBrief(dated("2026-12-14"), filed)).toEqual(["KO: the date 2026-12-14 isn't one the report gives for KO."]);
+    expect(checkBrief("**SPY**\n- BUY signal, week of 2026-03-09, since 2026-12-10.", report())).toEqual([]);
+    expect(checkBrief("No changes since 2026-12-01.", report())).toEqual(["A line under no symbol: the date 2026-12-01 isn't one the report gives."]);
+    // A passage's filing has its date too.
+    expect(checkBrief("**KO**\n- Its 10-Q of 2026-10-28.", report(), [{ symbol: "KO", text: "", url, filed: "2026-10-28" }])).toEqual([]);
+  });
+
+  it("catches a table, which the script writes itself", () => {
+    const right = ["| Symbol | Close |", "|---|---|", "| KO | 94.84 USD |"];
+    expect(checkBrief(brief(...right), report())).toEqual(["Claude wrote a table of its own. FinTerminal writes the brief's table."]);
+  });
+
   it("names symbols whole, and doesn't read links, dates or counts as figures", () => {
+    const url = "https://www.sec.gov/Archives/edgar/data/1045810/000104581026000101/nvda-20261025%2Bx.htm";
+    const filed = report([{ symbol: "NVDA", kind: "filing", form: "10-Q", filed: "2026-12-09", url }]);
     const lines = [
       "- **NVDA:** 2 SEC filings, on 2026-12-09:",
-      "  - 10-Q: https://www.sec.gov/Archives/edgar/data/1045810/000104581026000101/nvda-20261025%2Bx.htm",
+      `  - 10-Q: ${url}`,
       "- KOF is up 99%.",
     ];
-    // KOF isn't KO, so its line names no symbol, and 99% is in no row.
-    expect(checkBrief(brief(...lines), report())).toEqual(["A line that names no symbol: 99% isn't in the report."]);
+    // KOF isn't KO, so its line is still under NVDA.
+    expect(checkBrief(brief(...lines), filed)).toEqual(["NVDA: 99% isn't in NVDA's row."]);
   });
 });
 
@@ -85,7 +112,7 @@ describe("checkBrief's quotes", () => {
   const SEC = "https://www.sec.gov/Archives/edgar/data";
   const [FILING, RELEASE, NVDA_10Q] = [`${SEC}/21344/1/ko-8k.htm`, `${SEC}/21344/1/ex99-1.htm`, `${SEC}/1045810/2/nvda-10q.htm`];
   const passages = [
-    { symbol: "KO", text: 'The Coca-Cola Company (the "Company") announced that David Elkins\nwill become Chief Financial Officer.', url: FILING },
+    { symbol: "KO", text: 'The Coca-Cola Company (the "Company") announced that David Elkins\nwill become Chief Financial Officer.', url: FILING, filed: "2026-10-27" },
     { symbol: "KO", text: "Global Unit Case Volume Grew 5%\nNet revenues grew 7% to $13.4 billion, and the company's margin was 33.4%.", url: RELEASE },
     { symbol: "NVDA", text: "Revenue was $115.8 billion, up 103% from a year ago.", url: NVDA_10Q },
   ];

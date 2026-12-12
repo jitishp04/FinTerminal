@@ -1,9 +1,10 @@
 // `npm run brief`: today's brief of your watchlist, written by Claude Code headless (evals/claude.mjs) on your
 // subscription, with only FinTerminal's MCP tools and the prompt in scripts/brief-prompt.json. Claude calls
-// watchlist_report, which saves the day's table, and search_filings to quote what new filings say; this saves Claude's
-// Markdown beside the table, as briefs/YYYY-MM-DD.md, under a footer written here: the data's dates, the model, the
-// prompt's fingerprint and "Not investment advice."
-// Before saving, it checks the brief's figures against the report, and its quotes against the filings (briefCheck.mjs).
+// watchlist_report, which saves the day's rows, and search_filings to quote what new filings say, then writes what
+// changed. This saves that beside the rows, as briefs/YYYY-MM-DD.md, under the title and table, which are written here
+// from the report so that Claude can't get a cell wrong, and above a footer: the data's dates, the model, the prompt's
+// fingerprint and "Not investment advice."
+// Before saving, it checks Claude's figures against the report, and its quotes against the filings (briefCheck.mjs).
 // If any don't match, Claude writes it again, told which; if they still don't, the brief is saved with a warning at the
 // top naming each one.
 // FinTerminal must be running, with a watchlist saved.
@@ -42,6 +43,25 @@ export function setting(name, envText, env = process.env) {
 /** Whether the report has filings for the brief to quote: new ones, or the latest results of a company that moved. */
 const toRead = ({ changes = [], latestResults = [] }) => latestResults.length > 0 || changes.some(({ kind }) => kind === "filing");
 
+/**
+ * What's above Claude's part of the brief, copied from the report: the title, the table with a row a symbol, and the
+ * heading for what changed. A DCA zone that failed says why in its cell, the table's last, which wraps in BRIEF; a close
+ * and trend that failed say why under the table, so that the reason doesn't widen a column.
+ */
+export function opening({ date, comparedWith, rows }) {
+  const lines = rows.map(({ symbol, thesis, dca }) => {
+    const { summary } = thesis;
+    const weekly = thesis.error
+      ? Array(5).fill("n/a")
+      : [`${thesis.close.toFixed(symbol.endsWith("=X") ? 4 : 2)} ${thesis.currency ?? ""}`.trim(), summary.Trend, summary["vs 40w line"], summary["12m return"], summary["From 52w high"]];
+    return [symbol, ...weekly, dca.error ? `n/a: ${dca.error}` : dca.zone];
+  });
+  const table = [["Symbol", "Close", "Trend", "vs 40w line", "12m return", "From 52w high", "DCA zone"], ...lines].map((cells) => `| ${cells.join(" | ")} |`);
+  const failed = rows.filter(({ thesis }) => thesis.error).map(({ symbol, thesis }) => `- ${symbol} has no close or trend: ${thesis.error}`);
+  const changes = comparedWith ? `## Changes since ${comparedWith}` : "## Changes";
+  return [`# Brief for ${date}`, "", table[0], "|---|---|---|---|---|---|---|", ...table.slice(1), "", ...(failed.length > 0 ? [...failed, ""] : []), changes].join("\n");
+}
+
 /** The brief's last line: what its data is from, who wrote it, with which prompt, and that it isn't advice. */
 export function footer(report, { model, seconds, prompt, retried = false, searched = true }) {
   const latest = (pick) => report.rows.map(pick).filter(Boolean).sort().at(-1);
@@ -53,7 +73,7 @@ export function footer(report, { model, seconds, prompt, retried = false, search
     // There were filings to read, but the index was empty or the search failed: the brief has their links alone.
     !searched && toRead(report) && "no filings were searched",
   ].filter(Boolean);
-  return `*Data: ${data.join(", ")}. Prices may be delayed. Written by ${model} in ${seconds} s${retried ? ", on a second try" : ""}, from brief prompt ${prompt}. Not investment advice.*`;
+  return `*Data: ${data.join(", ")}. Prices may be delayed. Changes written by ${model} in ${seconds} s${retried ? ", on a second try" : ""}, from brief prompt ${prompt}. Not investment advice.*`;
 }
 
 /** The watchlist FinTerminal keeps, asking again every 10 s for up to `wait` seconds while it doesn't answer. */
@@ -76,7 +96,7 @@ export const retryQuestion = (mismatches) =>
   [
     "Write today's brief. A first draft had figures or quotes that don't match the report and filings:",
     ...mismatches.map((mismatch) => `- ${mismatch}`),
-    "Call the tools again. Copy every figure and zone as watchlist_report gives them, on the row of the symbol they belong to, and every quote word for word from the passage it links.",
+    "Call the tools again. Copy every figure, date and zone as watchlist_report gives them, under the symbol they belong to, and every quote word for word from the passage it links.",
     "Write the whole brief again, as the brief alone: no note about this draft.",
   ].join("\n");
 
@@ -85,8 +105,8 @@ export const warning = (mismatches) =>
   ["> **Check these.** They don't match the day's report or its filings, even after a retry:", ...mismatches.map((mismatch) => `> - ${mismatch}`)].join("\n");
 
 /**
- * Writes today's brief: checks that FinTerminal answers and has a watchlist, asks Claude, checks the brief's figures
- * and quotes (asking once more if any are wrong), and saves it beside the day's table. Resolves to the file, the seconds
+ * Writes today's brief: checks that FinTerminal answers and has a watchlist, asks Claude what changed, checks its figures
+ * and quotes (asking once more if any are wrong), and saves them under the day's table. Resolves to the file, the seconds
  * it took, whether Claude was asked again, and what's still wrong. Throws a BriefError saying what to do, and saves nothing,
  * if FinTerminal isn't running, the watchlist is empty, Claude Code is signed out, or Claude didn't read the report.
  */
@@ -131,7 +151,7 @@ export async function writeBrief({ url, model, dataDir, promptFile, ask, fetch =
   const file = join(dataDir, "briefs", `${report.date}.md`);
   await mkdir(dirname(file), { recursive: true });
   const top = mismatches.length > 0 ? `${warning(mismatches)}\n\n` : "";
-  await writeFile(file, `${top}${text}\n\n---\n\n${footer(report, { model: brief.model, seconds, prompt: hashOf(promptFile), retried, searched })}\n`);
+  await writeFile(file, `${top}${opening(report)}\n\n${text}\n\n---\n\n${footer(report, { model: brief.model, seconds, prompt: hashOf(promptFile), retried, searched })}\n`);
   return { file, seconds, retried, mismatches };
 }
 

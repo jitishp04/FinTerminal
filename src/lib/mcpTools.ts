@@ -5,12 +5,14 @@ import { lastDayBefore, saveDay } from "./briefStore";
 import { type Change, earningsChange, filingChanges, localDate, rowChanges } from "./changes";
 import { isSymbol } from "./commands";
 import { backtest, DCA_TYPES, gradeMonths, type PlanResult, verdictReason, WINDOW_YEARS, windowStats, ZONES, zoneStats } from "./dca";
+import { NEWS_FORMS, searchFilings, updateIndex } from "./filingIndex";
 import { typeLabel } from "./keyStats";
 import { loadThesis, loadValuation } from "./load";
 import type { Tool } from "./mcp";
 import { quotes } from "./providers/quotes";
 import * as sec from "./providers/sec";
 import * as yahoo from "./providers/yahoo";
+import { words } from "./search";
 import { readWeeks, summaryRows } from "./thesis";
 import { type History, MAX_QUOTE_SYMBOLS, type Quote, type Thesis } from "./types";
 import { readWatchlist } from "./watchlistFile";
@@ -255,9 +257,6 @@ export async function reportRow(symbol: string) {
   return { symbol, thesis, dca };
 }
 
-/** The forms whose filing is news for the brief: annual and quarterly reports, and current reports of events. */
-const NEWS_FORMS = ["10-K", "10-Q", "8-K"];
-
 /**
  * The changes that come from outside the rows: 10-Ks, 10-Qs and 8-Ks filed since the last day, and earnings within a
  * week. A source that fails is named in notChecked rather than read as nothing new. EDGAR's 404 means a symbol it
@@ -287,7 +286,8 @@ const SOURCE = `${YAHOO} Past results, not a recommendation or a forecast.`;
 
 /**
  * The report on `symbols`, or on the watchlist the server keeps, a few symbols at a time. On the watchlist it also
- * saves the day's rows and lists what changed since the last day saved before today.
+ * saves the day's rows, lists what changed since the last day saved before today, and starts bringing the filing index
+ * up to date: that can take a minute the first time, so search_filings waits for it and the report doesn't.
  */
 export async function watchlistReport(symbols?: string[], now = new Date()) {
   const list = symbols ? { symbols, saved: true } : await readWatchlist();
@@ -299,6 +299,7 @@ export async function watchlistReport(symbols?: string[], now = new Date()) {
   const previous = await lastDayBefore(date);
   await saveDay(date, rows);
   const events = await eventChanges(list.symbols, previous?.date, date);
+  void updateIndex(list.symbols, now);
   const order = new Map(list.symbols.map((symbol, i) => [symbol, i]));
   const changes = [...(previous ? rowChanges(previous.rows, rows) : []), ...events.changes].sort((a, b) => order.get(a.symbol)! - order.get(b.symbol)!);
   return {
@@ -342,4 +343,43 @@ const watchlistReportTool: Tool = {
   },
 };
 
-export const TOOLS: Tool[] = [quote, thesisCheck, indexValuation, dcaOptimizer, watchlistReportTool];
+const searchFilingsTool: Tool = {
+  name: "search_filings",
+  description:
+    "Searches the SEC filings of the companies on the user's watchlist, for what a company says about something and why its figures moved: " +
+    "the last year's 10-Ks (annual reports), 10-Qs (quarterly reports) and 8-Ks (events, such as results or a new CEO) with their press releases. " +
+    "It matches words, not meaning, so write query in the words the filing would use, not the user's: " +
+    "\"water scarcity\" for droughts, \"customer concentration\" for a few big buyers. If nothing fits, search again in other words. " +
+    "Give symbols to search only those companies, and forms to search only those kinds. " +
+    "passages are the 5 best, each word for word from its filing, with the form, the date it was filed, its section (null outside the numbered Items) " +
+    "and its link: cite these. A passage repeated from filing to filing comes once, from the latest. " +
+    "notIndexed lists symbols with no filings here: funds and foreign companies, or ones added to the watchlist since watchlist_report last ran without symbols, which indexes them.",
+  inputSchema: {
+    type: "object",
+    properties: {
+      query: { type: "string" },
+      symbols: { type: "array", items: { type: "string" }, minItems: 1, maxItems: MAX_QUOTE_SYMBOLS },
+      forms: { type: "array", items: { type: "string", enum: NEWS_FORMS }, minItems: 1 },
+    },
+    required: ["query"],
+    additionalProperties: false,
+  },
+  async run({ query, symbols, forms }) {
+    if (typeof query !== "string" || words(query).length === 0) throw new ApiError(400, "Give query as the words to look for, e.g. \"gross margin decreased\"");
+    if (symbols !== undefined && (!Array.isArray(symbols) || symbols.length === 0)) throw new ApiError(400, "Give symbols as a list, e.g. [\"AAPL\"], or none for the whole watchlist");
+    if (forms !== undefined && (!Array.isArray(forms) || forms.length === 0 || !forms.every((form) => NEWS_FORMS.includes(form)))) {
+      throw new ApiError(400, `Give forms as a list from ${NEWS_FORMS.join(", ")}, or none for all of them`);
+    }
+    const asked = symbols ? [...new Set(symbols.map(readSymbol))] : (await readWatchlist()).symbols;
+    const { searched, notIndexed, passages } = await searchFilings(query, asked, forms);
+    if (notIndexed.length === asked.length) {
+      throw new ApiError(
+        404,
+        `No filings indexed for ${symbols ? asked.join(", ") : "the watchlist"}. Only US companies on the user's watchlist are, when watchlist_report runs without symbols.`,
+      );
+    }
+    return { filingsSearched: searched, passages, ...(notIndexed.length > 0 && { notIndexed }), source: "SEC EDGAR" };
+  },
+};
+
+export const TOOLS: Tool[] = [quote, thesisCheck, indexValuation, dcaOptimizer, watchlistReportTool, searchFilingsTool];

@@ -10,11 +10,13 @@ vi.mock("./providers/quotes", () => ({ quotes: vi.fn() }));
 vi.mock("./load", () => ({ loadThesis: vi.fn(), loadValuation: vi.fn() }));
 vi.mock("./providers/yahoo", () => ({ history: vi.fn(), upcomingEarnings: vi.fn() }));
 vi.mock("./providers/sec", () => ({ filings: vi.fn() }));
+vi.mock("./filingIndex", async (original) => ({ ...(await original<typeof import("./filingIndex")>()), updateIndex: vi.fn(), searchFilings: vi.fn() }));
 vi.mock("./watchlistFile", () => ({ readWatchlist: vi.fn() }));
 const { quotes } = await import("./providers/quotes");
 const { loadThesis, loadValuation } = await import("./load");
 const { history, upcomingEarnings } = await import("./providers/yahoo");
 const { filings } = await import("./providers/sec");
+const { searchFilings, updateIndex } = await import("./filingIndex");
 const { readWatchlist } = await import("./watchlistFile");
 
 const tool = (name: string) => TOOLS.find((each) => each.name === name)!;
@@ -197,6 +199,7 @@ describe("watchlist_report", () => {
     vi.mocked(upcomingEarnings).mockReset().mockResolvedValue([]);
     vi.mocked(filings).mockReset().mockRejectedValue(new ApiError(404, "No SEC filings"));
     vi.mocked(readWatchlist).mockReset();
+    vi.mocked(updateIndex).mockReset();
   });
 
   afterEach(async () => {
@@ -296,6 +299,12 @@ describe("watchlist_report", () => {
       expect(filings).not.toHaveBeenCalled();
     });
 
+    it("starts bringing the filing index up to date for the list, without waiting for it", async () => {
+      vi.mocked(updateIndex).mockReturnValue(new Promise(() => {}));
+      await run(FRIDAY);
+      expect(updateIndex).toHaveBeenCalledExactlyOnceWith(["KO", "PEP"], FRIDAY);
+    });
+
     it("compares Monday with Friday: what moved, what's new, what was filed and who reports soon", async () => {
       await run(FRIDAY);
       vi.mocked(readWatchlist).mockResolvedValue({ symbols: ["KO", "PEP", "ORCL"], saved: true });
@@ -349,6 +358,43 @@ describe("watchlist_report", () => {
       const asked = await watchlistReport(["KO"], MONDAY);
       expect(asked).not.toHaveProperty("changes");
       expect(await readdir(folder)).toEqual([]);
+      expect(updateIndex).not.toHaveBeenCalled();
     });
+  });
+});
+
+describe("search_filings", () => {
+  const passage = { symbol: "KO", name: "COCA COLA CO", form: "10-K", filed: "2026-02-20", section: "Part I, Item 1A: Risk Factors", text: "Water scarcity.", url: "https://www.sec.gov/ko.htm" };
+
+  beforeEach(() => {
+    vi.mocked(readWatchlist).mockReset().mockResolvedValue({ symbols: ["KO", "SPY"], saved: true });
+    vi.mocked(searchFilings).mockReset().mockResolvedValue({ searched: 14, notIndexed: [], passages: [passage] });
+  });
+
+  it("searches the symbols and forms asked for, in capitals and once each", async () => {
+    const answer = await tool("search_filings").run({ query: "water scarcity", symbols: ["ko", "KO"], forms: ["10-K"] });
+    expect(searchFilings).toHaveBeenCalledWith("water scarcity", ["KO"], ["10-K"]);
+    expect(answer).toEqual({ filingsSearched: 14, passages: [passage], source: "SEC EDGAR" });
+  });
+
+  it("searches the whole watchlist when given no symbols, and names the ones with no filings", async () => {
+    vi.mocked(searchFilings).mockResolvedValue({ searched: 14, notIndexed: ["SPY"], passages: [passage] });
+    expect(await tool("search_filings").run({ query: "water scarcity" })).toMatchObject({ notIndexed: ["SPY"] });
+    expect(searchFilings).toHaveBeenCalledWith("water scarcity", ["KO", "SPY"], undefined);
+  });
+
+  it("says so when none of the symbols is indexed, and how they get to be", async () => {
+    vi.mocked(searchFilings).mockResolvedValue({ searched: 0, notIndexed: ["ZZQXW"], passages: [] });
+    await expect(tool("search_filings").run({ query: "water", symbols: ["ZZQXW"] })).rejects.toThrow("No filings indexed for ZZQXW. Only US companies on the user's watchlist are, when watchlist_report runs");
+    vi.mocked(searchFilings).mockResolvedValue({ searched: 0, notIndexed: ["KO", "SPY"], passages: [] });
+    await expect(tool("search_filings").run({ query: "water" })).rejects.toThrow("No filings indexed for the watchlist.");
+  });
+
+  it("turns away a query with nothing to look for, a bad symbol, and a form it doesn't keep", async () => {
+    for (const query of [undefined, "", "what is it?"]) await expect(tool("search_filings").run({ query })).rejects.toThrow("Give query as the words to look for");
+    await expect(tool("search_filings").run({ query: "water", symbols: ["no spaces"] })).rejects.toThrow("Invalid symbol");
+    await expect(tool("search_filings").run({ query: "water", symbols: [] })).rejects.toThrow("or none for the whole watchlist");
+    await expect(tool("search_filings").run({ query: "water", forms: ["4"] })).rejects.toThrow("Give forms as a list from 10-K, 10-Q, 8-K");
+    expect(searchFilings).not.toHaveBeenCalled();
   });
 });

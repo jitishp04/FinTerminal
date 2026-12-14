@@ -2,7 +2,7 @@
 
 A Bloomberg-style market terminal that runs on your own PC, built only on free data sources, and an MCP server that lets Claude use it.
 
-https://github.com/user-attachments/assets/9ed9ea67-4b52-4a2b-b38a-f7f3ce52fda0
+https://github.com/user-attachments/assets/ecdd9a44-452f-4aa7-a6f5-3d40d39833e3
 
 **The terminal:** 24 functions from one command bar, covering US stocks and ETFs, world indices, FX, crypto, commodities, SEC fundamentals and filings, and US macro and rates. Charts, a thesis check, a DCA optimizer, DCF valuation, options, screens and live prices. [Using it](#using-it).
 

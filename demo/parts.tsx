@@ -1,5 +1,17 @@
-import type { CSSProperties, ReactNode } from "react";
-import { AbsoluteFill, Easing, interpolate, OffthreadVideo, spring, staticFile, useCurrentFrame, useVideoConfig } from "remotion";
+import { type CSSProperties, type ReactNode, useEffect, useState } from "react";
+import {
+  AbsoluteFill,
+  cancelRender,
+  continueRender,
+  delayRender,
+  Easing,
+  interpolate,
+  OffthreadVideo,
+  spring,
+  staticFile,
+  useCurrentFrame,
+  useVideoConfig,
+} from "remotion";
 import { COLORS, MONO } from "./theme";
 
 const CLAMP = { extrapolateLeft: "clamp", extrapolateRight: "clamp" } as const;
@@ -9,6 +21,107 @@ export function useRise(delay = 0, damping = 200) {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
   return spring({ frame: frame - delay, fps, config: { damping } });
+}
+
+export const headline = (size: number): CSSProperties => ({ fontSize: size, fontWeight: 800, letterSpacing: "-0.03em", lineHeight: 1.08 });
+export const label: CSSProperties = { fontFamily: MONO, fontSize: 24, letterSpacing: "0.2em", textTransform: "uppercase" };
+
+/** Its children rising and fading in, from `delay` frames. */
+export function Rise({ delay = 0, children }: { delay?: number; children: ReactNode }) {
+  const t = useRise(delay);
+  return <div style={{ opacity: t, transform: `translateY(${(1 - t) * 24}px)` }}>{children}</div>;
+}
+
+/** JSON that `npm run demo` recorded beside the clips, such as Claude's answer; null until it loads. */
+export function useRecorded<T>(name: string): T | null {
+  const [data, setData] = useState<T | null>(null);
+  const [handle] = useState(() => delayRender(`Loading clips/${name}`));
+  useEffect(() => {
+    fetch(staticFile(`clips/${name}`))
+      .then((response) => response.json())
+      .then((json: T) => {
+        setData(json);
+        continueRender(handle);
+      })
+      .catch((error) => cancelRender(error));
+  }, [handle, name]);
+  return data;
+}
+
+/**
+ * A scene of one thing: its badge, headline and line beside a visual, which `children` draws for the side it's on (1 on
+ * the right) as it comes in (`t` from 0 to 1). `index` of `of` places it in its chapter and picks the side.
+ */
+export function Split({
+  code,
+  title,
+  line,
+  index,
+  of,
+  length,
+  children,
+}: {
+  code: string;
+  title: string;
+  line: string;
+  index: number;
+  of: number;
+  length: number;
+  children: (side: 1 | -1, t: number) => ReactNode;
+}) {
+  const t = useRise(0);
+  // The visual alternates sides.
+  const side = index % 2 === 0 ? 1 : -1;
+  return (
+    <FadeOut length={length} frames={10}>
+      <AbsoluteFill style={{ flexDirection: side === 1 ? "row" : "row-reverse", alignItems: "center", padding: "0 100px", gap: 60 }}>
+        <div style={{ width: 540, flexShrink: 0 }}>
+          <Rise>
+            <span style={{ ...label, fontSize: 22, color: COLORS.amber, border: "1px solid #ffa02866", backgroundColor: "#ffa02814", borderRadius: 6, padding: "6px 14px" }}>
+              {code}
+            </span>
+          </Rise>
+          <Words text={title} delay={4} style={{ ...headline(70), marginTop: 30 }} />
+          <Words text={line} delay={12} stagger={1} style={{ fontSize: 30, fontWeight: 500, lineHeight: 1.35, color: COLORS.muted, marginTop: 22 }} />
+        </div>
+        <div style={{ perspective: 2200 }}>{children(side, t)}</div>
+      </AbsoluteFill>
+      <AbsoluteFill style={{ justifyContent: "flex-end", alignItems: "center", paddingBottom: 48 }}>
+        <div style={{ display: "flex", gap: 10 }}>
+          {Array.from({ length: of }, (_, i) => (
+            <span key={i} style={{ width: 36, height: 4, borderRadius: 2, backgroundColor: i === index ? COLORS.amber : COLORS.border }} />
+          ))}
+        </div>
+      </AbsoluteFill>
+    </FadeOut>
+  );
+}
+
+/** A window with three dots and `title` in its bar, `width` wide and 16:9 inside. */
+export function Window({ title, width, style, children }: { title: string; width: number; style?: CSSProperties; children: ReactNode }) {
+  return (
+    <div
+      style={{
+        width,
+        borderRadius: 14,
+        overflow: "hidden",
+        border: `1px solid ${COLORS.border}`,
+        backgroundColor: COLORS.panel,
+        boxShadow: "0 50px 120px #000000d9, 0 0 100px #ffa0282e",
+        ...style,
+      }}
+    >
+      <div style={{ height: 40, display: "flex", alignItems: "center", gap: 8, padding: "0 16px", borderBottom: `1px solid ${COLORS.border}` }}>
+        {[0, 1, 2].map((dot) => (
+          <span key={dot} style={{ width: 12, height: 12, borderRadius: 6, backgroundColor: "#333" }} />
+        ))}
+        <span style={{ margin: "0 auto", padding: "3px 80px", borderRadius: 6, backgroundColor: "#151515", color: COLORS.muted, fontFamily: MONO, fontSize: 15 }}>
+          {title}
+        </span>
+      </div>
+      <div style={{ width, height: (width * 9) / 16, overflow: "hidden", position: "relative" }}>{children}</div>
+    </div>
+  );
 }
 
 /** Black, with a faint grid drifting upward and a slow amber glow. */
@@ -141,33 +254,13 @@ export function AppWindow({
   const [start, end] = zoom.frames ?? [0, length];
   const scale = interpolate(frame, [start, end], [zoom.from, zoom.to], { ...CLAMP, easing: Easing.bezier(0.45, 0, 0.2, 1) });
   return (
-    <div
-      style={{
-        width,
-        borderRadius: 14,
-        overflow: "hidden",
-        border: `1px solid ${COLORS.border}`,
-        backgroundColor: COLORS.panel,
-        boxShadow: "0 50px 120px #000000d9, 0 0 100px #ffa0282e",
-        ...style,
-      }}
-    >
-      <div style={{ height: 40, display: "flex", alignItems: "center", gap: 8, padding: "0 16px", borderBottom: `1px solid ${COLORS.border}` }}>
-        {[0, 1, 2].map((dot) => (
-          <span key={dot} style={{ width: 12, height: 12, borderRadius: 6, backgroundColor: "#333" }} />
-        ))}
-        <span style={{ margin: "0 auto", padding: "3px 80px", borderRadius: 6, backgroundColor: "#151515", color: COLORS.muted, fontFamily: MONO, fontSize: 15 }}>
-          localhost:3000
-        </span>
-      </div>
-      <div style={{ width, height: (width * 9) / 16, overflow: "hidden" }}>
-        <OffthreadVideo
-          src={staticFile(`clips/${clip}.mp4`)}
-          muted
-          trimBefore={trim}
-          style={{ width: "100%", height: "100%", transform: `scale(${scale})`, transformOrigin: `${zoom.x * 100}% ${zoom.y * 100}%` }}
-        />
-      </div>
-    </div>
+    <Window title="localhost:3000" width={width} style={style}>
+      <OffthreadVideo
+        src={staticFile(`clips/${clip}.mp4`)}
+        muted
+        trimBefore={trim}
+        style={{ width: "100%", height: "100%", transform: `scale(${scale})`, transformOrigin: `${zoom.x * 100}% ${zoom.y * 100}%` }}
+      />
+    </Window>
   );
 }

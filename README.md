@@ -1,12 +1,19 @@
 # FinTerminal
 
-A Bloomberg-style market terminal that runs on your own PC, built only on free data sources.
+A Bloomberg-style market terminal that runs on your own PC, built only on free data sources, and an MCP server that lets Claude use it.
 
 https://github.com/user-attachments/assets/9ed9ea67-4b52-4a2b-b38a-f7f3ce52fda0
 
-**Covers:** US stocks and ETFs, world indices, FX, commodities, SEC fundamentals and filings, and US macro and rates.
+**The terminal:** 24 functions from one command bar, covering US stocks and ETFs, world indices, FX, crypto, commodities, SEC fundamentals and filings, and US macro and rates. Charts, a thesis check, a DCA optimizer, DCF valuation, options, screens and live prices. [Using it](#using-it).
 
-**With Claude:** it's an MCP server too, so Claude can answer from its data. Every weekday Claude can also write [a brief of your watchlist](docs/sample-brief.md), even [with the PC off](#the-brief-with-the-pc-off), and code checks its figures and quotes against their sources before it's saved. [How the brief is designed](docs/adr/0002-brief-design.md).
+**With Claude:**
+- **An MCP server.** Claude Code uses FinTerminal's data as six read-only tools. The app itself never calls a model. [Using it with Claude](#using-it-with-claude).
+- **A daily brief.** Every weekday Claude writes what changed in your watchlist, quoting the SEC filings behind it. Code checks its figures, dates and quotes against their sources before it's saved. [A real brief](docs/sample-brief.md) · [How it's designed](docs/adr/0002-brief-design.md).
+- **Filing search.** Keyword search over a year of the watched companies' 10-Ks, 10-Qs and 8-Ks, for Claude to quote. [Searching filings](#searching-filings).
+- **In the cloud.** A scheduled Claude Code session writes the brief with your PC off, for you to read on your phone. [The brief with the PC off](#the-brief-with-the-pc-off).
+- **Evals.** Claude's answers, its briefs and the filing search are scored, with baselines a change must not fall below. [Evals](#evals).
+
+Built with Next.js, TypeScript, Tailwind, TanStack Query, TradingView's lightweight-charts and Vitest. The video is made in code with Remotion.
 
 It's for personal use on your own machine. Don't host it publicly: Yahoo Finance's data is unofficial and limited to personal use.
 
@@ -79,7 +86,7 @@ Type anywhere to search, then press Enter to open the result in the focused pane
 | `<SYM> THS` | Thesis check: weekly candles with the 40-week line, Bollinger Bands, relative strength, RSI and buy signals, with a summary table and Market mood |
 | `<SYM> OMON` | Options chain: calls and puts by strike for one expiration, around the price |
 | `W` | Your watchlist |
-| `BRIEF` | Your daily brief, from `npm run brief`: the latest, or an earlier day, with `THS` and `DCA` beside each symbol |
+| `BRIEF` | Your daily brief, from `npm run brief` on this PC: the latest, or an earlier day, with `THS` and `DCA` beside each symbol. A brief written in the cloud is in the Claude app instead |
 | `WEI` | World indices |
 | `SECT` | Sector heatmap |
 | `ROT` | Sector rotation: trend and momentum against SPY |
@@ -171,7 +178,9 @@ Haiku writes it unless `--model` or `BRIEF_MODEL` in `.env.local` says otherwise
 
 Before saving, it checks what Claude wrote against the report it read (`scripts/briefCheck.mjs`). A line about a symbol may state only that symbol's close, within rounding, the percentages in its row, its DCA zone, or a zone it moved from, and its dates. So a made-up figure, or another symbol's, is caught unless the row happens to hold the same number. Each quote must be word for word in the filing it links, and under its own company, and a filing's figures may appear only inside a quote. If anything is wrong, Claude writes the brief again, told what; the footer then says "on a second try". If some are still wrong, the brief is saved with a warning at the top naming each one, and `BRIEF` shows it in red. It doesn't check a trend's name, or which side of the 40-week line a close moved to: the table has both right. [What the check misses](docs/adr/0002-brief-design.md#what-the-check-doesnt-catch) has the measurements. If the filings couldn't be searched, the brief has their links alone, and the footer says "no filings were searched".
 
-To have it written every weekday, run this once in your own terminal, such as PowerShell. From inside an app like Claude's, Windows may keep the change private to that app.
+It can be written every weekday in two ways: on this PC, from Windows Task Scheduler, as below, or [in the cloud](#the-brief-with-the-pc-off), with the PC off.
+
+For this PC, run this once in your own terminal, such as PowerShell. From inside an app like Claude's, Windows may keep the change private to that app.
 
 ```bash
 npm run brief:schedule 11:00
@@ -286,6 +295,7 @@ Panels show the message in the first column. Fuller errors appear in the termina
 | Coinbase shows `DOWN`, and the terminal says `Coinbase's stream failed before it opened` | The live crypto stream can't reach Coinbase. It retries the same way, and crypto prices refresh every 10 seconds meanwhile. Check that your network lets through `ws-feed.exchange.coinbase.com`. |
 | `npm run brief` says `Claude Code isn't signed in.` | Run `claude` in your terminal and sign in with `/login`. The brief uses your subscription. |
 | A scheduled brief didn't appear | `~/.finterminal/brief.log` has a line for each run. No line for that day means the task didn't start: check "FinTerminal brief" in Task Scheduler, and that you were signed in to Windows. |
+| A cloud brief didn't come | Open the task at [claude.ai/code](https://claude.ai/code). Each run is a session: its last message is the brief, or the error that stopped it. |
 | `npm run brief:cloud` says `WATCHLIST isn't set.` | Add `WATCHLIST` to the variables of the cloud environment the task runs in. A run reads them when it starts. |
 | In PowerShell, `npm warn Unknown cli config "--…"`, and the command ignores its options | Windows PowerShell drops the bare `--` in `npm run eval -- --set dev`, so npm takes the options as its own. Quote it, `npm run eval '--' --set dev`, or type `npm.cmd` for `npm`. |
 | `Can't reach the FinTerminal server.` | The server has stopped. Start `npm run dev` again, or `npm run service start`. If the background one won't stay up, the end of `%LOCALAPPDATA%\FinTerminal\server.log` says why. |
@@ -322,24 +332,17 @@ The roadmap lives in GitHub issues and milestones. Each issue gets its own branc
 
 ### Making the demo
 
-The demo above is made by a script, so it can be made again after the UI changes. It needs Chrome and ffmpeg (`winget install Gyan.FFmpeg`). Stop `npm run dev` first, and the background server (`npm run service stop`): a second server would open a second Finnhub stream on the same key.
-
-```bash
-npm run build
-npm start
-```
-
-Then, in a second terminal:
+The demo above is made by a script, so it can be made again after the UI changes. It needs Chrome, ffmpeg (`winget install Gyan.FFmpeg`) and Claude Code signed in. Stop `npm run dev` and the background server (`npm run service stop`) first: a second server would open a second Finnhub stream on the same key.
 
 ```bash
 npm run demo
 ```
 
 It works in two steps:
-1. **Shooting.** It drives the terminal in headless Chrome, so your screen is left alone, and films a clip of each feature into `demo/public/clips`. The shots run once quickly first, to fill the server's caches.
-2. **Rendering.** [Remotion](https://www.remotion.dev) turns the clips into `docs/demo.mp4`, a one-minute demo encoded to fit the 10 MB GitHub takes.
+1. **Shooting.** It builds FinTerminal and serves a copy of its own, at port 3003, from a temporary data folder holding a watchlist of eight public symbols and the [sample brief](docs/sample-brief.md). So your watchlist and briefs never reach a clip. It drives that copy in headless Chrome, so your screen is left alone, and films a clip of each feature into `demo/public/clips`. The shots run once quickly first, to fill the server's caches. Then it records what the Claude scenes show: a search of the filings, and Claude Code's answer to one question through the MCP tools, on your subscription.
+2. **Rendering.** [Remotion](https://www.remotion.dev) turns the clips into `docs/demo.mp4`, a demo of under a minute and a half, encoded to fit the 10 MB GitHub takes.
 
-To change what the demo says, edit `demo/features.ts`. Its scenes and timing are in `demo/Demo.tsx`. Preview it with `npm run demo:studio` at http://localhost:3100. `npm run demo -- --render-only` renders again without reshooting. To change what the clips show, edit `shots()` in `scripts/demo.mjs`.
+To change what the demo says, edit `demo/features.ts`. Its scenes and timing are in `demo/Demo.tsx`, and the Claude chapter's in `demo/ai.tsx`. Preview it with `npm run demo:studio` at http://localhost:3100. `npm run demo -- --render-only` renders again without reshooting. To change what the clips show, edit `shots()` in `scripts/demo.mjs`.
 
 The MP4 isn't committed: the README plays a copy uploaded to GitHub, the only way GitHub plays a video in a README. To replace it, drag the new `docs/demo.mp4` into any comment box on github.com, copy the `user-attachments` link GitHub writes there (you don't have to post the comment), and swap it in at the top of this file. Stock prices only move during US market hours, but crypto moves around the clock.
 

@@ -1,15 +1,25 @@
 // Makes the README's demo video in two steps:
-// 1. Shoots clips of each feature from the running app in headless Chrome, keeping every frame Chrome paints.
-//    Start the app first: `npm run build`, then `npm start`. The shots run once quickly to fill the server's caches.
+// 1. Builds FinTerminal and serves it from a data folder of its own, holding a watchlist of public symbols and the
+//    sample brief, so no one's positions can reach a clip. It shoots clips of each feature in headless Chrome, keeping
+//    every frame Chrome paints, then records what the Claude scenes show: an answer Claude Code gives through the MCP
+//    tools, and a filing search. The shots run once quickly first, to fill the server's caches.
 // 2. Renders the demo (demo/Demo.tsx) with Remotion to docs/demo.mp4.
 // `npm run demo -- --render-only` skips step 1 and renders with the clips already in demo/public/clips.
-import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { spawn, spawnSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { chromium } from "playwright-core";
+import { askClaude, claudeFolder } from "../evals/claude.mjs";
 
-const APP = process.env.DEMO_URL ?? "http://localhost:3000";
+const PORT = 3003;
+const APP = `http://localhost:${PORT}`;
+const NEXT = "node_modules/next/dist/bin/next";
+/** The demo's watchlist: the sample brief's symbols, all public. */
+const WATCHLIST = ["KO", "JPM", "WMT", "MSFT", "MCD", "ORCL", "SPY", "VOLV-B.ST"];
+/** What the MCP scene asks Claude, and what the search scene looks for. */
+const QUESTION = "Is NVDA above its 40-week line, and what's its DCA zone this month?";
+const SEARCH = { query: "water scarcity", symbols: ["KO"] };
 const FFMPEG = process.env.FFMPEG ?? "ffmpeg";
 const CHROME = process.env.CHROME ?? "C:/Program Files/Google/Chrome/Application/chrome.exe";
 const CLIPS = "demo/public/clips";
@@ -55,6 +65,11 @@ async function shots(d) {
   await d.shot("curv", () => d.hoverChart(4500));
   await d.run("CRYPTO");
   await d.shot("crypto", () => d.sweep([0.95, 0.9], [0.9, 0.95], 4500));
+  await d.run("BRIEF");
+  await d.shot("brief", async () => {
+    await d.hold(800);
+    await d.scroll(700, 3700);
+  });
 
   // Shorter clips of the rest, for a wall of tiles, with the pointer out of the way.
   await d.sweep([0.99, 0.97], [0.995, 0.99], 600);
@@ -194,6 +209,17 @@ function director(page, fast) {
       await glide(box.x + box.width * 0.15, box.y + box.height * 0.45, 500);
       await glide(box.x + box.width * 0.8, box.y + box.height * 0.35, ms - 500);
     },
+    /** Scrolls the focused panel down by `dy` pixels over `ms`, with the pointer over it. */
+    async scroll(dy, ms) {
+      const box = await page.locator(focused).boundingBox();
+      if (!box) return;
+      await glide(box.x + box.width * 0.6, box.y + box.height * 0.6, 500);
+      const steps = fast ? 1 : Math.max(1, Math.round((ms - 500) / 16));
+      for (let i = 0; i < steps; i++) {
+        await page.mouse.wheel(0, dy / steps);
+        if (!fast) await page.waitForTimeout(16);
+      }
+    },
     /** Moves the pointer between two points given as fractions of the page, over `ms`. */
     async sweep([x1, y1], [x2, y2], ms) {
       await glide(VIEWPORT.width * x1, VIEWPORT.height * y1, 500);
@@ -264,12 +290,90 @@ function cut({ dir, frames, end }, marks) {
   }
 }
 
-async function shoot() {
-  try {
-    await fetch(APP);
-  } catch {
-    throw new Error(`Nothing is answering at ${APP}. Start the app first: npm run build, then npm start.`);
+/** Whether anything answers at `url`. */
+const answers = (url) => fetch(url).then(
+  () => true,
+  () => false,
+);
+
+/**
+ * Builds FinTerminal and serves it from a temporary data folder holding the demo's watchlist and the sample brief, so
+ * the shots never read the data folder of the FinTerminal you use. `stop` stops it and deletes the folder.
+ */
+async function serve() {
+  for (const port of [3000, 3001]) {
+    if (await answers(`http://localhost:${port}`)) {
+      throw new Error(`FinTerminal is running at port ${port}. Its Finnhub stream and the demo's would share one key, and one would drop. Stop it first: npm run service stop, or stop npm run dev.`);
+    }
   }
+  const data = mkdtempSync(join(tmpdir(), "finterminal-demo-data-"));
+  writeFileSync(join(data, "watchlist.json"), JSON.stringify(WATCHLIST));
+  // BRIEF shows the sample brief, without the note above it.
+  const sample = readFileSync("docs/sample-brief.md", "utf8");
+  const brief = sample.slice(sample.indexOf("# Brief for"));
+  const date = brief.match(/^# Brief for (\d{4}-\d{2}-\d{2})/)[1];
+  mkdirSync(join(data, "briefs"));
+  writeFileSync(join(data, "briefs", `${date}.md`), brief);
+  // That day's table, for BRIEF's THS and DCA buttons beside each symbol. Its halves read as failed, so the report
+  // compares nothing with them.
+  const missing = { error: "Not kept for the demo." };
+  writeFileSync(join(data, "briefs", `${date}.json`), JSON.stringify({ date, rows: WATCHLIST.map((symbol) => ({ symbol, thesis: missing, dca: missing })) }));
+
+  console.log("Building FinTerminal…");
+  run(process.execPath, [NEXT, "build"]);
+  const server = spawn(process.execPath, [NEXT, "start", "-H", "127.0.0.1", "-p", String(PORT)], {
+    env: { ...process.env, FINTERMINAL_DATA: data },
+    stdio: ["ignore", "ignore", "inherit"],
+  });
+  const stop = () => {
+    server.kill();
+    rmSync(data, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+  };
+  for (let waited = 0; !(await answers(APP)); waited++) {
+    if (waited === 60) {
+      stop();
+      throw new Error("FinTerminal didn't start within a minute.");
+    }
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+  }
+  return { stop };
+}
+
+/** Calls one of FinTerminal's MCP tools, as Claude would, and returns its answer. */
+async function tool(name, args) {
+  const response = await fetch(`${APP}/api/mcp`, {
+    method: "POST",
+    headers: { "content-type": "application/json", accept: "application/json, text/event-stream" },
+    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } }),
+  });
+  const { result } = await response.json();
+  if (!result || result.isError) throw new Error(`${name} failed: ${result?.content[0].text ?? response.status}`);
+  return JSON.parse(result.content[0].text);
+}
+
+/** Records what the Claude scenes show, as JSON beside the clips: a filing search, and an answer through the MCP tools. */
+async function record() {
+  console.log("Recording a filing search and an answer from Claude…");
+  // The report starts indexing the watchlist's filings, and a search waits for that.
+  await tool("watchlist_report", {});
+  const { passages } = await tool("search_filings", SEARCH);
+  const found = passages.slice(0, 3).map(({ symbol, form, filed, section, text }) => ({ symbol, form, filed, section, text }));
+  writeFileSync(join(CLIPS, "search.json"), JSON.stringify({ ...SEARCH, passages: found }, null, 1));
+
+  const place = await claudeFolder(`${APP}/api/mcp`, "finterminal-demo-");
+  try {
+    const today = new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+    const prompt = JSON.parse(readFileSync("evals/agent-prompt.json", "utf8")).join("\n").replace("{today}", today);
+    const answer = await askClaude(QUESTION, place, { prompt, model: "haiku" });
+    if (answer.failed || !answer.answer) throw new Error(`Claude Code didn't answer: ${answer.failed ?? "an empty answer"}`);
+    const calls = answer.calls.map(({ name, input }) => ({ name, input }));
+    writeFileSync(join(CLIPS, "mcp.json"), JSON.stringify({ question: QUESTION, model: answer.model, calls, answer: answer.answer.trim() }, null, 1));
+  } finally {
+    await place.remove();
+  }
+}
+
+async function shoot() {
   // The screencast keeps the page's scale only when Chrome itself draws at that scale, not just the page.
   const browser = await chromium.launch({ channel: "chrome", headless: true, args: [`--force-device-scale-factor=${SCALE}`] });
   try {
@@ -288,30 +392,41 @@ async function shoot() {
   } finally {
     await browser.close();
   }
+  await record();
 }
 
 function render() {
   console.log("Rendering the demo…");
   const dir = mkdtempSync(join(tmpdir(), "finterminal-demo-"));
   const master = join(dir, "demo.mp4");
-  // Remotion would download its own Chrome; the installed one renders the same composition.
-  run(process.execPath, ["node_modules/@remotion/cli/remotion-cli.js", "render", "demo/index.ts", "Demo", master, "--public-dir=demo/public", `--browser-executable=${CHROME}`, "--crf=16", "--log=warn"]);
+  try {
+    // Remotion would download its own Chrome; the installed one renders the same composition.
+    run(process.execPath, ["node_modules/@remotion/cli/remotion-cli.js", "render", "demo/index.ts", "Demo", master, "--public-dir=demo/public", `--browser-executable=${CHROME}`, "--crf=16", "--log=warn"]);
 
-  mkdirSync(OUT, { recursive: true });
-  const mp4 = join(OUT, "demo.mp4");
-  // Two passes at the bitrate that fills MP4_BYTES: the sharpest text that still fits.
-  const seconds = Number(spawnSync(FFPROBE, ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", master], { encoding: "utf8" }).stdout);
-  if (!(seconds > 0)) throw new Error(`ffprobe couldn't read the render's length. Set FFPROBE to its path.`);
-  const encode = ["-i", master, "-c:v", "libx264", "-preset", "slow", "-b:v", String(Math.floor((MP4_BYTES * 8) / seconds)), "-pix_fmt", "yuv420p", "-passlogfile", join(dir, "pass")];
-  ffmpeg([...encode, "-pass", "1", "-an", "-f", "null", "-"]);
-  ffmpeg([...encode, "-pass", "2", "-movflags", "+faststart", mp4]);
-  rmSync(dir, { recursive: true, force: true });
-  console.log(`Wrote ${mp4}.`);
+    mkdirSync(OUT, { recursive: true });
+    const mp4 = join(OUT, "demo.mp4");
+    // Two passes at the bitrate that fills MP4_BYTES: the sharpest text that still fits.
+    const seconds = Number(spawnSync(FFPROBE, ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", master], { encoding: "utf8" }).stdout);
+    if (!(seconds > 0)) throw new Error(`ffprobe couldn't read the render's length. Set FFPROBE to its path.`);
+    const encode = ["-i", master, "-c:v", "libx264", "-preset", "slow", "-b:v", String(Math.floor((MP4_BYTES * 8) / seconds)), "-pix_fmt", "yuv420p", "-passlogfile", join(dir, "pass")];
+    ffmpeg([...encode, "-pass", "1", "-an", "-f", "null", "-"]);
+    ffmpeg([...encode, "-pass", "2", "-movflags", "+faststart", mp4]);
+    console.log(`Wrote ${mp4}.`);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 }
 
 async function main() {
   if (spawnSync(FFMPEG, ["-version"]).error) throw new Error(`ffmpeg isn't on PATH. Install it (winget install Gyan.FFmpeg) or set FFMPEG to its path.`);
-  if (!process.argv.includes("--render-only")) await shoot();
+  if (!process.argv.includes("--render-only")) {
+    const server = await serve();
+    try {
+      await shoot();
+    } finally {
+      server.stop();
+    }
+  }
   render();
 }
 

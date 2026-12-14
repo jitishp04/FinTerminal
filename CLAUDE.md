@@ -41,6 +41,7 @@ src/lib/briefStore.ts, changes.ts each day's watchlist table (briefs/YYYY-MM-DD.
 src/lib/filingIndex.ts           the watched companies' 10-Ks, 10-Qs and 8-Ks (with press releases) as passages, in that folder's filings/: watchlist_report updates them, search_filings searches them
 src/lib/filingText.ts, search.ts splitting a filing into passages by Item, and keyword search (BM25). No imports, as the retrieval eval loads them straight into Node
 src/components/functions/*.tsx   one component per function code
+scripts/setup.mjs                `npm run setup`: from a fresh clone to a running copy with the user's own keys
 scripts/service.mjs              `npm run service`: serves `main` in the background from Windows sign-in
 scripts/brief.mjs                `npm run brief`: the day's brief of the watchlist. The script writes the table from the report, Claude writes what changed (prompt in brief-prompt.json), briefCheck.mjs checks Claude's figures and dates against the report and its quotes against the filings, and `--schedule` sets it up in Task Scheduler
 scripts/brief-cloud.mjs          `npm run brief:cloud`: the whole run for a scheduled cloud session: build, serve from an empty data folder with the symbols in `WATCHLIST`, brief, print, clean up
@@ -64,6 +65,7 @@ demo/                            the README's demo video in Remotion (copy in fe
 `<SYM> GP` chart · `<SYM> DES` description · `<SYM> FA` financials · `<SYM> CF` filings · `<SYM> INS` insiders · `<SYM> DCA` DCA optimizer · `<SYM> DCF` DCF valuation · `<SYM> THS` thesis check · `<SYM> OMON` options chain · `W` watchlist · `BRIEF` daily brief · `WEI` world indices · `SECT` sectors · `ROT` sector rotation · `VAL` index valuation · `MOST` movers · `EQS` stock screener · `N` / `<SYM> N` news · `FX` currencies · `CRYPTO` crypto · `CMDTY` commodities · `ECO [FRED_ID]` macro · `CURV` yield curve · `HELP`
 
 ## Commands
+- `npm run setup`: for a fresh clone. Plain Node, so it runs before `npm ci`: installs if needed, asks for `SEC_USER_AGENT`, `FRED_API_KEY` and `FINNHUB_API_KEY` and checks each with one request, writes `.env.local` (never printing a key), builds, and starts at the first free port from 3000. `node scripts/setup.mjs --no-start` stops after the build
 - `npm run dev`: start at http://localhost:3000, or 3001 while the background server holds 3000
 - `npm run service install|uninstall|start|stop|restart`: the background server (Windows), see the README's "Keep it running"
 - `npm test`: Vitest

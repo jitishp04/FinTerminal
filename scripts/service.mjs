@@ -34,7 +34,12 @@ const commands = { install, uninstall, start, stop, restart, serve };
 const command = commands[process.argv[2]];
 if (process.platform !== "win32") fail("The background service is for Windows.");
 if (!command) fail("Usage: npm run service <install|uninstall|start|stop|restart>");
-await command().catch((error) => fail(error.message));
+// Some commands are synchronous, and any of them may throw: both go through fail.
+try {
+  await command();
+} catch (error) {
+  fail(error.message);
+}
 
 async function install() {
   refuseIfRedirected();

@@ -118,9 +118,15 @@ function fail(text) {
   process.exit(1);
 }
 
-/** Runs an npm command here, showing its output. npm is a .cmd shim on Windows, which Node runs only through a shell. */
+/**
+ * The commands it runs show their output, and get no input: on Windows, a process started on the input the questions
+ * were read from can hang until that input closes.
+ */
+const STDIO = ["ignore", "inherit", "inherit"];
+
+/** Runs an npm command here. npm is a .cmd shim on Windows, which Node runs only through a shell. */
 function npm(args) {
-  const result = spawnSync(`npm ${args.join(" ")}`, { cwd: REPO, stdio: "inherit", shell: true });
+  const result = spawnSync(`npm ${args.join(" ")}`, { cwd: REPO, stdio: STDIO, shell: true });
   if (result.status !== 0) fail(`npm ${args[0] === "run" ? args.slice(0, 2).join(" ") : args[0]} failed. Fix what it says above, then run npm run setup again.`);
 }
 
@@ -191,7 +197,7 @@ async function main() {
   say(`FinTerminal is starting at ${url}. Ctrl+C stops it, and ${again} starts it again.`);
   say(`To let Claude Code use it: claude mcp add --transport http finterminal ${url}/api/mcp`);
   say();
-  spawnSync(process.execPath, [NEXT, "start", "-H", "127.0.0.1", "-p", String(port)], { cwd: REPO, stdio: "inherit" });
+  spawnSync(process.execPath, [NEXT, "start", "-H", "127.0.0.1", "-p", String(port)], { cwd: REPO, stdio: STDIO });
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) await main();

@@ -19,24 +19,29 @@ It's for personal use on your own machine. Don't host it publicly: Yahoo Finance
 
 ## Setup
 
-You need [Node.js](https://nodejs.org) 22 or later.
+You need [Node.js](https://nodejs.org) 22 or later. Then:
 
 ```bash
 git clone https://github.com/jitishp04/FinTerminal.git
 cd FinTerminal
+npm run setup
+```
+
+`npm run setup` takes you from the clone to a running FinTerminal:
+1. It installs what FinTerminal needs.
+2. It asks for the three [free keys](#free-keys) one at a time, with where to get each, and checks each one with a single request. Press Enter to skip one: quotes and charts work without any. Keys go into `.env.local`, which git ignores, and are never printed.
+3. It builds FinTerminal and starts it at http://localhost:3000, or the next free port, and prints the command that connects [Claude Code](#using-it-with-claude) to it.
+
+Run it again to add or change a key; Enter keeps a key that's set. It's tested on Windows. On macOS and Linux it's the same Node script, but nobody has tried it there yet.
+
+### Setting up by hand
+
+```bash
 npm ci
 cp .env.example .env.local
 ```
 
-In PowerShell, the last line is `Copy-Item .env.example .env.local`.
-
-Fill in `.env.local` as described below, then start it:
-
-```bash
-npm run dev
-```
-
-Open http://localhost:3000.
+In PowerShell, the last line is `Copy-Item .env.example .env.local`. Fill in `.env.local` as described in [Free keys](#free-keys), then start it with `npm run dev` and open http://localhost:3000.
 
 ### Keep it running (Windows)
 

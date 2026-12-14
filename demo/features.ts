@@ -121,6 +121,55 @@ export const CHAPTERS: Chapter[] = [
   },
 ];
 
+/** What a scene of the Claude chapter says. */
+export interface Copy {
+  code: string;
+  title: string;
+  line: string;
+}
+
+/** The chapter on Claude, in demo/ai.tsx. Its scores are the baselines in evals/BASELINES.md and the README. */
+export const CLAUDE = {
+  title: "Then let *Claude* *read* *it.*",
+  mcp: {
+    code: "MCP",
+    title: "Claude calls in.",
+    line: "FinTerminal is an MCP server: Claude Code uses its data as six tools. The app never calls a model.",
+  },
+  brief: {
+    clip: "brief",
+    code: "BRIEF",
+    title: "A brief every weekday.",
+    line: "Claude writes what changed in your watchlist, quoting the SEC filings behind it.",
+    zoom: { from: 1.15, to: 1.35, x: 0, y: 0.15 },
+  } satisfies Feature,
+  check: {
+    code: "CHECKED",
+    title: "Checked before you read it.",
+    line: "Code checks every figure, date and quote against the data and the filings. A wrong one goes back to Claude.",
+  },
+  search: {
+    code: "SEARCH_FILINGS",
+    title: "Search the filings.",
+    line: "Keyword search over a year of 10-Ks, 10-Qs and 8-Ks. In 52 of 60 test questions, the right passage is in the top 5.",
+  },
+  cloud: {
+    code: "CLOUD",
+    title: "Even with the PC off.",
+    line: "A scheduled Claude Code session runs it all on a fresh cloud machine. You read the brief on your phone.",
+  },
+  evals: {
+    code: "EVALS",
+    title: "Measured, not guessed.",
+    line: "Changes to the prompts and tools are graded on questions held out from tuning before they merge.",
+  },
+  scores: [
+    { value: 61, of: 61, text: "held-out questions answered right, with the right tools" },
+    { value: 27, of: 27, text: "briefs written right: nine cases, each three times" },
+    { value: 52, of: 60, text: "filing questions with the right passage in the top 5" },
+  ],
+};
+
 /** The rest, shown together as a wall of tiles. */
 export const MORE: { clip: string; code: string; title: string }[] = [
   { clip: "omon", code: "OMON", title: "Options chain" },

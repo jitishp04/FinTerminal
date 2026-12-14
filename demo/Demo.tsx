@@ -1,10 +1,11 @@
-// The demo: a hook, the name, the command bar, a chapter on stocks and one on the market, a wall of the rest,
-// the whole terminal, and where to find it. What it says about each function is in features.ts.
+// The demo: a hook, the name, the command bar, a chapter on stocks, one on the market and one on Claude, a wall of
+// the rest, the whole terminal, and where to find it. What it says is in features.ts.
 // The app's clips come from `npm run demo`, which shoots them into demo/public/clips.
 import type { CSSProperties, ReactNode } from "react";
 import { AbsoluteFill, Easing, interpolate, Series, useCurrentFrame } from "remotion";
-import { CHAPTERS, type Feature, MORE } from "./features";
-import { AppWindow, Backdrop, FadeOut, Tile, useRise, Words } from "./parts";
+import { CheckScene, CloudScene, EvalScene, McpScene, SearchScene } from "./ai";
+import { CHAPTERS, CLAUDE, type Feature, MORE } from "./features";
+import { AppWindow, Backdrop, FadeOut, headline, label, Rise, Split, Tile, useRise, Words } from "./parts";
 import { COLORS, MONO, SANS } from "./theme";
 
 export const FPS = 30;
@@ -14,15 +15,32 @@ const HOOK = 96;
 const LOGO = 90;
 const COMMAND = 130;
 const CHAPTER = 50;
-const FEATURE = 90;
+const FEATURE = 80;
 const WALL = 150;
 const GRID = 120;
 const END = 104;
 
-export const DEMO_FRAMES =
-  HOOK + LOGO + COMMAND + CHAPTERS.reduce((sum, chapter) => sum + CHAPTER + chapter.features.length * FEATURE, 0) + WALL + GRID + END;
+/** The Claude chapter's scenes, with their lengths in frames. */
+const CLAUDE_SCENES: { name: string; length: number; Scene: (props: { index: number; of: number; length: number }) => ReactNode }[] = [
+  { name: "MCP", length: 140, Scene: McpScene },
+  { name: "BRIEF", length: 95, Scene: (props) => <FeatureScene feature={CLAUDE.brief} {...props} /> },
+  { name: "Checked", length: 120, Scene: CheckScene },
+  { name: "Search", length: 115, Scene: SearchScene },
+  { name: "Cloud", length: 140, Scene: CloudScene },
+  { name: "Evals", length: 100, Scene: EvalScene },
+];
 
-const headline = (size: number): CSSProperties => ({ fontSize: size, fontWeight: 800, letterSpacing: "-0.03em", lineHeight: 1.08 });
+export const DEMO_FRAMES =
+  HOOK +
+  LOGO +
+  COMMAND +
+  CHAPTERS.reduce((sum, chapter) => sum + CHAPTER + chapter.features.length * FEATURE, 0) +
+  CHAPTER +
+  CLAUDE_SCENES.reduce((sum, scene) => sum + scene.length, 0) +
+  WALL +
+  GRID +
+  END;
+
 const centered: CSSProperties = { justifyContent: "center", alignItems: "center" };
 
 export function Demo() {
@@ -53,6 +71,14 @@ export function Demo() {
             </Series.Sequence>
           )),
         ])}
+        <Series.Sequence durationInFrames={CHAPTER} name={CLAUDE.title.replaceAll("*", "")}>
+          <Statement text={CLAUDE.title} length={CHAPTER} size={104} />
+        </Series.Sequence>
+        {CLAUDE_SCENES.map(({ name, length, Scene }, i) => (
+          <Series.Sequence key={name} durationInFrames={length} name={name}>
+            <Scene index={i} of={CLAUDE_SCENES.length} length={length} />
+          </Series.Sequence>
+        ))}
         <Series.Sequence durationInFrames={WALL} name="Everything else">
           <Wall />
         </Series.Sequence>
@@ -65,12 +91,6 @@ export function Demo() {
       </Series>
     </AbsoluteFill>
   );
-}
-
-/** Its children rising and fading in, from `delay` frames. */
-function Rise({ delay = 0, children }: { delay?: number; children: ReactNode }) {
-  const t = useRise(delay);
-  return <div style={{ opacity: t, transform: `translateY(${(1 - t) * 24}px)` }}>{children}</div>;
 }
 
 function Statement({ text, length, size = 132, delay = 0 }: { text: string; length: number; size?: number; delay?: number }) {
@@ -106,16 +126,14 @@ function Wordmark({ size }: { size: number }) {
   );
 }
 
-const label: CSSProperties = { fontFamily: MONO, fontSize: 24, letterSpacing: "0.2em", textTransform: "uppercase" };
-
 function Name() {
   return (
     <FadeOut length={LOGO}>
       <AbsoluteFill style={{ ...centered, gap: 30 }}>
         <Wordmark size={150} />
-        <Words text="A pro market terminal that runs on your own PC." delay={18} stagger={2} style={{ fontSize: 46, fontWeight: 500, justifyContent: "center" }} />
+        <Words text="A pro market terminal on your own PC. Claude can use it too." delay={18} stagger={2} style={{ fontSize: 46, fontWeight: 500, justifyContent: "center" }} />
         <Rise delay={38}>
-          <span style={{ ...label, color: COLORS.amber }}>Free data · No subscription · Open source</span>
+          <span style={{ ...label, color: COLORS.amber }}>Free data · MCP server · Open source</span>
         </Rise>
       </AbsoluteFill>
     </FadeOut>
@@ -150,41 +168,21 @@ function CommandBar() {
 }
 
 /** One feature: its command, headline and line beside a window of it. `index` of `of` places it in its chapter. */
-function FeatureScene({ feature, index, of }: { feature: Feature; index: number; of: number }) {
-  const t = useRise(0);
-  // The window alternates sides, turned toward the text.
-  const side = index % 2 === 0 ? 1 : -1;
+function FeatureScene({ feature, index, of, length = FEATURE }: { feature: Feature; index: number; of: number; length?: number }) {
   return (
-    <FadeOut length={FEATURE} frames={10}>
-      <AbsoluteFill style={{ flexDirection: side === 1 ? "row" : "row-reverse", alignItems: "center", padding: "0 100px", gap: 60 }}>
-        <div style={{ width: 540, flexShrink: 0 }}>
-          <Rise>
-            <span style={{ ...label, fontSize: 22, color: COLORS.amber, border: "1px solid #ffa02866", backgroundColor: "#ffa02814", borderRadius: 6, padding: "6px 14px" }}>
-              {feature.code}
-            </span>
-          </Rise>
-          <Words text={feature.title} delay={4} style={{ ...headline(70), marginTop: 30 }} />
-          <Words text={feature.line} delay={12} stagger={1} style={{ fontSize: 30, fontWeight: 500, lineHeight: 1.35, color: COLORS.muted, marginTop: 22 }} />
-        </div>
-        <div style={{ perspective: 2200 }}>
-          <AppWindow
-            clip={feature.clip}
-            width={1060}
-            length={FEATURE}
-            zoom={feature.zoom}
-            trim={feature.trim}
-            style={{ opacity: t, transform: `translateX(${side * (1 - t) * 300}px) rotateY(${-side * (8 + 22 * (1 - t))}deg)` }}
-          />
-        </div>
-      </AbsoluteFill>
-      <AbsoluteFill style={{ justifyContent: "flex-end", alignItems: "center", paddingBottom: 48 }}>
-        <div style={{ display: "flex", gap: 10 }}>
-          {Array.from({ length: of }, (_, i) => (
-            <span key={i} style={{ width: 36, height: 4, borderRadius: 2, backgroundColor: i === index ? COLORS.amber : COLORS.border }} />
-          ))}
-        </div>
-      </AbsoluteFill>
-    </FadeOut>
+    <Split code={feature.code} title={feature.title} line={feature.line} index={index} of={of} length={length}>
+      {(side, t) => (
+        // Turned toward the text.
+        <AppWindow
+          clip={feature.clip}
+          width={1060}
+          length={length}
+          zoom={feature.zoom}
+          trim={feature.trim}
+          style={{ opacity: t, transform: `translateX(${side * (1 - t) * 300}px) rotateY(${-side * (8 + 22 * (1 - t))}deg)` }}
+        />
+      )}
+    </Split>
   );
 }
 
@@ -207,14 +205,13 @@ function Wall() {
 }
 
 /** A number counting up to `value` from `delay` frames, over a label. */
-function Stat({ value, prefix = "", label: text, delay }: { value: number; prefix?: string; label: string; delay: number }) {
+function Stat({ value, label: text, delay }: { value: number; label: string; delay: number }) {
   const frame = useCurrentFrame();
   const shown = Math.round(value * interpolate(frame, [delay, delay + 24], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: Easing.out(Easing.cubic) }));
   return (
     <Rise delay={delay}>
       <div style={{ textAlign: "center" }}>
         <div style={{ ...headline(84), color: COLORS.amber }}>
-          {prefix}
           {shown}
         </div>
         <div style={{ ...label, fontSize: 22, color: COLORS.muted, marginTop: 6 }}>{text}</div>
@@ -237,9 +234,9 @@ function WholeTerminal() {
           style={{ opacity: t, transform: `scale(${0.94 + 0.06 * t})` }}
         />
         <div style={{ display: "flex", gap: 170, marginTop: 40 }}>
-          <Stat value={22} label="functions" delay={40} />
-          <Stat value={8} label="free data sources" delay={48} />
-          <Stat value={0} prefix="$" label="a month" delay={56} />
+          <Stat value={24} label="functions" delay={40} />
+          <Stat value={6} label="tools for Claude" delay={48} />
+          <Stat value={8} label="free data sources" delay={56} />
         </div>
       </AbsoluteFill>
     </FadeOut>
@@ -255,7 +252,7 @@ function End() {
         <span style={{ fontFamily: MONO, fontSize: 34, color: COLORS.amber }}>github.com/jitishp04/FinTerminal</span>
       </Rise>
       <Rise delay={34}>
-        <span style={{ ...label, fontSize: 20, color: COLORS.muted }}>Next.js · TypeScript · lightweight-charts</span>
+        <span style={{ ...label, fontSize: 20, color: COLORS.muted }}>Next.js · TypeScript · MCP · Claude Code</span>
       </Rise>
     </AbsoluteFill>
   );

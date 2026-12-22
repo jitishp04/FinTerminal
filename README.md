@@ -4,7 +4,7 @@ A Bloomberg-style market terminal that runs on your own PC, built only on free d
 
 https://github.com/user-attachments/assets/ecdd9a44-452f-4aa7-a6f5-3d40d39833e3
 
-**The terminal:** 24 functions from one command bar, covering US stocks and ETFs, world indices, FX, crypto, commodities, SEC fundamentals and filings, and US macro and rates. Charts, a thesis check, a DCA optimizer, DCF valuation, options, screens and live prices. [Using it](#using-it).
+**The terminal:** 25 functions from one command bar, covering US stocks and ETFs, world indices, FX, crypto, commodities, SEC fundamentals and filings, and US macro and rates. Charts, a thesis check, a DCA optimizer, DCF valuation, options, screens and live prices. [Using it](#using-it).
 
 **With Claude:**
 - **An MCP server.** Claude Code uses FinTerminal's data as six read-only tools. The app itself never calls a model. [Using it with Claude](#using-it-with-claude).
@@ -91,6 +91,7 @@ Type anywhere to search, then press Enter to open the result in the focused pane
 | `<SYM> THS` | Thesis check: weekly candles with the 40-week line, Bollinger Bands, relative strength, RSI and buy signals, with a summary table and Market mood |
 | `<SYM> OMON` | Options chain: calls and puts by strike for one expiration, around the price |
 | `W` | Your watchlist |
+| `PORT` | Your portfolio: type in what you own, and see each holding's value, weight and today's change in one currency, live |
 | `BRIEF` | Your daily brief, from `npm run brief` on this PC: the latest, or an earlier day, with `THS` and `DCA` beside each symbol. A brief written in the cloud is in the Claude app instead |
 | `WEI` | World indices |
 | `SECT` | Sector heatmap |
@@ -117,7 +118,7 @@ Type anywhere to search, then press Enter to open the result in the focused pane
 
 Clicking a ticker in a list opens its thesis check (`THS`) in that panel. Each panel remembers its last 20 views for Back.
 
-Your layout and each panel's history are saved in the browser. Your watchlist is saved on the PC, in `~/.finterminal/watchlist.json`, so every browser on it shows the same list. Each day's table from `watchlist_report` goes beside it, in `briefs/`, one file a day, and your companies' SEC filings in `filings/`, ready to search. To keep it somewhere else, set `FINTERMINAL_DATA` to a folder in `.env.local`. The first time, the list your browser kept moves there.
+Your layout and each panel's history are saved in the browser. Your watchlist is saved on the PC, in `~/.finterminal/watchlist.json`, so every browser on it shows the same list. What you enter in `PORT` is saved there too, in `portfolio/`, one file for each day you changed it. It never leaves the PC, apart from asking the data sources for those symbols' prices, and FinTerminal's tools for Claude don't read it. Each day's table from `watchlist_report` goes beside it, in `briefs/`, one file a day, and your companies' SEC filings in `filings/`, ready to search. To keep it somewhere else, set `FINTERMINAL_DATA` to a folder in `.env.local`. The first time, the list your browser kept moves there.
 
 ### The status bar
 

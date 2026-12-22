@@ -37,6 +37,7 @@ src/lib/commands.ts              parses "AAPL GP" → { symbol, fn, args }
 src/lib/mcp.ts, mcpTools.ts      the MCP server at /api/mcp (Streamable HTTP, stateless, tools only) and its read-only tools
 src/lib/load.ts                  THS's and VAL's data loading, shared by their routes and the MCP tools
 src/lib/watchlistFile.ts         the watchlist the server keeps (/api/watchlist), in dataDir.ts's folder: FINTERMINAL_DATA or ~/.finterminal, never the repo
+src/lib/portfolio.ts, portfolioFile.ts PORT's maths and edits (pure, run in the browser on live prices), and the positions the server keeps (/api/portfolio), in that folder's portfolio/YYYY-MM-DD.json, a file for each day they changed. The user's positions never go in the repo, an issue or a PR: tests and screenshots use made-up holdings
 src/lib/briefStore.ts, changes.ts each day's watchlist table (briefs/YYYY-MM-DD.json in that folder), what changed since the last day, and the briefs BRIEF reads (/api/brief)
 src/lib/filingIndex.ts           the watched companies' 10-Ks, 10-Qs and 8-Ks (with press releases) as passages, in that folder's filings/: watchlist_report updates them, search_filings searches them
 src/lib/filingText.ts, search.ts splitting a filing into passages by Item, and keyword search (BM25). No imports, as the retrieval eval loads them straight into Node
@@ -62,7 +63,7 @@ demo/                            the README's demo video in Remotion (copy in fe
 | Macro series, Treasury yield curve | FRED | `FRED_API_KEY` |
 
 ## Function codes
-`<SYM> GP` chart · `<SYM> DES` description · `<SYM> FA` financials · `<SYM> CF` filings · `<SYM> INS` insiders · `<SYM> DCA` DCA optimizer · `<SYM> DCF` DCF valuation · `<SYM> THS` thesis check · `<SYM> OMON` options chain · `W` watchlist · `BRIEF` daily brief · `WEI` world indices · `SECT` sectors · `ROT` sector rotation · `VAL` index valuation · `MOST` movers · `EQS` stock screener · `N` / `<SYM> N` news · `FX` currencies · `CRYPTO` crypto · `CMDTY` commodities · `ECO [FRED_ID]` macro · `CURV` yield curve · `HELP`
+`<SYM> GP` chart · `<SYM> DES` description · `<SYM> FA` financials · `<SYM> CF` filings · `<SYM> INS` insiders · `<SYM> DCA` DCA optimizer · `<SYM> DCF` DCF valuation · `<SYM> THS` thesis check · `<SYM> OMON` options chain · `W` watchlist · `PORT` portfolio · `BRIEF` daily brief · `WEI` world indices · `SECT` sectors · `ROT` sector rotation · `VAL` index valuation · `MOST` movers · `EQS` stock screener · `N` / `<SYM> N` news · `FX` currencies · `CRYPTO` crypto · `CMDTY` commodities · `ECO [FRED_ID]` macro · `CURV` yield curve · `HELP`
 
 ## Commands
 - `npm run setup`: for a fresh clone. Plain Node, so it runs before `npm ci`: installs if needed, asks for `SEC_USER_AGENT`, `FRED_API_KEY` and `FINNHUB_API_KEY` and checks each with one request, writes `.env.local` (never printing a key), builds, and starts at the first free port from 3000. `node scripts/setup.mjs --no-start` stops after the build

@@ -77,14 +77,14 @@ The running server picks up a new key by itself. Reload the page afterwards.
 
 ## Using it
 
-The menu on the left has your portfolio, watchlist, markets, the economy, stock screens and news. A stock has one page, with a tab for each thing below. Every page has its own address, so your browser's Back works, and you can bookmark a page or open it in another tab or window. **Settings**, at the bottom of the menu, has the layout and the look: one page at a time or four panels at once (**Desk**), in dark, light, white and blue, or black and orange.
+The menu on the left has your portfolio, watchlist, markets, the economy, stock screens and news. A stock has one page, with its chart, its trend, buy zone and next report in short, what you own of it and its latest news on the first tab, and a tab for each of the other things below that there's something to show for: a fund has no financial statements, and the SEC's filings, insider trades and options are for US listings. Every page has its own address, so your browser's Back works, and you can bookmark a page or open it in another tab or window. **Settings**, at the bottom of the menu, has the layout and the look: one page at a time or four panels at once (**Desk**), in dark, light, white and blue, or black and orange.
 
 To search, press Ctrl K or just start typing, then press Enter to open the first result. Type a company's name or ticker, a page, or both: `coca-cola`, `yield curve`, `coca-cola buy zone`. Your own stocks come first, then what Yahoo finds, with the exchange each is listed on. The commands below work there too, such as `AAPL GP`.
 
 | Command | What it shows |
 |---|---|
 | `<SYM> GP` | Price chart with moving averages and volume |
-| `<SYM> DES` | Company overview and key stats |
+| `<SYM> DES` | Company overview and key stats, at the bottom of the stock's first tab |
 | `<SYM> FA` | Income statement, balance sheet and cash flow |
 | `<SYM> CF` | SEC filings |
 | `<SYM> INS` | Insider trades from Form 4s, and the Forms 3, 4 and 5 filed |
@@ -121,7 +121,7 @@ In the four panels of **Desk**, a result opens in the panel you last used, and s
 | Esc | Close the search, or restore a maximized panel |
 | Double-click a panel's title | Maximize it |
 
-Clicking a ticker in a list opens its thesis check (`THS`). Each panel remembers its last 20 views for Back.
+Clicking a ticker in a panel's list opens its thesis check (`THS`), and anywhere else its page. Each panel remembers its last 20 views for Back.
 
 Your settings, and each panel's history, are saved in the browser. Your watchlist is saved on the PC, in `~/.finterminal/watchlist.json`, so every browser on it shows the same list. What you enter in `PORT` is saved there too, in `portfolio/`, one file for each day you changed it. It leaves the PC in two ways only: the data sources are asked for those symbols' prices, and, if you've added FinTerminal to Claude, `portfolio_report` gives Claude your holdings and their weights when you ask about them. Amounts of money, share counts and costs go to Claude only when a question needs them. Each day's table from `watchlist_report` goes beside it, in `briefs/`, one file a day, and your companies' SEC filings in `filings/`, ready to search. To keep it somewhere else, set `FINTERMINAL_DATA` to a folder in `.env.local`. The first time, the list your browser kept moves there.
 

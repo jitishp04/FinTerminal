@@ -62,6 +62,9 @@ export function verdictReason({ zone, graded, drawdown, drawdownRank, premium, p
   return `${share(drawdown)} below its 52-week high and ${formatPercent(100 * (premium ?? 0)).replace(/\.\d+%/, "%")} against its 10-month average: neither unusual for it.`;
 }
 
+/** The year the comparisons start from, for `verdictReason`. */
+export const comparedSince = (verdicts: MonthVerdict[]) => verdicts.find(({ premium }) => premium !== undefined)?.month.slice(0, 4);
+
 /** The share of `past` below `value`. */
 export function rankAmong(value: number, past: number[]): number {
   if (past.length === 0) return 0;

@@ -19,6 +19,7 @@ import type {
   Makeup,
   MoverType,
   NewsItem,
+  NextReport,
   OptionChain,
   OptionContract,
   Profile,
@@ -303,7 +304,7 @@ export function earningsDates(symbol: string): Promise<number[]> {
  * Each symbol's next earnings date where Yahoo has one, in epoch seconds, and whether it's Yahoo's estimate rather than
  * the company's. Funds, indices and currencies have none. One request for the whole list.
  */
-export function upcomingEarnings(symbols: string[]): Promise<{ symbol: string; time: number; estimate: boolean }[]> {
+export function upcomingEarnings(symbols: string[]): Promise<NextReport[]> {
   return cached(`upcoming-earnings:${symbols.join(",")}`, PROFILE_TTL, () =>
     tracked("yahoo", async () => {
       // Not validated, for the same reason as quote().
@@ -333,9 +334,12 @@ export function profile(symbol: string): Promise<Profile> {
       toProfile(
         symbol,
         // Yahoo skips modules a symbol lacks (financialData for funds) as long as one is present.
-        await yahoo.quoteSummary(symbol, {
-          modules: ["price", "summaryDetail", "assetProfile", "defaultKeyStatistics", "fundProfile", "financialData"],
-        }),
+        // Not validated, for the same reason as quote(): it names a mutual fund's brokers in a way the schema doesn't have.
+        (await yahoo.quoteSummary(
+          symbol,
+          { modules: ["price", "summaryDetail", "assetProfile", "defaultKeyStatistics", "fundProfile", "financialData"] },
+          { validateResult: false },
+        )) as QuoteSummaryResult,
       ),
     ),
   );
@@ -523,8 +527,9 @@ export function toProfile(symbol: string, r: QuoteSummaryResult): Profile {
     marketCap: detail?.marketCap,
     totalAssets: detail?.totalAssets,
     expenseRatio: fund?.feesExpensesInvestment?.annualReportExpenseRatio ?? stats?.annualReportExpenseRatio,
-    peRatio: detail?.trailingPE,
-    forwardPE: detail?.forwardPE ?? stats?.forwardPE,
+    // Yahoo writes "Infinity" for a company with no profit.
+    peRatio: known(detail?.trailingPE),
+    forwardPE: known(detail?.forwardPE ?? stats?.forwardPE),
     eps: stats?.trailingEps,
     dividendYield: detail?.dividendYield ?? detail?.yield,
     beta: detail?.beta ?? stats?.beta,

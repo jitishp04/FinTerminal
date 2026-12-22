@@ -18,12 +18,18 @@ const at = (path: string) => {
 const EVERY = FUNCTIONS.flatMap(({ code, symbol }) => [...(symbol === "none" ? [] : [`KO ${code}`]), ...(symbol === "required" ? [] : [code])]);
 
 describe("pathOf and commandAt", () => {
-  it.each(EVERY)("gives %s an address that opens it", (input) => {
+  const own = EVERY.filter((input) => input !== "KO DES");
+
+  it.each(own)("gives %s an address that opens it", (input) => {
     expect(at(pathOf(command(input)))).toBe(input);
   });
 
   it("gives every function its own address", () => {
-    expect(new Set(EVERY.map((input) => pathOf(command(input)))).size).toBe(EVERY.length);
+    expect(new Set(own.map((input) => pathOf(command(input)))).size).toBe(own.length);
+  });
+
+  it("opens a stock's page for what the company does, which is on it", () => {
+    expect(pathOf(command("KO DES"))).toBe("/stock/KO");
   });
 
   it.each([

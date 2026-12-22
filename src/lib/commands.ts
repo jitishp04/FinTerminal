@@ -38,8 +38,8 @@ export function parseCommand(input: string): ParseResult {
   return fail(`Unknown function: ${tokens[1] ?? tokens[0]}. Type HELP.`);
 }
 
-/** What clicking a ticker in a list opens: its thesis check. */
-export const tickerCommand = (symbol: string): Command => ({ fn: "THS", symbol, args: [] });
+/** What clicking a ticker in a list opens: the stock's page. */
+export const tickerCommand = (symbol: string): Command => ({ fn: "GP", symbol, args: [] });
 
 /** Inverse of parseCommand: `{ fn: "GP", symbol: "AAPL" }` → `"AAPL GP"`. */
 export function formatCommand(command: Command): string {

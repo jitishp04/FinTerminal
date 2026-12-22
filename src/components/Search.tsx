@@ -5,7 +5,7 @@ import { Fragment, useEffect, useEffectEvent, useId, useRef, useState } from "re
 import { type Command, formatCommand, parseCommand } from "@/lib/commands";
 import { fetchApi } from "@/lib/fetchApi";
 import { FUNCTION_BY_CODE } from "@/lib/functions";
-import { PAGES, pageTitle, placeOf, STOCK } from "@/lib/pages";
+import { PAGES, pageTitle, pathOf, placeOf, STOCK } from "@/lib/pages";
 import { companyQuery, suggest, type Suggestion } from "@/lib/suggest";
 import type { Company } from "@/lib/types";
 
@@ -61,7 +61,10 @@ export function Search({ panel, current, onRun }: SearchProps) {
   const looking = lookup.isFetching;
 
   const typed = value.trim() !== "";
-  const options: Option[] = typed ? suggest(value, current, { mine: mine.data, found: lookup.data }) : browse(recent, current?.symbol);
+  const onPage = panel === undefined;
+  const offered: Option[] = typed ? suggest(value, current, { mine: mine.data, found: lookup.data }) : browse(recent, current?.symbol);
+  // KO's chart and what KO does are two panels, but one page.
+  const options = onPage ? offered.filter(({ command }, i) => offered.findIndex((each) => pathOf(each.command) === pathOf(command)) === i) : offered;
   const activeIndex = Math.max(0, options.findIndex(({ command }) => formatCommand(command) === active));
 
   function show() {
@@ -205,7 +208,7 @@ export function Search({ panel, current, onRun }: SearchProps) {
                   >
                     <span className="shrink-0 font-semibold">{pageTitle(command)}</span>
                     <span className="min-w-0 truncate text-muted">
-                      {option.guess ? "Open this ticker" : detail(command, options[i - 1]?.command.symbol === command.symbol ? undefined : option.company)}
+                      {option.guess ? "Open this ticker" : detail(command, onPage, options[i - 1]?.command.symbol === command.symbol ? undefined : option.company)}
                     </span>
                     <span className="ml-auto shrink-0 text-xs text-muted">{command.fn}</span>
                   </li>
@@ -235,17 +238,19 @@ export function Search({ panel, current, onRun }: SearchProps) {
 function browse(recent: Command[], symbol: string | undefined): Option[] {
   const all: Option[] = [
     ...recent.map((command) => ({ command, section: "Opened last" })),
-    ...(symbol === undefined ? [] : STOCK.tabs.map(({ fn }) => ({ command: { fn, symbol, args: [] }, section: symbol }))),
+    ...(symbol === undefined ? [] : STOCK.tabs.flatMap(({ fn, also = [] }) => [fn, ...also].map((each) => ({ command: { fn: each, symbol, args: [] }, section: symbol })))),
     ...PAGES.flatMap(({ tabs }) => tabs.map(({ fn, arg }) => ({ command: { fn, args: arg ? [arg] : [] }, section: "Pages" }))),
   ];
   const first = new Map(all.toReversed().map((option) => [formatCommand(option.command), option]));
   return all.filter((option) => first.get(formatCommand(option.command)) === option);
 }
 
-/** Which company it is, where that's worth saying, or else what the page shows. */
-function detail(command: Command, company?: Company) {
+/** Which company it is, where that's worth saying, or else what the page or panel shows. */
+function detail(command: Command, onPage: boolean, company?: Company) {
   if (company?.name) return [company.name, company.exchange].filter(Boolean).join(" · ");
-  return placeOf(command).tab.description ?? FUNCTION_BY_CODE.get(command.fn)?.description;
+  const { tab } = placeOf(command);
+  // A panel shows one part of a tab that has several.
+  return (onPage || !tab.also ? tab.description : undefined) ?? FUNCTION_BY_CODE.get(command.fn)?.description;
 }
 
 function Glass() {

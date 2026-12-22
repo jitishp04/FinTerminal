@@ -11,6 +11,12 @@ import { Panel } from "./Panel";
 import { PanelBoundary } from "./PanelBoundary";
 import { TopBar } from "./TopBar";
 
+/**
+ * What a stock clicked in a panel's list opens there. Its page has everything at a glance, but a panel shows one thing,
+ * and its trend says more than its chart. The list of functions is left alone: there the chart means the chart.
+ */
+const inPanel = (command: Command, list: Command): Command => (command.fn === "GP" && list.fn !== "HELP" ? { ...command, fn: "THS" } : command);
+
 /** The Desk layout: four panels. */
 export function Terminal() {
   const raw = useSyncExternalStore(subscribeLayout, getLayoutSnapshot, getServerLayoutSnapshot);
@@ -87,7 +93,7 @@ export function Terminal() {
             onToggleMaximize={() => setMaximized(maximized === i ? null : i)}
           >
             <PanelBoundary command={formatCommand(command)}>
-              <FunctionView command={command} onOpen={(next) => open(i, next)} />
+              <FunctionView command={command} onOpen={(next) => open(i, inPanel(next, command))} />
             </PanelBoundary>
           </Panel>
         ))}

@@ -6,6 +6,7 @@ describe("which layout shows", () => {
 
   it.each([
     ["desk", true, "desk"],
+    ["list", true, "list"],
     ["pages", true, "pages"],
     [null, true, "pages"],
     ["", true, "pages"],
@@ -13,6 +14,7 @@ describe("which layout shows", () => {
     ["cockpit", true, "pages"],
     // A phone has no room for four panels.
     ["desk", false, "pages"],
+    ["list", false, "pages"],
   ])("with %j saved and a wide window: %j, it's %s, before React starts and after", (saved, wide, layout) => {
     const documentElement = { dataset: {} as { layout?: string } };
     vi.stubGlobal("document", { documentElement });

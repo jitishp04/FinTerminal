@@ -12,6 +12,11 @@ export function go(path: string) {
   window.history.pushState(null, "", path);
 }
 
+/** Shows the page at `path` in this one's place: Back goes to the one before it. */
+export function goInstead(path: string) {
+  window.history.replaceState(null, "", path);
+}
+
 /** Puts a page back where it was after Back or Forward. One opened with `go` starts at its top. */
 export function useScroll(ref: RefObject<HTMLElement | null>, path: string) {
   useLayoutEffect(() => {

@@ -39,15 +39,19 @@ interface TopBarProps {
   onRun: (command: Command) => void;
   /** The menu has a link to Settings, but not on a phone. */
   menu: boolean;
+  /** With the menu in it too, the market's hours are cut short sooner. */
+  tight?: boolean;
+  /** Its place around the page. */
+  className?: string;
 }
 
 /** Search, whether prices are moving, and any source that's down. */
-export function TopBar({ children, panel, current, onRun, menu }: TopBarProps) {
+export function TopBar({ children, panel, current, onRun, menu, tight = false, className = "" }: TopBarProps) {
   return (
-    <header className="flex min-h-11 items-center gap-3 border-b border-border bg-panel px-3 py-1.5">
+    <header className={`flex min-h-11 items-center gap-3 border-b border-border bg-panel px-3 py-1.5 ${className}`}>
       {children}
       <Search panel={panel} current={current} onRun={onRun} />
-      <Status panels={panel !== undefined} />
+      <Status panels={panel !== undefined} tight={tight} />
       <PageLink href="/settings" className={`shrink-0 rounded-sm px-1.5 py-0.5 text-muted hover:bg-hover hover:text-foreground ${menu ? "md:hidden" : ""}`}>
         Settings
       </PageLink>
@@ -56,7 +60,7 @@ export function TopBar({ children, panel, current, onRun, menu }: TopBarProps) {
 }
 
 /** A line on the US market and the data, which opens the rest: clocks, every source, the keys. */
-function Status({ panels }: { panels: boolean }) {
+function Status({ panels, tight }: { panels: boolean; tight: boolean }) {
   const id = useId();
   const seconds = useSyncExternalStore(subscribeClock, getSeconds, getServerSeconds);
   const { live } = useLiveSnapshot();
@@ -96,11 +100,11 @@ function Status({ panels }: { panels: boolean }) {
           <>
             <span aria-hidden className={`size-2 shrink-0 rounded-full border ${open ? "border-accent bg-accent" : "border-muted"}`} />
             <span className="truncate">
-              <span className="max-lg:hidden">
+              <span className={tight ? "max-xl:hidden" : "max-lg:hidden"}>
                 US market {open ? `open until ${LOCAL.format(change)}` : `closed, opens ${(today ? LOCAL : LOCAL_DAY).format(change)}`}
                 {open && moving > 0 && ", prices live"}
               </span>
-              <span className="lg:hidden">US {open ? "open" : "closed"}</span>
+              <span className={tight ? "xl:hidden" : "lg:hidden"}>US {open ? "open" : "closed"}</span>
             </span>
           </>
         )}

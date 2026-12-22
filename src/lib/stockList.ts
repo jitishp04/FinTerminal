@@ -37,6 +37,13 @@ export function pickList(last: ListId, symbol: string | undefined, lists: Record
   return order.find((id) => symbol !== undefined && lists[id].includes(symbol)) ?? order.find((id) => lists[id].length > 0) ?? last;
 }
 
+/** The stock to start on: your largest holding with a price on Yahoo, as another has no chart or trend, or else the first you watch. */
+export function firstStock(holdings: { symbol: string; value?: number; quote?: unknown }[], watched: string[]): string | undefined {
+  const priced = holdings.filter(({ quote }) => quote);
+  const largest = (priced.length > 0 ? priced : holdings).toSorted((a, b) => (b.value ?? 0) - (a.value ?? 0))[0];
+  return largest?.symbol ?? watched[0];
+}
+
 /** Highest first, and those without one last, in the order they came. */
 const byHighest = (of: (row: StockRow) => number | undefined) => (a: StockRow, b: StockRow) => {
   const [x, y] = [of(a) ?? -Infinity, of(b) ?? -Infinity];

@@ -44,7 +44,7 @@ interface TopBarProps {
 /** Search, whether prices are moving, and any source that's down. */
 export function TopBar({ children, panel, current, onRun, menu }: TopBarProps) {
   return (
-    <header className="flex items-center gap-3 border-b border-border bg-panel px-3 py-1.5">
+    <header className="flex min-h-11 items-center gap-3 border-b border-border bg-panel px-3 py-1.5">
       {children}
       <Search panel={panel} current={current} onRun={onRun} />
       <Status panels={panel !== undefined} />

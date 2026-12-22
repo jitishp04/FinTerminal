@@ -1,6 +1,6 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { createContext, useContext } from "react";
 import { fetchApi } from "@/lib/fetchApi";
 import { formatChange, formatPercent, formatPrice, priceDecimals } from "@/lib/format";
@@ -15,6 +15,7 @@ export const NamedAbove = createContext(false);
 
 /** A symbol's quote, polled, and live for a US stock or fund. Everything showing one symbol shares the request. Null: Yahoo has none. */
 export function useQuote(symbol: string) {
+  const queryClient = useQueryClient();
   const { trades, live } = useLive([symbol]);
   const refresh = live.has(symbol) ? LIVE_REFRESH : QUOTE_REFRESH;
   const { data, error } = useQuery({
@@ -24,6 +25,8 @@ export function useQuote(symbol: string) {
     refetchInterval: refresh,
     // Fresh until the next poll, so switching windows doesn't refetch it.
     staleTime: refresh,
+    // The list it was opened from has its name and price already.
+    placeholderData: () => queryClient.getQueriesData<Quote[]>({ queryKey: ["quotes"] }).flatMap(([, quotes]) => quotes ?? []).find((each) => each.symbol === symbol),
   });
   return { quote: data && withTrade(data, trades.get(symbol)), error };
 }

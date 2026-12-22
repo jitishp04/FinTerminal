@@ -21,18 +21,18 @@ const ICONS: Record<string, ReactNode> = {
   news: <path d="M3 3.5h12v11H3zM6 7h6M6 10.5h4" />,
 };
 
-/** The pages: down the left side, or along the bottom of a phone. */
-export function Menu({ current }: { current?: Page }) {
+/** The pages: down the left side, or along the bottom of a phone. `narrow` puts each name under its icon, as there. */
+export function Menu({ current, narrow }: { current?: Page; narrow: boolean }) {
   return (
-    <nav aria-label="Pages" className="flex shrink-0 flex-col border-t border-border bg-panel md:w-48 md:border-t-0 md:border-r md:p-2">
-      <p className="hidden px-2 pt-1 pb-3 font-semibold md:block">FinTerminal</p>
+    <nav aria-label="Pages" className={`flex shrink-0 flex-col border-t border-border bg-panel md:border-t-0 md:border-r ${narrow ? "md:w-24 md:p-1.5 md:text-center md:text-[0.6875rem]" : "md:w-48 md:p-2"}`}>
+      <p className={`hidden pt-1 pb-3 font-semibold md:block ${narrow ? "" : "px-2"}`}>FinTerminal</p>
       <ul className="flex md:flex-col md:gap-0.5">
         {MENU.map((page) => (
           <li key={page.slug} className="min-w-0 flex-1">
             <PageLink
               href={`/${page.slug}`}
               aria-current={page === current ? "page" : undefined}
-              className={`flex flex-col items-center gap-1 rounded-sm px-0.5 py-2 text-[0.6875rem] tracking-tight max-md:font-[family-name:var(--font-inter)] focus-visible:outline focus-visible:-outline-offset-1 focus-visible:outline-accent md:flex-row md:gap-2.5 md:px-2 md:text-[length:inherit] md:tracking-normal ${page === current ? "bg-selected font-semibold text-on-selected" : "text-muted hover:bg-hover hover:text-foreground"}`}
+              className={`flex flex-col items-center gap-1 rounded-sm px-0.5 py-2 text-[0.6875rem] tracking-tight max-md:font-[family-name:var(--font-inter)] focus-visible:outline focus-visible:-outline-offset-1 focus-visible:outline-accent ${narrow ? "" : "md:flex-row md:gap-2.5 md:px-2 md:text-[length:inherit] md:tracking-normal"} ${page === current ? "bg-selected font-semibold text-on-selected" : "text-muted hover:bg-hover hover:text-foreground"}`}
             >
               <svg aria-hidden viewBox="0 0 18 18" className="size-4.5 shrink-0" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
                 {ICONS[page.slug]}
@@ -48,7 +48,7 @@ export function Menu({ current }: { current?: Page }) {
             key={page.slug}
             href={`/${page.slug}`}
             aria-current={page === current ? "page" : undefined}
-            className={`rounded-sm px-2 py-1 focus-visible:outline focus-visible:-outline-offset-1 focus-visible:outline-accent ${page === current ? "bg-selected text-on-selected" : "hover:bg-hover hover:text-foreground"}`}
+            className={`rounded-sm py-1 focus-visible:outline focus-visible:-outline-offset-1 focus-visible:outline-accent ${narrow ? "" : "px-2"} ${page === current ? "bg-selected text-on-selected" : "hover:bg-hover hover:text-foreground"}`}
           >
             {page.title}
           </PageLink>

@@ -447,13 +447,16 @@ function orNotFound<T>(symbol: string, load: () => Promise<T>): Promise<T> {
     try {
       return await load();
     } catch (error) {
-      if (error instanceof Error && /quote not found|no data found/i.test(error.message)) {
+      if (error instanceof Error && (/quote not found|no data found/i.test(error.message) || isDelisted(error))) {
         throw new ApiError(404, `No data for ${symbol}`);
       }
       throw error;
     }
   });
 }
+
+/** Yahoo still answers for a share that no longer trades, with a chart that has no last price, which the library rejects. */
+const isDelisted = (error: Error & { result?: { meta?: { regularMarketTime?: unknown } } }) => error.name === "FailedYahooValidationError" && error.result?.meta?.regularMarketTime === null;
 
 const seconds = (date: Date) => Math.floor(date.getTime() / 1000);
 

@@ -8,6 +8,7 @@ import { isSymbol } from "./commands";
 import { backtest, DCA_TYPES, gradeMonths, type PlanResult, verdictReason, WINDOW_YEARS, windowStats, ZONES, zoneStats } from "./dca";
 import { NEWS_FORMS, searchFilings, updateIndex } from "./filingIndex";
 import { typeLabel } from "./keyStats";
+import { portfolioReport } from "./portfolioReport";
 import { loadThesis, loadValuation } from "./load";
 import type { Tool } from "./mcp";
 import { quotes } from "./providers/quotes";
@@ -325,7 +326,7 @@ const watchlistReportTool: Tool = {
   description:
     "FinTerminal's thesis check (THS) and DCA optimizer (DCA) for several symbols in one call, one row a symbol, worked out as " +
     "thesis_check and dca_optimizer do. Give symbols for any list of two or more, e.g. a table or comparison of AAPL, KO and SPY; " +
-    "or give none for the user's watchlist, the symbols they hold or follow (\"my watchlist\", \"my positions\", \"today's brief\"). " +
+    "or give none for the user's watchlist, the symbols they follow (\"my watchlist\", \"today's brief\"). " +
     "Use it rather than calling those tools once a symbol. from says whose list it is. " +
     "Each row's thesis is the latest week (its Monday; it may still be trading), its close, THS's summary table (Trend, the close against the " +
     "40-week line, the 12-month return beside its market's, relative strength, the distance from the 52-week high, earnings weeks against the " +
@@ -394,4 +395,30 @@ const searchFilingsTool: Tool = {
   },
 };
 
-export const TOOLS: Tool[] = [quote, thesisCheck, indexValuation, dcaOptimizer, watchlistReportTool, searchFilingsTool];
+const portfolioReportTool: Tool = {
+  name: "portfolio_report",
+  description:
+    "The user's own portfolio, as FinTerminal's PORT shows it: what they own at live prices, for any question about their portfolio, holdings or positions " +
+    "(\"my biggest risk\", \"how much tech do I own\", \"what has drifted\", \"how am I doing against the market\"). Not the watchlist: that's watchlist_report. " +
+    "Every figure is in percent of the portfolio or a return in percent, and there are no amounts of money, share counts or costs. Set amounts to true to add them " +
+    "only when the question needs them, e.g. \"what's my portfolio worth?\". " +
+    "holdings, heaviest first, have the weight, today's move, the gain since bought, and with a target, shortOfTargetPct (percentage points below it; negative is over) and " +
+    "drifted (above or below, when off by more than the user's margin). exposure splits it by sector (a fund counts in every sector it holds), currency and country. " +
+    "rules has the user's limits for sectors and currencies, with overPct where one is broken. risk goes by five years of weekly prices at today's weights: the typical yearly swing, " +
+    "the worst fall, roughly what a 20% fall in the S&P 500 would do, and which holdings move together (1 is always the same way); null without a year of prices. " +
+    "returnSinceStart is the return since the first saved day beside the markets', leaving out what was put in or taken out; null on the first day. " +
+    "Give newMoney, an amount in the base currency, when the user asks what to buy with it or how to split it: the split follows from their own targets, limits and DCA zones. " +
+    "Asked what to buy or sell, say you can't advise, and give what their own rules say: what has drifted, which limits are broken, and the split.",
+  inputSchema: {
+    type: "object",
+    properties: { amounts: { type: "boolean" }, newMoney: { type: "number", exclusiveMinimum: 0 } },
+    additionalProperties: false,
+  },
+  async run({ amounts, newMoney }) {
+    if (amounts !== undefined && typeof amounts !== "boolean") throw new ApiError(400, "Give amounts as true or false");
+    if (newMoney !== undefined && !(typeof newMoney === "number" && Number.isFinite(newMoney) && newMoney > 0)) throw new ApiError(400, "Give newMoney as a number above 0, in the portfolio's base currency");
+    return portfolioReport({ amounts, newMoney });
+  },
+};
+
+export const TOOLS: Tool[] = [quote, thesisCheck, indexValuation, dcaOptimizer, watchlistReportTool, searchFilingsTool, portfolioReportTool];

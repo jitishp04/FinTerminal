@@ -60,7 +60,7 @@ export const TEMPLATES = {
       {
         id: "report/2",
         holdout: true,
-        text: (...symbols) => (symbols.length ? `Put ${listed(symbols)} side by side: each one's thesis-check trend and DCA zone.` : "How do my positions look today on the thesis check and DCA?"),
+        text: (...symbols) => (symbols.length ? `Put ${listed(symbols)} side by side: each one's thesis-check trend and DCA zone.` : "How does everything on my watchlist look today on the thesis check and DCA?"),
       },
     ],
     grade: ({ answer, calls }, symbols) => {

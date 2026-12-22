@@ -4,11 +4,13 @@
 // - core: twelve hand-written questions, the default, a quick check in about a minute;
 // - dev and holdout: generated from templates.mjs across many symbols and wordings. Tune on dev only; holdout shows
 //   whether a change generalises.
-// A fourth set, brief, grades the daily brief's writing from recorded reports instead (briefCases.mjs).
+// A fourth set, brief, grades the daily brief's writing from recorded reports instead (briefCases.mjs), and a fifth,
+// portfolio, asks about a made-up portfolio (portfolioCases.mjs).
 import { BRIEF_CASES } from "./briefCases.mjs";
+import { PORTFOLIO_CASES } from "./portfolioCases.mjs";
 import { caseOf, generate, SYMBOLS } from "./templates.mjs";
 
-export const SETS = ["core", "dev", "holdout", "brief"];
+export const SETS = ["core", "dev", "holdout", "brief", "portfolio"];
 
 /** A hand-written case, graded as its template grades `tickers`. `yesNo` when the question asks to start with yes or no. */
 const core = (id, template, tickers, question, { yesNo } = {}) => ({
@@ -41,6 +43,9 @@ export const CASES = [
   core("report-symbols", "report", ["AAPL", "KO", "SPY", "EURUSD=X"], "Make me one table of the thesis-check trend and DCA zone for AAPL, KO, SPY and EURUSD=X."),
 ];
 
+/** The sets written by hand. The others are generated. */
+const WRITTEN = { core: CASES, brief: BRIEF_CASES, portfolio: PORTFOLIO_CASES };
+
 /** A number for `text` that's the same every run (FNV-1a), to sample cases without favouring any order. */
 function hash(text) {
   let value = 0x811c9dc5;
@@ -54,7 +59,7 @@ function hash(text) {
  */
 export function select(set = "core", { only, limit } = {}) {
   if (!SETS.includes(set)) throw new Error(`--set is one of ${SETS.join(", ")}, not ${set}.`);
-  const all = set === "core" ? CASES : set === "brief" ? BRIEF_CASES : generate().filter((each) => each.set === set);
+  const all = WRITTEN[set] ?? generate().filter((each) => each.set === set);
   let cases = only ? all.filter(({ id }) => only.includes(id)) : all;
   if (cases.length === 0) throw new Error(`No ${set} cases match --only ${only.join(",")}. Some are: ${all.slice(0, 8).map(({ id }) => id).join(", ")}.`);
   if (limit !== undefined) {

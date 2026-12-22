@@ -1,0 +1,34 @@
+{
+ "base": "SEK",
+ "holdings": [
+  {
+   "symbol": "KO",
+   "shares": 60,
+   "cost": 62,
+   "paid": {
+    "currency": "SEK",
+    "cost": 640
+   }
+  },
+  {
+   "symbol": "VOLV-B.ST",
+   "shares": 150,
+   "cost": 262
+  },
+  {
+   "symbol": "SPY",
+   "shares": 15,
+   "cost": 640,
+   "paid": {
+    "currency": "SEK",
+    "cost": 6700
+   }
+  }
+ ],
+ "cash": [
+  {
+   "currency": "SEK",
+   "amount": 20000
+  }
+ ]
+}

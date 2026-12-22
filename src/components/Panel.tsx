@@ -66,7 +66,8 @@ export function Panel({ index, command, previous, focused, maximized, hidden, on
           </svg>
         </button>
       </header>
-      <div className="min-h-0 flex-1 overflow-auto p-2">{children}</div>
+      {/* relative: a screen reader's label far down a list would otherwise make the whole page scroll. */}
+      <div className="relative min-h-0 flex-1 overflow-auto p-2">{children}</div>
     </section>
   );
 }

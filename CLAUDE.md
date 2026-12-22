@@ -41,6 +41,7 @@ src/lib/portfolio.ts, portfolioFile.ts PORT's maths and edits (pure, run in the 
 src/lib/portfolioImport.ts, portfolioMatch.ts PORT's import of a broker's CSV: read and previewed in the browser (pure), and matched to Yahoo's symbols on the server (/api/portfolio/match), by ticker and exchange or by ISIN, only where the currency and price fit the file's
 src/lib/exposure.ts              PORT's Exposure view: weights by sector, currency and country (pure, on live prices). /api/makeup gives each symbol's sectors and country, a fund's from its sector weights
 src/lib/risk.ts                  PORT's Risk view: volatility, worst fall, correlations and the S&P 500 estimate, on five years of weekly returns in the base currency at today's weights (pure). /api/weeks gives the weekly prices
+src/lib/targets.ts               PORT's Targets view: your target for each holding (kept on the holding, so it follows edits and imports), limits for sectors and currencies (`rules`), and how far off each is (pure)
 src/lib/briefStore.ts, changes.ts each day's watchlist table (briefs/YYYY-MM-DD.json in that folder), what changed since the last day, and the briefs BRIEF reads (/api/brief)
 src/lib/filingIndex.ts           the watched companies' 10-Ks, 10-Qs and 8-Ks (with press releases) as passages, in that folder's filings/: watchlist_report updates them, search_filings searches them
 src/lib/filingText.ts, search.ts splitting a filing into passages by Item, and keyword search (BM25). No imports, as the retrieval eval loads them straight into Node

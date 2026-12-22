@@ -1,9 +1,9 @@
 import { readFileSync } from "node:fs";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { clearCache } from "../cache";
-import { chart, earningsDates, history, memberEarnings, movers, news, options, profile, quote, screen, sessionStart, weekly } from "./yahoo";
+import { chart, earningsDates, history, isinSymbols, memberEarnings, movers, news, options, profile, quote, screen, sessionStart, weekly } from "./yahoo";
 
-const yahoo = vi.hoisted(() => ({ quote: vi.fn(), chart: vi.fn(), quoteSummary: vi.fn(), screener: vi.fn(), options: vi.fn() }));
+const yahoo = vi.hoisted(() => ({ quote: vi.fn(), chart: vi.fn(), quoteSummary: vi.fn(), screener: vi.fn(), options: vi.fn(), search: vi.fn() }));
 
 vi.mock("yahoo-finance2", () => ({
   default: class {
@@ -12,6 +12,7 @@ vi.mock("yahoo-finance2", () => ({
     quoteSummary = yahoo.quoteSummary;
     screener = yahoo.screener;
     options = yahoo.options;
+    search = yahoo.search;
   },
 }));
 
@@ -50,6 +51,14 @@ const chartResult = (quotes: ReturnType<typeof bar>[]) => ({
 beforeEach(() => {
   clearCache();
   vi.clearAllMocks();
+});
+
+describe("isinSymbols", () => {
+  it("gives the symbols Yahoo finds for an ISIN, leaving out what isn't a security", async () => {
+    yahoo.search.mockResolvedValue({ quotes: [{ symbol: "KO" }, { name: "Coca-Cola, a company page" }, { symbol: "CCC3.DE" }] });
+    expect(await isinSymbols("US1912161007")).toEqual(["KO", "CCC3.DE"]);
+    expect(yahoo.search).toHaveBeenCalledWith("US1912161007", expect.objectContaining({ newsCount: 0 }), { validateResult: false });
+  });
 });
 
 describe("quote", () => {

@@ -2,16 +2,17 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type ReactNode, useEffect, useRef, useState } from "react";
+import { localDate } from "@/lib/changes";
 import { type Command, tickerCommand } from "@/lib/commands";
 import { fetchApi } from "@/lib/fetchApi";
 import { formatChange, formatFraction, formatInteger, formatPercent, formatPrice } from "@/lib/format";
 import { BASES, type Edited, type Gain, type Portfolio as Positions, putCash, putHolding, rateSymbols, removeCash, removeHolding, valuePortfolio, type Worth } from "@/lib/portfolio";
+import { ImportButton, type PickedFile, PortfolioImport } from "./PortfolioImport";
+import { BUTTON, FIELD, formatShares, holdingLabel } from "./portfolioLook";
 import { QUOTE_TABLE, QuotesError, useQuotes } from "./quotes";
 
 const PORTFOLIO = ["portfolio"];
-const FIELD = "min-w-0 rounded-sm border border-border bg-panel px-1.5 py-0.5 placeholder:text-muted focus:border-amber focus:outline-none";
-const BUTTON = "rounded-sm px-1.5 py-0.5 text-muted hover:bg-border hover:text-foreground";
-const NEW_HOLDING = { symbol: "", shares: "", cost: "", paid: "" };
+const NEW_HOLDING = { symbol: "", shares: "", cost: "", paid: "", price: "" };
 const NEW_CASH = { currency: "", amount: "" };
 
 /** The portfolio the server keeps, shared by every PORT panel. A change shows once it's saved. */
@@ -65,12 +66,13 @@ function PortfolioTable({ portfolio, save, onOpen }: PortfolioTableProps) {
   const [holding, setHolding] = useState<{ typed: typeof NEW_HOLDING; editing?: string }>({ typed: NEW_HOLDING });
   const [cash, setCash] = useState<{ typed: typeof NEW_CASH; editing?: string }>({ typed: NEW_CASH });
   const [invalid, setInvalid] = useState<string | null>(null);
-  // What was just removed, and the portfolio with it still in: a stray click shouldn't lose what was typed.
-  const [removed, setRemoved] = useState<{ name: string; before: Positions } | null>(null);
+  // What was just removed or imported, and the portfolio before that: a stray click shouldn't lose what was typed.
+  const [undo, setUndo] = useState<{ done: string; before: Positions } | null>(null);
+  const [file, setFile] = useState<PickedFile | null>(null);
 
   function change(next: Positions, done: () => void) {
     setInvalid(null);
-    setRemoved(null);
+    setUndo(null);
     save.mutate(next, { onSuccess: done });
   }
   function apply(edited: Edited, done: () => void) {
@@ -80,6 +82,33 @@ function PortfolioTable({ portfolio, save, onOpen }: PortfolioTableProps) {
   const clearHolding = () => setHolding({ typed: NEW_HOLDING });
   const clearCash = () => setCash({ typed: NEW_CASH });
   const problem = invalid ?? (save.error ? `Couldn't save: ${save.error.message}` : null);
+  const problemLine = problem && (
+    <p role="alert" className="text-down">
+      {problem}
+    </p>
+  );
+  const edited = valued.holdings.find(({ symbol }) => symbol === holding.editing);
+
+  if (file) {
+    return (
+      <>
+        <PortfolioImport
+          portfolio={portfolio}
+          file={file}
+          busy={save.isPending}
+          onCancel={() => setFile(null)}
+          onSave={(next, count) =>
+            change(next, () => {
+              setFile(null);
+              clearHolding();
+              setUndo({ done: `Saved ${count} holdings from ${file.name}`, before: portfolio });
+            })
+          }
+        />
+        {problemLine}
+      </>
+    );
+  }
 
   return (
     <div className="@container flex flex-col gap-2">
@@ -130,7 +159,7 @@ function PortfolioTable({ portfolio, save, onOpen }: PortfolioTableProps) {
 
       {empty ? (
         <p role="status" className="text-muted">
-          Nothing here yet. Add what you own below: it&apos;s kept on this PC only.
+          Nothing here yet. Import your broker&apos;s file, or add what you own below: it&apos;s kept on this PC only.
         </p>
       ) : (
         <table className={QUOTE_TABLE}>
@@ -169,14 +198,18 @@ function PortfolioTable({ portfolio, save, onOpen }: PortfolioTableProps) {
               <tr key={each.symbol} onClick={() => onOpen(tickerCommand(each.symbol))} className="cursor-pointer hover:bg-border">
                 <td className="text-left">
                   {/* Tells screen readers the row opens something; the click bubbles up to the row. */}
-                  <button type="button" title={each.quote?.name} className="font-semibold text-amber focus-visible:outline focus-visible:outline-amber">
-                    {each.symbol}
+                  <button
+                    type="button"
+                    title={[each.symbol, each.quote?.name ?? each.own?.name].filter(Boolean).join(": ")}
+                    className="max-w-24 truncate align-bottom font-semibold text-amber focus-visible:outline focus-visible:outline-amber @2xl:max-w-32 @7xl:max-w-64"
+                  >
+                    {holdingLabel(each.symbol, each.quote?.name ?? each.own?.name)}
                   </button>
                 </td>
                 <td>{formatShares(each.shares)}</td>
                 <td className="hidden text-muted @5xl:table-cell">{each.cost === undefined ? "—" : formatPrice(each.cost)}</td>
                 <td className="hidden @2xl:table-cell">
-                  {each.quote ? formatPrice(each.quote.price) : "—"} <span className="text-xs text-muted">{each.quote?.currency}</span>
+                  {each.quote || each.own ? formatPrice((each.quote ?? each.own!).price) : "—"} <span className="text-xs text-muted">{(each.quote ?? each.own)?.currency}</span>
                 </td>
                 <WorthCells worth={each} loading={loading} />
                 <GainCells gain={each.gain} />
@@ -184,14 +217,14 @@ function PortfolioTable({ portfolio, save, onOpen }: PortfolioTableProps) {
                   name={each.symbol}
                   onEdit={() =>
                     setHolding({
-                      typed: { symbol: each.symbol, shares: String(each.shares), cost: String(each.cost ?? ""), paid: each.paid?.currency === base ? String(each.paid.cost) : "" },
+                      typed: { symbol: each.symbol, shares: String(each.shares), cost: String(each.cost ?? ""), paid: each.paid?.currency === base ? String(each.paid.cost) : "", price: String(each.own?.price ?? "") },
                       editing: each.symbol,
                     })
                   }
                   onRemove={() =>
                     change(removeHolding(portfolio, each.symbol), () => {
                       clearHolding();
-                      setRemoved({ name: each.symbol, before: portfolio });
+                      setUndo({ done: `Removed ${each.symbol}`, before: portfolio });
                     })
                   }
                 />
@@ -211,7 +244,7 @@ function PortfolioTable({ portfolio, save, onOpen }: PortfolioTableProps) {
                   onRemove={() =>
                     change(removeCash(portfolio, each.currency), () => {
                       clearCash();
-                      setRemoved({ name: `${each.currency} cash`, before: portfolio });
+                      setUndo({ done: `Removed ${each.currency} cash`, before: portfolio });
                     })
                   }
                 />
@@ -221,16 +254,16 @@ function PortfolioTable({ portfolio, save, onOpen }: PortfolioTableProps) {
         </table>
       )}
 
-      {removed && (
+      {undo && (
         <p role="status">
-          Removed {removed.name}.
-          <button type="button" disabled={save.isPending} onClick={() => change(removed.before, () => {})} className={`${BUTTON} ml-1 text-amber`}>
+          {undo.done}.
+          <button type="button" disabled={save.isPending} onClick={() => change(undo.before, () => {})} className={`${BUTTON} ml-1 text-amber`}>
             Undo
           </button>
         </p>
       )}
       <EditForm label="Holding" editing={holding.editing} busy={save.isPending} onCancel={clearHolding} onSubmit={(done) =>
-          apply(putHolding(portfolio, holding.typed, holding.editing), () => {
+          apply(putHolding(portfolio, holding.typed, localDate(new Date()), holding.editing), () => {
             clearHolding();
             done();
           })
@@ -239,6 +272,9 @@ function PortfolioTable({ portfolio, save, onOpen }: PortfolioTableProps) {
         <Field label="Shares" placeholder="10" width="w-24" value={holding.typed.shares} onChange={(shares) => setHolding({ ...holding, typed: { ...holding.typed, shares } })} />
         <Field label="Avg cost" placeholder="optional" width="w-24" value={holding.typed.cost} onChange={(cost) => setHolding({ ...holding, typed: { ...holding.typed, cost } })} />
         <Field label={`Avg cost, ${base}`} placeholder="optional" width="w-28" value={holding.typed.paid} onChange={(paid) => setHolding({ ...holding, typed: { ...holding.typed, paid } })} />
+        {!loading && edited && !edited.quote && (
+          <Field label={`Price, ${edited.own?.currency ?? base}`} placeholder="Yahoo has none" width="w-32" value={holding.typed.price} onChange={(price) => setHolding({ ...holding, typed: { ...holding.typed, price } })} />
+        )}
       </EditForm>
       <EditForm label="Cash" editing={cash.editing} busy={save.isPending} onCancel={clearCash} onSubmit={(done) =>
           apply(putCash(portfolio, cash.typed, cash.editing), () => {
@@ -249,11 +285,17 @@ function PortfolioTable({ portfolio, save, onOpen }: PortfolioTableProps) {
         <Field label="Currency" placeholder="SEK" width="w-28" value={cash.typed.currency} onChange={(currency) => setCash({ ...cash, typed: { ...cash.typed, currency } })} />
         <Field label="Amount" placeholder="1000" width="w-24" value={cash.typed.amount} onChange={(amount) => setCash({ ...cash, typed: { ...cash.typed, amount } })} />
       </EditForm>
-      {problem && (
-        <p role="alert" className="text-down">
-          {problem}
-        </p>
-      )}
+      <div>
+        <ImportButton
+          onRead={(picked) => {
+            setInvalid(null);
+            setUndo(null);
+            setFile(picked);
+          }}
+          onError={setInvalid}
+        />
+      </div>
+      {problemLine}
 
       {!empty && (
         <div className="flex flex-col gap-1 text-xs text-muted">
@@ -263,6 +305,26 @@ function PortfolioTable({ portfolio, save, onOpen }: PortfolioTableProps) {
             </p>
           )}
           {!loading && notSplit.length > 0 && <p>To split the gain into price and currency, edit in an average cost: {costsNeeded(notSplit)}.</p>}
+          {!loading &&
+            holdings.flatMap(({ symbol, quote, own }) =>
+              quote || !own ? (
+                []
+              ) : (
+                <p key={symbol}>
+                  Yahoo has no price for {own.name ?? symbol}, so it counts at yours: {formatPrice(own.price)} {own.currency} on {own.date}. Edit it to give a newer one.
+                </p>
+              ),
+            )}
+          {!loading &&
+            holdings.flatMap(({ symbol, quote }) =>
+              quote?.type === "MUTUALFUND" && quote.time !== undefined && localDate(new Date(quote.time * 1000)) !== localDate(new Date()) ? (
+                <p key={symbol}>
+                  {quote.name} is at its price of {localDate(new Date(quote.time * 1000))}: a fund has one price a day, and Yahoo can be some days behind.
+                </p>
+              ) : (
+                []
+              ),
+            )}
           <p>Today counts moves in share prices and exchange rates since yesterday. A market that hasn&apos;t opened yet today counts as no move.</p>
           <p>
             Avg cost is for one share, in the currency it&apos;s quoted in. A foreign share&apos;s cost in {base} as well splits its gain: from price is what it would be had the exchange rate stood still, and from currency is the rest. Dividends aren&apos;t counted.
@@ -272,9 +334,6 @@ function PortfolioTable({ portfolio, save, onOpen }: PortfolioTableProps) {
     </div>
   );
 }
-
-const shares = new Intl.NumberFormat("en-US", { maximumFractionDigits: 6 });
-const formatShares = (value: number) => shares.format(value);
 
 /** "KO (in SEK), PEP (in USD and SEK)": the holdings missing an average cost, and in which currencies. */
 const costsNeeded = (holdings: { symbol: string; needs?: string }[]) => holdings.map(({ symbol, needs }) => `${symbol} (in ${needs})`).join(", ");

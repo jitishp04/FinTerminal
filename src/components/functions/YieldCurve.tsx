@@ -8,6 +8,7 @@ import { MACRO_REFRESH } from "@/lib/macro";
 import type { YieldCurve as Curve } from "@/lib/types";
 import { MacroError } from "./MacroError";
 import { QUOTE_TABLE } from "./quotes";
+import { Redrawn } from "./Redrawn";
 import { YieldCurveChart } from "./YieldCurveChart";
 
 const percent = (value: number) => formatPrice(value, 2);
@@ -39,7 +40,7 @@ export function YieldCurve() {
       <div className="flex h-full flex-col gap-1.5">
         <ul aria-label="Curves" className="flex flex-wrap gap-x-3 text-xs text-muted">
           <Key line="border-solid border-foreground">Latest {dates.latest}</Key>
-          <Key line="border-dashed border-amber">1M ago {dates.monthAgo}</Key>
+          <Key line="border-dashed border-orange">1M ago {dates.monthAgo}</Key>
           <Key line="border-dotted border-link">1Y ago {dates.yearAgo}</Key>
           <Key line="border-solid border-down">
             {inverted.length > 0 ? `Inverted ${inverted.join(", ")}` : "No inversions"}
@@ -48,7 +49,9 @@ export function YieldCurve() {
         <div className="flex flex-1 flex-col gap-3 @md:flex-row">
           {/* Keeps a usable height in a short panel, which then scrolls to it. */}
           <div className="relative min-h-40 min-w-0 flex-1">
-            <YieldCurveChart curve={curve.data} />
+            <Redrawn>
+              <YieldCurveChart curve={curve.data} />
+            </Redrawn>
           </div>
           <div className="shrink-0 @md:w-60 @2xl:w-80">
             {/* Tighter rows, so that all eleven fit a quarter of the screen beside the chart. */}
@@ -72,7 +75,7 @@ export function YieldCurve() {
               <tbody>
                 {points.map(({ tenor, latest, monthAgo, yearAgo, inverted: down }) => (
                   <tr key={tenor}>
-                    <th scope="row" className="text-left font-semibold! text-amber">
+                    <th scope="row" className="text-left font-semibold!">
                       {tenor}
                     </th>
                     <td className={down ? "text-down" : undefined}>{percent(latest)}</td>

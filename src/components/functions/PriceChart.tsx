@@ -7,6 +7,7 @@ import { fetchApi, pollEvery } from "@/lib/fetchApi";
 import { CHART_RANGES, type Chart, type ChartRange } from "@/lib/types";
 import { CandleChart, OVERLAY_COLORS, type ChartStyle } from "./CandleChart";
 import { QuoteLine } from "./QuoteLine";
+import { Redrawn } from "./Redrawn";
 import { Toggle } from "./Toggle";
 
 const MINUTE = 60_000;
@@ -68,7 +69,11 @@ export function PriceChart({ symbol }: { symbol: string }) {
         </span>
       </div>
       <div className="relative min-h-0 flex-1">
-        {chart.data && chart.data.bars.length > 0 && <CandleChart data={chart.data} style={style} overlays={overlays} />}
+        {chart.data && chart.data.bars.length > 0 && (
+          <Redrawn>
+            <CandleChart data={chart.data} style={style} overlays={overlays} />
+          </Redrawn>
+        )}
         {chart.isPending && <Centered>Loading chart…</Centered>}
         {chart.isError && !chart.data && <Centered alert>{chart.error.message}</Centered>}
         {chart.data?.bars.length === 0 && <Centered>No price history for this range.</Centered>}

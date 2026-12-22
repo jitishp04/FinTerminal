@@ -73,9 +73,9 @@ export function readMood({ sp500, vix, bonds, highYield, investmentGrade, putCal
 }
 
 /** CNN's bands, as the script draws them. */
-export function moodBand(score: number): { name: string; tone?: "up" | "down" | "amber" } {
+export function moodBand(score: number): { name: string; tone?: "up" | "down" | "warn" } {
   if (score < 25) return { name: "Extreme fear", tone: "down" };
-  if (score < 45) return { name: "Fear", tone: "amber" };
+  if (score < 45) return { name: "Fear", tone: "warn" };
   if (score <= 55) return { name: "Neutral" };
   return { name: score <= 75 ? "Greed" : "Extreme greed", tone: "up" };
 }

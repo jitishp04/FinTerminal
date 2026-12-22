@@ -23,7 +23,7 @@ export function Panel({ index, command, previous, focused, maximized, hidden, on
       aria-label={`Panel ${index + 1}: ${commandTitle(command)}`}
       aria-current={focused || undefined}
       onMouseDown={onFocus}
-      className={`flex min-h-0 min-w-0 flex-col bg-background ${focused ? "outline -outline-offset-1 outline-amber" : ""} ${hidden ? "hidden" : ""}`}
+      className={`flex min-h-0 min-w-0 flex-col bg-background ${focused ? "outline -outline-offset-1 outline-accent" : ""} ${hidden ? "hidden" : ""}`}
     >
       <header
         onDoubleClick={onToggleMaximize}
@@ -31,7 +31,7 @@ export function Panel({ index, command, previous, focused, maximized, hidden, on
       >
         <span
           aria-hidden
-          className={`flex size-4 shrink-0 items-center justify-center rounded-sm text-xs ${focused ? "bg-amber text-background" : "bg-border text-muted"}`}
+          className={`flex size-4 shrink-0 items-center justify-center rounded-sm text-xs ${focused ? "bg-accent text-background" : "bg-border text-muted"}`}
         >
           {index + 1}
         </span>
@@ -43,7 +43,7 @@ export function Panel({ index, command, previous, focused, maximized, hidden, on
             onDoubleClick={(e) => e.stopPropagation()}
             aria-label={backLabel}
             title={backLabel}
-            className="-mx-1 shrink-0 rounded-sm p-1 text-muted hover:bg-border hover:text-foreground"
+            className="-mx-1 shrink-0 rounded-sm p-1 text-muted hover:bg-hover hover:text-foreground"
           >
             <svg aria-hidden viewBox="0 0 12 12" className="size-3" fill="none" stroke="currentColor" strokeWidth="1.5">
               <path d="M11 6H1.5M5.5 2 1.5 6l4 4" />
@@ -59,7 +59,7 @@ export function Panel({ index, command, previous, focused, maximized, hidden, on
           onDoubleClick={(e) => e.stopPropagation()}
           aria-label={toggleLabel}
           title={toggleLabel}
-          className="ml-auto rounded-sm p-1 text-muted hover:bg-border hover:text-foreground"
+          className="ml-auto rounded-sm p-1 text-muted hover:bg-hover hover:text-foreground"
         >
           <svg aria-hidden viewBox="0 0 12 12" className="size-3" fill="none" stroke="currentColor" strokeWidth="1.5">
             <path d={maximized ? "M11 5H7V1M1 7h4v4M7 5l4-4M5 7l-4 4" : "M7 1h4v4M5 11H1V7M11 1 7 5M1 11l4-4"} />

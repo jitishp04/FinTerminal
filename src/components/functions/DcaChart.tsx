@@ -19,7 +19,7 @@ export const ZONE_COLORS: Record<ZoneId, [string, string]> = {
   "3X": ["--up", "bb"],
   "2X": ["--up", "77"],
   "1X": ["--muted", "66"],
-  LIGHT_TRIM: ["--amber", "cc"],
+  LIGHT_TRIM: ["--warn", "cc"],
   STRONG_TRIM: ["--down", "ff"],
 };
 

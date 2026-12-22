@@ -6,6 +6,7 @@ import { type Command, formatCommand } from "@/lib/commands";
 import { commandAt, pageTitle, pathOf, placeOf } from "@/lib/pages";
 import { CommandBar } from "./CommandBar";
 import { FunctionView } from "./FunctionView";
+import { useWindowsLook } from "./look";
 import { Menu } from "./Menu";
 import { go, useScroll } from "./navigate";
 import { CommandLink, PageLink } from "./PageLink";
@@ -23,6 +24,7 @@ export function Shell() {
   const path = usePathname();
   // The page the panels were opened from, to go back to.
   const [page, setPage] = useState("/");
+  useWindowsLook();
 
   if (path === DESK) return <Terminal onPages={() => go(page)} pages={page} />;
   return (
@@ -73,7 +75,7 @@ function PageFrame({ path, onPanels }: { path: string; onPanels: () => void }) {
                       command={{ fn: tab.fn, symbol: command?.symbol, args: [] }}
                       onOpen={open}
                       aria-current={tab === place?.tab ? "page" : undefined}
-                      className={`block rounded-sm px-1.5 py-0.5 focus-visible:outline focus-visible:outline-amber ${tab === place?.tab ? "bg-border text-foreground" : "text-muted hover:bg-border hover:text-foreground"}`}
+                      className={`block rounded-sm px-1.5 py-0.5 focus-visible:outline focus-visible:outline-accent ${tab === place?.tab ? "bg-selected text-on-selected" : "text-muted hover:bg-hover hover:text-foreground"}`}
                     >
                       {tab.title}
                     </CommandLink>

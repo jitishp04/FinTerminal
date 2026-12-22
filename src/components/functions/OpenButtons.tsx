@@ -18,7 +18,7 @@ export function OpenButtons({ symbol, onOpen }: { symbol: string; onOpen: (comma
           onOpen={onOpen}
           aria-label={`${title} for ${symbol}`}
           title={`${title} for ${symbol}`}
-          className="rounded-sm border border-border px-1 text-xs text-muted hover:border-amber hover:text-amber focus-visible:outline focus-visible:outline-amber"
+          className="rounded-sm border border-border px-1 text-xs text-muted hover:border-accent hover:text-foreground focus-visible:outline focus-visible:outline-accent"
         >
           {fn}
         </CommandLink>

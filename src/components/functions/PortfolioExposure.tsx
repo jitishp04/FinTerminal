@@ -35,7 +35,7 @@ export function PortfolioExposure({ valued, label }: { valued: ValuedPortfolio; 
         </p>
       )}
       {failed.length > 0 && (
-        <p role="status" className="text-amber">
+        <p role="status" className="text-warn">
           Yahoo didn&apos;t answer for {failed.map(label).join(", ")}, so {failed.length === 1 ? "it counts" : "they count"} as not known.
         </p>
       )}
@@ -85,7 +85,7 @@ function Split({ title, slices, label }: { title: string; slices: Slice[]; label
   return (
     <table className="w-full self-start">
       <thead className="text-left text-xs text-muted">
-        <tr className="border-b border-border [&>th]:py-0.5 [&>th]:font-normal">
+        <tr className="border-b border-border [&>th]:py-(--row) [&>th]:font-normal">
           <th scope="col">{title}</th>
           <th scope="col">
             <span className="sr-only">Bar</span>
@@ -97,7 +97,7 @@ function Split({ title, slices, label }: { title: string; slices: Slice[]; label
       </thead>
       <tbody>
         {slices.map(({ name, weight, from }) => (
-          <tr key={name} title={from.map((each) => `${label(each.symbol)} ${formatFraction(each.weight)}`).join("\n")} className="hover:bg-border [&>td]:py-0.5">
+          <tr key={name} title={from.map((each) => `${label(each.symbol)} ${formatFraction(each.weight)}`).join("\n")} className="hover:bg-hover [&>td]:py-(--row)">
             <td className="w-px pr-2 whitespace-nowrap">{name}</td>
             <td>
               <div className="h-2 min-w-0.5 rounded-r-sm bg-link" style={{ width: `${(100 * weight) / longest}%` }} />

@@ -146,7 +146,7 @@ export function readWeeks({ weeks, benchmark }: Thesis): ThesisWeek[] {
 export interface SummaryRow {
   label: string;
   value: string;
-  tone?: "up" | "down" | "amber";
+  tone?: "up" | "down" | "warn";
   /** More on the value, for a tooltip. */
   title?: string;
 }
@@ -174,7 +174,7 @@ function trendRow({ bar, trend, rising }: ThesisWeek): SummaryRow {
   if (trend === undefined || rising === undefined) return { label, value: "Not enough history" };
   if (bar.close > trend && rising) return { label, value: "Uptrend", tone: "up" };
   if (bar.close < trend && !rising) return { label, value: "Downtrend: re-check", tone: "down" };
-  return { label, value: "Mixed", tone: "amber" };
+  return { label, value: "Mixed", tone: "warn" };
 }
 
 function strengthRow({ strength }: ThesisWeek): SummaryRow {

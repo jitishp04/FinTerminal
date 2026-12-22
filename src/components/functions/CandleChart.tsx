@@ -18,7 +18,7 @@ import { chartLook, cssColor as color } from "./chartLook";
 export type ChartStyle = "Candles" | "Line";
 
 /** Each overlay's line color: a CSS variable from globals.css. */
-export const OVERLAY_COLORS: Record<Overlay, string> = { "EMA 20": "--violet", "SMA 50": "--amber", "SMA 200": "--link" };
+export const OVERLAY_COLORS: Record<Overlay, string> = { "EMA 20": "--violet", "SMA 50": "--orange", "SMA 200": "--link" };
 
 const OVERLAY_NAMES = Object.keys(OVERLAYS) as Overlay[];
 

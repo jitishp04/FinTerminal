@@ -74,7 +74,7 @@ function Trades({ symbol }: { symbol: string }) {
       </p>
       {/* Keeps a usable height in a short panel, which then scrolls to it. */}
       <div className="@container min-h-40 flex-1 overflow-auto">
-        <table className="w-full text-right whitespace-nowrap [&_td]:px-1 [&_td]:py-0.5 [&_th]:px-1 [&_th]:py-0.5 [&_th]:font-normal">
+        <table className="w-full text-right whitespace-nowrap [&_td]:px-1 [&_td]:py-(--row) [&_th]:px-1 [&_th]:py-(--row) [&_th]:font-normal">
           <thead className="sticky top-0 bg-background text-xs text-muted">
             <tr className="border-b border-border">
               <th scope="col" className="hidden text-left @xl:table-cell">

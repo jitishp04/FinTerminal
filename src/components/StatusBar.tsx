@@ -94,7 +94,7 @@ function Live({ marketOpen }: { marketOpen: boolean }) {
 /**
  * Each part shows only from the width where the bar still fits at its longest: LIVE on, the market closed, and every
  * source with a date. That takes 903px with the sources, 1083 with the delay note, 1447 with the times and 2144 with
- * the shortcuts.
+ * the shortcuts, in this typeface at this size, which is why the bar has the same in every look.
  */
 export function StatusBar({ panels = false }: { panels?: boolean }) {
   const seconds = useSyncExternalStore(subscribeClock, getSeconds, getServerSeconds);
@@ -102,7 +102,7 @@ export function StatusBar({ panels = false }: { panels?: boolean }) {
   const open = now !== null && isUsMarketOpen(now);
 
   return (
-    <footer className="flex items-center gap-4 overflow-hidden border-t border-border bg-panel px-3 py-0.5 whitespace-nowrap text-muted">
+    <footer className="flex items-center gap-4 overflow-hidden border-t border-border bg-panel px-3 py-0.5 font-mono text-[13px] whitespace-nowrap text-muted">
       <ul aria-label="Shortcuts" className="hidden items-center gap-3 min-[140rem]:flex">
         {(panels ? PANEL_HINTS : HINTS).map(([key, action]) => (
           <li key={key}>

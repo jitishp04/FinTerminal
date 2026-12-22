@@ -62,18 +62,18 @@ export function Terminal({ pages, onPages }: { pages: string; onPages: () => voi
   return (
     <div className="flex h-dvh flex-col">
       <header className="flex items-center gap-4 border-b border-border bg-panel px-3 py-1.5">
-        <h1 className="shrink-0 font-semibold tracking-widest text-amber">FINTERMINAL</h1>
+        <h1 className="shrink-0 font-semibold">FinTerminal</h1>
         <CommandBar
           panel={layout.focused}
           current={layout.panels[layout.focused]}
           onRun={(command) => open(layout.focused, command)}
         />
-        <PageLink href={pages} onOpen={onPages} className="ml-auto shrink-0 rounded-sm px-1.5 py-0.5 text-muted hover:bg-border hover:text-foreground">
+        <PageLink href={pages} onOpen={onPages} className="ml-auto shrink-0 rounded-sm px-1.5 py-0.5 text-muted hover:bg-hover hover:text-foreground">
           Back to pages
         </PageLink>
       </header>
       <main
-        className={`grid min-h-0 flex-1 gap-px bg-border ${maximized === null ? "grid-cols-1 grid-rows-4 md:grid-cols-2 md:grid-rows-2" : "grid-cols-1 grid-rows-1"}`}
+        className={`grid min-h-0 flex-1 gap-px bg-border [--row:2px] ${maximized === null ? "grid-cols-1 grid-rows-4 md:grid-cols-2 md:grid-rows-2" : "grid-cols-1 grid-rows-1"}`}
       >
         {layout.panels.map((command, i) => (
           <Panel

@@ -9,6 +9,7 @@ import { MACRO_REFRESH, periodLabel, toChart } from "@/lib/macro";
 import { MACRO_RANGES, type MacroRange, type MacroSeries } from "@/lib/types";
 import { CandleChart } from "./CandleChart";
 import { MacroError } from "./MacroError";
+import { Redrawn } from "./Redrawn";
 import { Toggle } from "./Toggle";
 
 const NO_OVERLAYS: Overlay[] = [];
@@ -69,7 +70,9 @@ export function MacroChart({ id }: { id: string }) {
         </span>
       </div>
       <div className="relative min-h-0 flex-1">
-        <CandleChart data={chart} style="Line" overlays={NO_OVERLAYS} />
+        <Redrawn>
+          <CandleChart data={chart} style="Line" overlays={NO_OVERLAYS} />
+        </Redrawn>
       </div>
     </div>
   );

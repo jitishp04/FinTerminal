@@ -19,9 +19,9 @@ export function Help({ onOpen }: { onOpen: (command: Command) => void }) {
                 <CommandLink
                   command={openFunction(f)}
                   onOpen={onOpen}
-                  className="flex w-full items-baseline gap-3 rounded-sm px-1 py-0.5 text-left hover:bg-border focus-visible:bg-border focus-visible:outline focus-visible:outline-amber"
+                  className="flex w-full items-baseline gap-3 rounded-sm px-1 py-0.5 text-left hover:bg-hover focus-visible:bg-hover focus-visible:outline focus-visible:outline-accent"
                 >
-                  <span className="w-12 shrink-0 font-semibold text-amber">{f.code}</span>
+                  <span className="w-12 shrink-0 font-semibold">{f.code}</span>
                   <span className="shrink-0">{f.title}</span>
                   <span className="min-w-0 truncate text-muted">{f.description}</span>
                   <span className="ml-auto shrink-0 text-muted">{f.example}</span>

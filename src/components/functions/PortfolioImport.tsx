@@ -125,7 +125,7 @@ export function PortfolioImport({ portfolio, file, busy, onSave, onCancel }: Por
         The file values them at {formatInteger(inFile)} {file.currency}. At Yahoo&apos;s prices now they&apos;re {formatInteger(onYahoo)}.
       </p>
       {open.length > 0 && (
-        <p role="status" className="text-amber">
+        <p role="status" className="text-warn">
           Yahoo has no clear match for {open.map(({ name }) => name).join(", ")}. Choose one below.
         </p>
       )}
@@ -183,11 +183,11 @@ export function PortfolioImport({ portfolio, file, busy, onSave, onCancel }: Por
                     {row.cost === undefined ? "—" : formatPrice(row.cost)} <span className="text-xs text-muted">{row.currency}</span>
                   </td>
                   <td className="hidden @2xl:table-cell">{row.paid === undefined ? "—" : formatPrice(row.paid)}</td>
-                  <td className="text-left">{change ? <span className={change.kind === "same" ? "text-muted" : "text-amber"}>{{ new: "New", changed: "Changed", same: "Same" }[change.kind]}</span> : "—"}</td>
+                  <td className="text-left">{change ? <span className={change.kind === "same" ? "text-muted" : "text-warn"}>{{ new: "New", changed: "Changed", same: "Same" }[change.kind]}</span> : "—"}</td>
                 </tr>
                 {problem && (
                   <tr>
-                    <td colSpan={6} className="text-left whitespace-normal text-amber">
+                    <td colSpan={6} className="text-left whitespace-normal text-warn">
                       Check {row.name}: {problem}
                     </td>
                   </tr>
@@ -216,7 +216,7 @@ export function PortfolioImport({ portfolio, file, busy, onSave, onCancel }: Por
 
       {gone.length > 0 && (
         <label className="flex items-baseline gap-1.5">
-          <input type="checkbox" checked={!keepGone} onChange={(e) => setKeepGone(!e.target.checked)} className="accent-amber" />
+          <input type="checkbox" checked={!keepGone} onChange={(e) => setKeepGone(!e.target.checked)} className="accent-accent" />
           <span>
             Remove what isn&apos;t in the file: {gone.map(({ symbol }) => symbol).join(", ")}
           </span>
@@ -227,7 +227,7 @@ export function PortfolioImport({ portfolio, file, busy, onSave, onCancel }: Por
           type="button"
           disabled={!result.ok || open.length > 0 || busy}
           onClick={() => result.ok && onSave(result.plan.portfolio, file.rows.length)}
-          className="rounded-sm border border-amber px-1.5 py-0.5 text-amber hover:bg-border disabled:border-border disabled:text-muted"
+          className="rounded-sm border border-foreground bg-foreground px-1.5 py-0.5 text-background disabled:border-border disabled:bg-transparent disabled:text-muted"
         >
           Save {file.rows.length} holdings
         </button>
@@ -241,11 +241,11 @@ export function PortfolioImport({ portfolio, file, busy, onSave, onCancel }: Por
 }
 
 function TickerCell({ choice }: { choice?: Choice }) {
-  if (!choice) return <span className="text-amber">Choose</span>;
+  if (!choice) return <span className="text-warn">Choose</span>;
   if (choice === "own") return <span className="text-muted">The file&apos;s price</span>;
   return (
     <span title={choice.name}>
-      <span className="font-semibold text-amber">{choice.symbol}</span> <span className="hidden text-xs text-muted @2xl:inline">{[choice.exchange, choice.currency].filter(Boolean).join(", ")}</span>
+      <span className="font-semibold">{choice.symbol}</span> <span className="hidden text-xs text-muted @2xl:inline">{[choice.exchange, choice.currency].filter(Boolean).join(", ")}</span>
     </span>
   );
 }

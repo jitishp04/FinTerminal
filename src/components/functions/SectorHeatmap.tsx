@@ -26,7 +26,7 @@ export function SectorHeatmap({ onOpen }: { onOpen: (command: Command) => void }
               command={tickerCommand(symbol)}
               onOpen={onOpen}
               style={{ backgroundColor: heatColor(quote?.changePercent) }}
-              className="flex min-w-0 flex-col justify-between rounded-sm p-1.5 text-left transition-colors hover:outline hover:outline-foreground focus-visible:outline focus-visible:outline-amber"
+              className="flex min-w-0 flex-col justify-between rounded-sm p-1.5 text-left transition-colors hover:outline hover:outline-foreground focus-visible:outline focus-visible:outline-accent"
             >
               <span className="flex items-baseline justify-between gap-1">
                 <span className="min-w-0 truncate">{name}</span>

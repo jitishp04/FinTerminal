@@ -52,7 +52,7 @@ export function PortfolioTargets({ portfolio, valued, label, typed, onType, busy
         </p>
       )}
       {failed.length > 0 && (
-        <p role="status" className="text-amber">
+        <p role="status" className="text-warn">
           Yahoo didn&apos;t answer for {failed.map(label).join(", ")}, so {failed.length === 1 ? "it isn't" : "they aren't"} in any sector here.
         </p>
       )}
@@ -60,7 +60,7 @@ export function PortfolioTargets({ portfolio, valued, label, typed, onType, busy
         <label>
           Mark a holding more than <Percent name="The margin" value={boxes.margin} onChange={(margin) => type({ margin })} /> points off its target
         </label>
-        <button type="submit" disabled={busy || !typed} className={`${BUTTON} border border-border disabled:opacity-50 ${typed ? "text-amber" : ""}`}>
+        <button type="submit" disabled={busy || !typed} className={`${BUTTON} border border-border disabled:opacity-50 ${typed ? "text-link!" : ""}`}>
           Save targets
         </button>
         {typed && (
@@ -86,7 +86,7 @@ export function PortfolioTargets({ portfolio, valued, label, typed, onType, busy
           <Heading first="Holding" box="Target %" off="Gap" amount={`Gap, ${base}`} />
           <tbody>
             {holdings.map(({ symbol, weight, gap, amount, target, mark }) => (
-              <tr key={symbol} className="hover:bg-border">
+              <tr key={symbol} className="hover:bg-hover">
                 <td title={symbol} className="max-w-24 truncate text-left @2xl:max-w-40">
                   {label(symbol)}
                 </td>
@@ -96,7 +96,7 @@ export function PortfolioTargets({ portfolio, valued, label, typed, onType, busy
                 </td>
                 <td>{gap === undefined ? NONE : points(gap)}</td>
                 <td>{amount === undefined ? NONE : formatChange(Math.round(amount), 0)}</td>
-                <td className={mark ? "text-amber" : "text-muted"}>{mark === "above" ? "Above" : mark === "below" ? "Below" : target !== undefined && weight !== undefined ? "On target" : ""}</td>
+                <td className={mark ? "text-warn" : "text-muted"}>{mark === "above" ? "Above" : mark === "below" ? "Below" : target !== undefined && weight !== undefined ? "On target" : ""}</td>
               </tr>
             ))}
           </tbody>
@@ -126,7 +126,7 @@ export function PortfolioTargets({ portfolio, valued, label, typed, onType, busy
   );
 }
 
-const TABLE = "w-full self-start text-right whitespace-nowrap [&_td]:py-0.5 [&_td]:pl-2 [&_td:first-child]:pl-0 [&_th]:py-0.5 [&_th]:pl-2 [&_th]:font-normal [&_th:first-child]:pl-0";
+const TABLE = "w-full self-start text-right whitespace-nowrap [&_td]:py-(--row) [&_td]:pl-2 [&_td:first-child]:pl-0 [&_th]:py-(--row) [&_th]:pl-2 [&_th]:font-normal [&_th:first-child]:pl-0";
 const NONE = <span className="text-muted">—</span>;
 
 /** 0.031 as "+3.1": percentage points, which a "%" would confuse with a percentage of the weight. */
@@ -139,7 +139,7 @@ function Summary({ holdings, sectors, currencies, label, set }: { holdings: Targ
   const over = [...sectors, ...currencies].filter((each) => each.over !== undefined).map(({ name }) => name);
   if (off.length + over.length === 0) return <p role="status">Everything is within your targets and limits.</p>;
   return (
-    <div role="status" className="flex flex-col gap-0.5 text-amber">
+    <div role="status" className="flex flex-col gap-0.5 text-warn">
       {off.length > 0 && <p>Off target: {off.join(", ")}.</p>}
       {over.length > 0 && <p>Over your limit: {over.join(", ")}.</p>}
     </div>
@@ -171,7 +171,7 @@ function Limits({ title, rows, base, boxes, onType }: { title: string; rows: Lim
       <Heading first={title} box="Limit %" off="Over by" amount={`Over, ${base}`} />
       <tbody>
         {rows.map(({ name, weight, limit, over, amount }) => (
-          <tr key={name} className="hover:bg-border">
+          <tr key={name} className="hover:bg-hover">
             {/* Takes the spare width, so a long name is what gives way on a phone. */}
             <td title={name} className="w-full max-w-0 truncate text-left">
               {name}
@@ -182,7 +182,7 @@ function Limits({ title, rows, base, boxes, onType }: { title: string; rows: Lim
             </td>
             <td>{over === undefined ? NONE : points(over)}</td>
             <td>{amount === undefined ? NONE : formatChange(Math.round(amount), 0)}</td>
-            <td className={over === undefined ? "text-muted" : "text-amber"}>{over !== undefined ? "Over" : limit === undefined ? "" : "Within"}</td>
+            <td className={over === undefined ? "text-muted" : "text-warn"}>{over !== undefined ? "Over" : limit === undefined ? "" : "Within"}</td>
           </tr>
         ))}
       </tbody>

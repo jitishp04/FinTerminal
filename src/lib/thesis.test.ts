@@ -319,12 +319,12 @@ describe("summaryRows", () => {
 
     it("is mixed above a falling line", () => {
       const weeks = [...falling, bar(60, 103)];
-      expect(rows(thesis(weeks)).Trend).toMatchObject({ value: "Mixed", tone: "amber" });
+      expect(rows(thesis(weeks)).Trend).toMatchObject({ value: "Mixed", tone: "warn" });
     });
 
     it("is mixed below a rising line", () => {
       const weeks = [...weeksOf(climb(60)), bar(60, 200)];
-      expect(rows(thesis(weeks)).Trend).toMatchObject({ value: "Mixed", tone: "amber" });
+      expect(rows(thesis(weeks)).Trend).toMatchObject({ value: "Mixed", tone: "warn" });
     });
 
     it("waits for 44 weeks", () => {

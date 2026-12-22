@@ -6,6 +6,7 @@ import { fetchApi } from "@/lib/fetchApi";
 import { formatPercent } from "@/lib/format";
 import type { Performance } from "@/lib/performance";
 import { currencyOfRate, type Portfolio } from "@/lib/portfolio";
+import { Redrawn } from "./Redrawn";
 import { LINE_LOOKS, ReturnChart } from "./ReturnChart";
 
 const day = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
@@ -40,12 +41,12 @@ export function PortfolioReturn({ portfolio, label }: { portfolio: Portfolio; la
   return (
     <div className="flex flex-col gap-2">
       {failed.length > 0 && (
-        <p role="status" className="text-amber">
+        <p role="status" className="text-warn">
           Yahoo didn&apos;t answer for {failed.map(name).join(", ")}, so this isn&apos;t the whole portfolio&apos;s return. Reload to try again.
         </p>
       )}
       {Object.entries(jumped).map(([symbol, date]) => (
-        <p key={symbol} role="status" className="text-amber">
+        <p key={symbol} role="status" className="text-warn">
           Yahoo&apos;s price for {name(symbol)} jumps more than fivefold on {formatDay(date)}. That&apos;s probably a mistake in it, so it counts as no move.
         </p>
       ))}
@@ -67,7 +68,9 @@ export function PortfolioReturn({ portfolio, label }: { portfolio: Portfolio; la
             ))}
           </ul>
           <div className="relative h-48 @2xl:h-96">
-            <ReturnChart dates={dates} lines={lines} label={`Return since ${formatDay(dates[0])}: ${lines.map(({ name: line, returns }) => `${line} ${formatPercent(100 * returns[last])}`).join(", ")}`} onHover={setHovered} />
+            <Redrawn>
+              <ReturnChart dates={dates} lines={lines} label={`Return since ${formatDay(dates[0])}: ${lines.map(({ name: line, returns }) => `${line} ${formatPercent(100 * returns[last])}`).join(", ")}`} onHover={setHovered} />
+            </Redrawn>
           </div>
         </>
       )}

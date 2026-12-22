@@ -1,32 +1,126 @@
 @import "tailwindcss";
 
-/* Terminal palette: dark only, by design. Violet is for chart overlays. */
-:root {
+/*
+ * The four looks. Colours are named by their job: `accent` marks what the keyboard is on, `selected` what's chosen,
+ * `warn` what needs a look, and `up` and `down` are only for up and down. Violet, orange and yellow are for chart
+ * lines. looks.test.ts checks that each look has every value, and that its text can be read.
+ */
+:root,
+[data-look="dark"] {
+  color-scheme: dark;
+  --background: #0f1215;
+  --panel: #171b20;
+  --border: #272d34;
+  --hover: #1d2228;
+  --selected: #262d35;
+  --on-selected: #edf0f3;
+  --foreground: #edf0f3;
+  --muted: #9aa4af;
+  --accent: #7db2ff;
+  --warn: #f2b84b;
+  --up: #4cc38a;
+  --down: #ff7a70;
+  --link: #7db2ff;
+  --violet: #b58cf5;
+  --orange: #f0913a;
+  --yellow: #e5c04b;
+  --font-text: var(--font-inter);
+  --text: 14px;
+  --radius: 6px;
+  /* Above and below a table's cells. */
+  --row: 6px;
+}
+
+[data-look="light"] {
+  color-scheme: light;
+  --background: #f4f5f6;
+  --panel: #ffffff;
+  --border: #dfe3e7;
+  --hover: #eceff1;
+  --selected: #e6e9ec;
+  --on-selected: #14181d;
+  --foreground: #14181d;
+  --muted: #59636e;
+  --accent: #1f5fd0;
+  --warn: #8a5a00;
+  --up: #0a7547;
+  --down: #bf2f27;
+  --link: #1f5fd0;
+  --violet: #7a3fd1;
+  --orange: #c2570c;
+  --yellow: #a07400;
+  --font-text: var(--font-inter);
+  --text: 14px;
+  --radius: 6px;
+  --row: 6px;
+}
+
+[data-look="blue"] {
+  color-scheme: light;
+  --background: #ffffff;
+  --panel: #f6f8fb;
+  --border: #dce1e6;
+  --hover: #eff3f8;
+  --selected: #e3edfc;
+  --on-selected: #1457c8;
+  --foreground: #14181d;
+  --muted: #5a6572;
+  --accent: #1457c8;
+  --warn: #8a5a00;
+  --up: #0a7547;
+  --down: #bc2c25;
+  --link: #1457c8;
+  --violet: #7a3fd1;
+  --orange: #c2570c;
+  --yellow: #a07400;
+  --font-text: var(--font-inter);
+  --text: 14px;
+  --radius: 6px;
+  --row: 6px;
+}
+
+[data-look="orange"] {
+  color-scheme: dark;
   --background: #000000;
-  --panel: #0a0a0a;
-  --border: #2a2a2a;
-  --foreground: #e6e6e6;
-  --muted: #8c8c8c;
-  --amber: #ffa028;
-  --up: #2fd16b;
-  --down: #ff4d4d;
+  --panel: #101010;
+  --border: #2c2c2c;
+  --hover: #1c1c1c;
+  --selected: #2c2c2c;
+  --on-selected: #ffb224;
+  --foreground: #f0f0f0;
+  --muted: #a0a0a0;
+  --accent: #ffb224;
+  --warn: #ffb224;
+  --up: #3dd68c;
+  --down: #ff6b62;
   --link: #5fb4ff;
   --violet: #c38cff;
+  --orange: #ffa028;
   --yellow: #f7c948;
+  --font-text: var(--font-jetbrains);
+  --text: 13px;
+  --radius: 3px;
+  --row: 2px;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-panel: var(--panel);
   --color-border: var(--border);
+  --color-hover: var(--hover);
+  --color-selected: var(--selected);
+  --color-on-selected: var(--on-selected);
   --color-foreground: var(--foreground);
   --color-muted: var(--muted);
-  --color-amber: var(--amber);
+  --color-accent: var(--accent);
+  --color-warn: var(--warn);
   --color-up: var(--up);
   --color-down: var(--down);
   --color-link: var(--link);
   --color-violet: var(--violet);
-  --font-mono: var(--font-terminal);
+  --color-orange: var(--orange);
+  --font-mono: var(--font-jetbrains);
+  --radius-sm: var(--radius);
   --animate-flash-up: flash-up 1s ease-out;
   --animate-flash-down: flash-down 1s ease-out;
 
@@ -42,14 +136,10 @@
   }
 }
 
-html {
-  color-scheme: dark;
-}
-
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: var(--font-terminal), ui-monospace, monospace;
-  font-size: 13px;
+  font-family: var(--font-text), system-ui, sans-serif;
+  font-size: var(--text);
   font-variant-numeric: tabular-nums;
 }

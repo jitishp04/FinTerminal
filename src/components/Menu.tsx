@@ -1,5 +1,7 @@
 import type { ReactNode } from "react";
+import { LOOKS } from "@/lib/looks";
 import { MENU, type Page } from "@/lib/pages";
+import { chooseLook, useChosenLook } from "./look";
 import { PageLink } from "./PageLink";
 
 const ICONS: Record<string, ReactNode> = {
@@ -23,16 +25,17 @@ const ICONS: Record<string, ReactNode> = {
 
 /** The pages: down the left side, or along the bottom of a phone. */
 export function Menu({ current, onPanels }: { current?: Page; onPanels: () => void }) {
+  const look = useChosenLook();
   return (
     <nav aria-label="Pages" className="flex shrink-0 flex-col border-t border-border bg-panel md:w-48 md:border-t-0 md:border-r md:p-2">
-      <p className="hidden px-2 pt-1 pb-3 font-semibold tracking-widest text-amber md:block">FINTERMINAL</p>
+      <p className="hidden px-2 pt-1 pb-3 font-semibold md:block">FinTerminal</p>
       <ul className="flex md:flex-col md:gap-0.5">
         {MENU.map((page) => (
           <li key={page.slug} className="min-w-0 flex-1">
             <PageLink
               href={`/${page.slug}`}
               aria-current={page === current ? "page" : undefined}
-              className={`flex flex-col items-center gap-1 rounded-sm px-0.5 py-2 text-[0.6875rem] tracking-tight focus-visible:outline focus-visible:-outline-offset-1 focus-visible:outline-amber md:flex-row md:gap-2.5 md:px-2 md:text-[length:inherit] md:tracking-normal ${page === current ? "bg-border font-semibold text-foreground" : "text-muted hover:bg-border hover:text-foreground"}`}
+              className={`flex flex-col items-center gap-1 rounded-sm px-0.5 py-2 text-[0.6875rem] tracking-tight max-md:font-[family-name:var(--font-inter)] focus-visible:outline focus-visible:-outline-offset-1 focus-visible:outline-accent md:flex-row md:gap-2.5 md:px-2 md:text-[length:inherit] md:tracking-normal ${page === current ? "bg-selected font-semibold text-on-selected" : "text-muted hover:bg-hover hover:text-foreground"}`}
             >
               <svg aria-hidden viewBox="0 0 18 18" className="size-4.5 shrink-0" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
                 {ICONS[page.slug]}
@@ -43,12 +46,23 @@ export function Menu({ current, onPanels }: { current?: Page; onPanels: () => vo
         ))}
       </ul>
       <div className="mt-auto hidden flex-col gap-0.5 border-t border-border pt-2 text-muted md:flex">
-        <PageLink href="/desk" onOpen={onPanels} className="rounded-sm px-2 py-1 hover:bg-border hover:text-foreground">
+        <PageLink href="/desk" onOpen={onPanels} className="rounded-sm px-2 py-1 hover:bg-hover hover:text-foreground">
           Four panels
         </PageLink>
-        <PageLink href="/help" className="rounded-sm px-2 py-1 hover:bg-border hover:text-foreground">
+        <PageLink href="/help" className="rounded-sm px-2 py-1 hover:bg-hover hover:text-foreground">
           All functions
         </PageLink>
+        <label className="flex items-center gap-2 px-2 py-1">
+          Look
+          <select value={look} onChange={(e) => chooseLook(e.target.value)} className="min-w-0 flex-1 rounded-sm border border-border bg-background text-foreground">
+            <option value="">As Windows</option>
+            {LOOKS.map(({ id, title }) => (
+              <option key={id} value={id}>
+                {title}
+              </option>
+            ))}
+          </select>
+        </label>
       </div>
     </nav>
   );

@@ -73,7 +73,7 @@ export function TopMovers({ onOpen }: { onOpen: (command: Command) => void }) {
               <tr
                 key={quote.symbol}
                 onClick={() => onOpen(tickerCommand(quote.symbol))}
-                className="cursor-pointer hover:bg-border"
+                className="cursor-pointer hover:bg-hover"
               >
                 <td className="text-left">
                   {/* A link, so it can open in a new tab too; the rest of the row opens it as well. */}
@@ -81,7 +81,7 @@ export function TopMovers({ onOpen }: { onOpen: (command: Command) => void }) {
                     command={tickerCommand(quote.symbol)}
                     onOpen={onOpen}
                     title={quote.name}
-                    className="font-semibold text-amber focus-visible:outline focus-visible:outline-amber"
+                    className="font-semibold focus-visible:outline focus-visible:outline-accent"
                   >
                     {quote.symbol}
                   </CommandLink>

@@ -56,13 +56,13 @@ function Sources({ now }: { now: Date | null }) {
 
   if (health.isError) return <span className="text-down">SERVER UNREACHABLE</span>;
   return (
-    <ul aria-label="Data sources" className="hidden items-center gap-3 md:flex">
+    <ul aria-label="Data sources" className="hidden items-center gap-3 lg:flex">
       {health.data?.map((source) => (
         <li key={source.id} title={describe(source, now)} className="flex items-center gap-1.5">
           <span aria-hidden className={`size-2 rounded-full ${DOTS[source.state]}`} />
           <span aria-hidden>{source.id.toUpperCase()}</span>
           <span className="sr-only">{describe(source, now)}</span>
-          <span aria-hidden className={`hidden xl:inline ${source.state === "down" ? "text-down" : "text-foreground"}`}>
+          <span aria-hidden className={`hidden 2xl:inline ${source.state === "down" ? "text-down" : "text-foreground"}`}>
             {source.state === "ok" && source.lastOk && now ? formatUpdated(source.lastOk / 1000, now) : ""}
             {source.state === "down" ? "DOWN" : ""}
             {source.state === "off" ? "NO KEY" : ""}
@@ -87,14 +87,19 @@ function Live({ marketOpen }: { marketOpen: boolean }) {
   );
 }
 
+/**
+ * Each part shows only from the width where the bar still fits at its longest: LIVE on, the market closed, and every
+ * source with a date. That takes 903px with the sources, 1083 with the delay note, 1447 with the times and 2144 with
+ * the shortcuts.
+ */
 export function StatusBar() {
   const seconds = useSyncExternalStore(subscribeClock, getSeconds, getServerSeconds);
   const now = seconds === null ? null : new Date(seconds * 1000);
   const open = now !== null && isUsMarketOpen(now);
 
   return (
-    <footer className="flex items-center gap-4 border-t border-border bg-panel px-3 py-0.5 whitespace-nowrap text-muted">
-      <ul aria-label="Shortcuts" className="hidden items-center gap-3 2xl:flex">
+    <footer className="flex items-center gap-4 overflow-hidden border-t border-border bg-panel px-3 py-0.5 whitespace-nowrap text-muted">
+      <ul aria-label="Shortcuts" className="hidden items-center gap-3 min-[140rem]:flex">
         {HINTS.map(([key, action]) => (
           <li key={key}>
             <kbd className="rounded-sm border border-border px-1 font-mono text-foreground">{key}</kbd> {action}
@@ -103,7 +108,7 @@ export function StatusBar() {
       </ul>
       <Sources now={now} />
       <Live marketOpen={open} />
-      <span title="Yahoo and Finnhub prices can lag the market, by 15 minutes or more on some exchanges." className="hidden lg:inline">
+      <span title="Yahoo and Finnhub prices can lag the market, by 15 minutes or more on some exchanges." className="hidden xl:inline">
         PRICES MAY BE DELAYED
       </span>
       <span className="ml-auto hidden sm:inline">

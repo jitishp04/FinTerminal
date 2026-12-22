@@ -1,7 +1,7 @@
 // The tools FinTerminal gives Claude over MCP: read-only, worked out by the same code as the panels, and each
 // answer says when its data is from. What the descriptions say is what Claude goes by, so the evals test them too.
 import { ApiError } from "./api";
-import { atMost } from "./atMost";
+import { AT_ONCE, atMost } from "./atMost";
 import { lastDayBefore, saveDay } from "./briefStore";
 import { type Change, earningsChange, filingChanges, latestResults, localDate, rowChanges, weekdayBefore } from "./changes";
 import { isSymbol } from "./commands";
@@ -215,9 +215,6 @@ const dcaOptimizer: Tool = {
   run: async ({ symbol }) => dcaOut(await yahoo.history(readSymbol(symbol))),
 };
 
-/** How many symbols the report works on at once, so Yahoo isn't asked about a whole watchlist in one go. */
-const REPORT_AT_ONCE = 4;
-
 /** Half a report row that couldn't be worked out, in the words a failed tool would give. */
 function rowError(error: unknown) {
   if (!(error instanceof ApiError)) console.error(error);
@@ -264,7 +261,7 @@ async function eventChanges(symbols: string[], since: string | undefined, today:
   const [earnings] = await Promise.all([
     yahoo.upcomingEarnings(symbols).catch(failed("earnings dates, from Yahoo Finance")),
     since !== undefined &&
-      atMost(REPORT_AT_ONCE, symbols, async (symbol) =>
+      atMost(AT_ONCE, symbols, async (symbol) =>
         filings.set(symbol, await sec.filings(symbol, NEWS_FORMS).then((company) => company.filings, failed(`${symbol}'s filings, from SEC EDGAR`))),
       ),
   ]);
@@ -281,7 +278,7 @@ async function eventChanges(symbols: string[], since: string | undefined, today:
  */
 async function rebuildLastDay(symbols: string[], today: string, rows: Awaited<ReturnType<typeof reportRow>>[]) {
   const date = weekdayBefore(today);
-  const before = await atMost(REPORT_AT_ONCE, symbols, (symbol) => reportRow(symbol, date));
+  const before = await atMost(AT_ONCE, symbols, (symbol) => reportRow(symbol, date));
   const missing = before.filter(({ thesis, dca }, i) => ("error" in thesis && !("error" in rows[i].thesis)) || ("error" in dca && !("error" in rows[i].dca)));
   return { date, rows: before, notChecked: missing.map(({ symbol }) => `${symbol}'s table on ${date}, from Yahoo Finance`) };
 }
@@ -297,7 +294,7 @@ const SOURCE = `${YAHOO} Past results, not a recommendation or a forecast.`;
 export async function watchlistReport(symbols?: string[], now = new Date()) {
   const list = symbols ? { symbols, saved: true } : await readWatchlist();
   const from = symbols ? "the symbols asked for" : list.saved ? "the user's watchlist" : "FinTerminal's default list: the user hasn't saved a watchlist yet";
-  const rows = await atMost(REPORT_AT_ONCE, list.symbols, reportRow);
+  const rows = await atMost(AT_ONCE, list.symbols, reportRow);
   if (symbols) return { from, generatedAt: now.toISOString(), rows, source: SOURCE };
 
   const date = localDate(now);

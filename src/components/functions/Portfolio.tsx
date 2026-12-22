@@ -6,13 +6,16 @@ import { localDate } from "@/lib/changes";
 import { type Command, tickerCommand } from "@/lib/commands";
 import { fetchApi } from "@/lib/fetchApi";
 import { formatChange, formatFraction, formatInteger, formatPercent, formatPrice } from "@/lib/format";
-import { BASES, type Edited, type Gain, type Portfolio as Positions, putCash, putHolding, rateSymbols, removeCash, removeHolding, valuePortfolio, type Worth } from "@/lib/portfolio";
+import { BASES, type Edited, type Gain, type Portfolio as Positions, putCash, putHolding, rateSymbols, removeCash, removeHolding, type ValuedPortfolio, valuePortfolio, type Worth } from "@/lib/portfolio";
+import { PortfolioExposure } from "./PortfolioExposure";
 import { ImportButton, type PickedFile, PortfolioImport } from "./PortfolioImport";
 import { BUTTON, FIELD, formatShares, holdingLabel } from "./portfolioLook";
 import { QUOTE_TABLE, QuotesError, useQuotes } from "./quotes";
+import { Toggle } from "./Toggle";
 
 const PORTFOLIO = ["portfolio"];
 const NEW_HOLDING = { symbol: "", shares: "", cost: "", paid: "", price: "" };
+const VIEWS = ["Holdings", "Exposure"] as const;
 const NEW_CASH = { currency: "", amount: "" };
 
 /** The portfolio the server keeps, shared by every PORT panel. A change shows once it's saved. */
@@ -29,7 +32,7 @@ function usePortfolio() {
 /** What you own, valued in one currency on live prices. */
 export function Portfolio({ onOpen }: { onOpen: (command: Command) => void }) {
   const { portfolio, error, save } = usePortfolio();
-  if (portfolio) return <PortfolioTable portfolio={portfolio} save={save} onOpen={onOpen} />;
+  if (portfolio) return <PortfolioPanel portfolio={portfolio} save={save} onOpen={onOpen} />;
   return error ? (
     <p role="alert" className="text-down">
       Couldn&apos;t load your portfolio: {error.message}
@@ -41,14 +44,16 @@ export function Portfolio({ onOpen }: { onOpen: (command: Command) => void }) {
   );
 }
 
-interface PortfolioTableProps {
+interface PanelProps {
   portfolio: Positions;
   save: ReturnType<typeof usePortfolio>["save"];
   onOpen: (command: Command) => void;
 }
 
-function PortfolioTable({ portfolio, save, onOpen }: PortfolioTableProps) {
+/** The totals, on live prices, over whichever view is open. */
+function PortfolioPanel({ portfolio, save, onOpen }: PanelProps) {
   const { base } = portfolio;
+  const [view, setView] = useState<(typeof VIEWS)[number]>("Holdings");
   const symbols = portfolio.holdings.map(({ symbol }) => symbol);
   const prices = useQuotes(symbols);
   const pairs = rateSymbols(portfolio, prices.quotes);
@@ -56,59 +61,10 @@ function PortfolioTable({ portfolio, save, onOpen }: PortfolioTableProps) {
   // With nothing to ask for, there's nothing to wait for.
   const loading = (symbols.length > 0 && prices.loading) || (pairs.length > 0 && rates.loading);
   const valued = valuePortfolio(portfolio, prices.quotes, rates.quotes, new Date(Math.max(prices.updatedAt, rates.updatedAt)));
-  const holdings = valued.holdings.toSorted((a, b) => (b.value ?? -1) - (a.value ?? -1));
   const leftOut = [...valued.holdings.map(({ symbol, missing }) => ({ name: symbol, missing })), ...valued.cash.map(({ currency, missing }) => ({ name: `${currency} cash`, missing }))].filter(({ missing }) => missing);
-  const noGain = holdings.filter(({ needs, gain }) => needs && !gain);
-  const notSplit = holdings.filter(({ needs, gain }) => needs && gain);
-  const empty = holdings.length === 0 && valued.cash.length === 0;
-
-  // The row being changed, if any: its form says Save rather than Add.
-  const [holding, setHolding] = useState<{ typed: typeof NEW_HOLDING; editing?: string }>({ typed: NEW_HOLDING });
-  const [cash, setCash] = useState<{ typed: typeof NEW_CASH; editing?: string }>({ typed: NEW_CASH });
-  const [invalid, setInvalid] = useState<string | null>(null);
-  // What was just removed or imported, and the portfolio before that: a stray click shouldn't lose what was typed.
-  const [undo, setUndo] = useState<{ done: string; before: Positions } | null>(null);
-  const [file, setFile] = useState<PickedFile | null>(null);
-
-  function change(next: Positions, done: () => void) {
-    setInvalid(null);
-    setUndo(null);
-    save.mutate(next, { onSuccess: done });
-  }
-  function apply(edited: Edited, done: () => void) {
-    if (edited.ok) change(edited.portfolio, done);
-    else setInvalid(edited.error);
-  }
-  const clearHolding = () => setHolding({ typed: NEW_HOLDING });
-  const clearCash = () => setCash({ typed: NEW_CASH });
-  const problem = invalid ?? (save.error ? `Couldn't save: ${save.error.message}` : null);
-  const problemLine = problem && (
-    <p role="alert" className="text-down">
-      {problem}
-    </p>
-  );
-  const edited = valued.holdings.find(({ symbol }) => symbol === holding.editing);
-
-  if (file) {
-    return (
-      <>
-        <PortfolioImport
-          portfolio={portfolio}
-          file={file}
-          busy={save.isPending}
-          onCancel={() => setFile(null)}
-          onSave={(next, count) =>
-            change(next, () => {
-              setFile(null);
-              clearHolding();
-              setUndo({ done: `Saved ${count} holdings from ${file.name}`, before: portfolio });
-            })
-          }
-        />
-        {problemLine}
-      </>
-    );
-  }
+  const empty = valued.holdings.length === 0 && valued.cash.length === 0;
+  const names = new Map(valued.holdings.map(({ symbol, quote, own }) => [symbol, holdingLabel(symbol, quote?.name ?? own?.name)]));
+  const label = (symbol: string) => names.get(symbol) ?? symbol;
 
   return (
     <div className="@container flex flex-col gap-2">
@@ -116,7 +72,7 @@ function PortfolioTable({ portfolio, save, onOpen }: PortfolioTableProps) {
         <p className="flex items-baseline gap-1.5">
           <span className="text-muted">Total</span>
           <span className="text-base font-semibold">{loading && valued.total === 0 ? "…" : formatInteger(valued.total)}</span>
-          <select aria-label="Currency to value everything in" value={base} disabled={save.isPending} onChange={(e) => change({ ...portfolio, base: e.target.value }, () => {})} className={FIELD}>
+          <select aria-label="Currency to value everything in" value={base} disabled={save.isPending} onChange={(e) => save.mutate({ ...portfolio, base: e.target.value })} className={FIELD}>
             {[...new Set([base, ...BASES])].map((code) => (
               <option key={code}>{code}</option>
             ))}
@@ -145,7 +101,88 @@ function PortfolioTable({ portfolio, save, onOpen }: PortfolioTableProps) {
           Not in the total: {leftOut.map(({ name, missing }) => `${name} (${missing})`).join(", ")}.
         </p>
       )}
+      {save.error && (
+        <p role="alert" className="text-down">
+          Couldn&apos;t save: {save.error.message}
+        </p>
+      )}
+      {!empty && (
+        <div role="group" aria-label="View" className="flex flex-wrap gap-1">
+          {VIEWS.map((each) => (
+            <Toggle key={each} pressed={each === view} onClick={() => setView(each)}>
+              {each}
+            </Toggle>
+          ))}
+        </div>
+      )}
+      {empty || view === "Holdings" ? (
+        <Holdings portfolio={portfolio} valued={valued} loading={loading} save={save} label={label} onOpen={onOpen} />
+      ) : loading ? (
+        <p role="status" className="text-muted">
+          Loading prices…
+        </p>
+      ) : (
+        <PortfolioExposure valued={valued} label={label} />
+      )}
+    </div>
+  );
+}
 
+interface HoldingsProps extends PanelProps {
+  valued: ValuedPortfolio;
+  loading: boolean;
+  label: (symbol: string) => string;
+}
+
+/** Each holding and what it's worth, and the forms to change them. */
+function Holdings({ portfolio, valued, loading, save, label, onOpen }: HoldingsProps) {
+  const { base } = portfolio;
+  const holdings = valued.holdings.toSorted((a, b) => (b.value ?? -1) - (a.value ?? -1));
+  const noGain = holdings.filter(({ needs, gain }) => needs && !gain);
+  const notSplit = holdings.filter(({ needs, gain }) => needs && gain);
+  const empty = holdings.length === 0 && valued.cash.length === 0;
+
+  // The row being changed, if any: its form says Save rather than Add.
+  const [holding, setHolding] = useState<{ typed: typeof NEW_HOLDING; editing?: string }>({ typed: NEW_HOLDING });
+  const [cash, setCash] = useState<{ typed: typeof NEW_CASH; editing?: string }>({ typed: NEW_CASH });
+  const [invalid, setInvalid] = useState<string | null>(null);
+  // What was just removed or imported, and the portfolio before that: a stray click shouldn't lose what was typed.
+  const [undo, setUndo] = useState<{ done: string; before: Positions } | null>(null);
+  const [file, setFile] = useState<PickedFile | null>(null);
+
+  function change(next: Positions, done: () => void) {
+    setInvalid(null);
+    setUndo(null);
+    save.mutate(next, { onSuccess: done });
+  }
+  function apply(edited: Edited, done: () => void) {
+    if (edited.ok) change(edited.portfolio, done);
+    else setInvalid(edited.error);
+  }
+  const clearHolding = () => setHolding({ typed: NEW_HOLDING });
+  const clearCash = () => setCash({ typed: NEW_CASH });
+  const edited = valued.holdings.find(({ symbol }) => symbol === holding.editing);
+
+  if (file) {
+    return (
+      <PortfolioImport
+        portfolio={portfolio}
+        file={file}
+        busy={save.isPending}
+        onCancel={() => setFile(null)}
+        onSave={(next, count) =>
+          change(next, () => {
+            setFile(null);
+            clearHolding();
+            setUndo({ done: `Saved ${count} holdings from ${file.name}`, before: portfolio });
+          })
+        }
+      />
+    );
+  }
+
+  return (
+    <>
       {!loading &&
         holdings.flatMap(({ symbol, oddRate }) =>
           oddRate ? (
@@ -203,7 +240,7 @@ function PortfolioTable({ portfolio, save, onOpen }: PortfolioTableProps) {
                     title={[each.symbol, each.quote?.name ?? each.own?.name].filter(Boolean).join(": ")}
                     className="max-w-24 truncate align-bottom font-semibold text-amber focus-visible:outline focus-visible:outline-amber @2xl:max-w-32 @7xl:max-w-64"
                   >
-                    {holdingLabel(each.symbol, each.quote?.name ?? each.own?.name)}
+                    {label(each.symbol)}
                   </button>
                 </td>
                 <td>{formatShares(each.shares)}</td>
@@ -295,7 +332,11 @@ function PortfolioTable({ portfolio, save, onOpen }: PortfolioTableProps) {
           onError={setInvalid}
         />
       </div>
-      {problemLine}
+      {invalid && (
+        <p role="alert" className="text-down">
+          {invalid}
+        </p>
+      )}
 
       {!empty && (
         <div className="flex flex-col gap-1 text-xs text-muted">
@@ -331,7 +372,7 @@ function PortfolioTable({ portfolio, save, onOpen }: PortfolioTableProps) {
           </p>
         </div>
       )}
-    </div>
+    </>
   );
 }
 

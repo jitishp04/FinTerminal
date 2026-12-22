@@ -392,6 +392,16 @@ export interface DcfUnfit {
   reason: string;
 }
 
+/** What a company or fund is made of, for a portfolio's exposure. */
+export interface Makeup {
+  symbol: string;
+  fund: boolean;
+  /** Where a company is based. Yahoo has none for a fund. */
+  country?: string;
+  /** Shares of the whole by sector, plus "Bonds" and "Cash" for a fund. What Yahoo doesn't say is left out, so they can add up to less than 1. */
+  parts: Record<string, number>;
+}
+
 export interface DailyClose {
   /** The trading day, in the exchange's time zone, e.g. "2024-06-07". */
   date: string;

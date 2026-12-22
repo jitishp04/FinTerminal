@@ -15,6 +15,7 @@ import type {
   Chart,
   ChartRange,
   History,
+  Makeup,
   MoverType,
   NewsItem,
   OptionChain,
@@ -318,6 +319,43 @@ export function profile(symbol: string): Promise<Profile> {
       ),
     ),
   );
+}
+
+/** Yahoo's names for a fund's sectors, as it writes them for a company. */
+const FUND_SECTORS: Record<string, string> = {
+  basic_materials: "Basic Materials",
+  communication_services: "Communication Services",
+  consumer_cyclical: "Consumer Cyclical",
+  consumer_defensive: "Consumer Defensive",
+  energy: "Energy",
+  financial_services: "Financial Services",
+  healthcare: "Healthcare",
+  industrials: "Industrials",
+  realestate: "Real Estate",
+  technology: "Technology",
+  utilities: "Utilities",
+};
+
+/** A company's sector and country, or how a fund is spread over sectors, bonds and cash. */
+export function makeup(symbol: string): Promise<Makeup> {
+  return cached(`makeup:${symbol}`, HISTORY_TTL, () =>
+    orNotFound(symbol, async () => {
+      // Not validated, for the same reason as quote(): Yahoo answers some funds with fields the schema doesn't have.
+      const answer = (await yahoo.quoteSummary(symbol, { modules: ["price", "assetProfile", "topHoldings"] }, { validateResult: false })) as QuoteSummaryResult;
+      return toMakeup(symbol, answer);
+    }),
+  );
+}
+
+export function toMakeup(symbol: string, { price, assetProfile: about, topHoldings: fund }: QuoteSummaryResult): Makeup {
+  const isFund = price?.quoteType === "ETF" || price?.quoteType === "MUTUALFUND";
+  if (!isFund) return { symbol, fund: false, ...(about?.country && { country: about.country }), parts: about?.sector ? { [about.sector]: 1 } : {} };
+  // The sectors are of the fund's shares, which can be only part of it.
+  const stocks = known(fund?.stockPosition) ?? 1;
+  const sectors = (fund?.sectorWeightings ?? []).flatMap((each) => Object.entries(each as Record<string, number>)).map(([name, weight]) => [FUND_SECTORS[name] ?? name, weight * stocks] as const);
+  const others = [["Bonds", known(fund?.bondPosition) ?? 0], ["Cash", known(fund?.cashPosition) ?? 0]] as const;
+  // Yahoo gives a fund that borrows a negative cash position.
+  return { symbol, fund: true, parts: Object.fromEntries([...sectors, ...others].filter(([, weight]) => weight > 0)) };
 }
 
 /**

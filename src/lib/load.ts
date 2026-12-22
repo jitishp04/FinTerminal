@@ -1,11 +1,25 @@
 // What the THS and VAL routes answer with, worked out here so FinTerminal's MCP tools answer from the same place.
 import { ApiError } from "./api";
+import { AT_ONCE, atMost } from "./atMost";
 import * as fred from "./providers/fred";
 import { nasdaq100Members, sp500Members } from "./providers/indexMembers";
 import * as yahoo from "./providers/yahoo";
 import { benchmarkFor } from "./thesis";
-import type { IndexFailure, IndexValuation, Thesis, Valuation } from "./types";
+import type { IndexFailure, IndexValuation, Makeup, Thesis, Valuation } from "./types";
 import { valueIndex } from "./valuation";
+
+/** What each symbol is made of. The ones Yahoo didn't answer for are in `failed`; one it doesn't know has no parts. */
+export async function loadMakeups(symbols: string[]): Promise<{ makeups: Makeup[]; failed: string[] }> {
+  const failed: string[] = [];
+  const makeups = await atMost(AT_ONCE, [...new Set(symbols)], (symbol) =>
+    yahoo.makeup(symbol).catch((error: unknown): Makeup | undefined => {
+      if (error instanceof ApiError && error.status === 404) return { symbol, fund: false, parts: {} };
+      console.error(error);
+      failed.push(symbol);
+    }),
+  );
+  return { makeups: makeups.filter((each) => each !== undefined), failed };
+}
 
 /** A symbol's weeks, its market's over the same years, and its report dates. With `before`, the weeks as they stood before that day. */
 export async function loadThesis(symbol: string, before?: string): Promise<Thesis> {

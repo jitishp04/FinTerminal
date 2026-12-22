@@ -1,12 +1,10 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
-import { fetchApi } from "@/lib/fetchApi";
 import { formatFraction, formatInteger } from "@/lib/format";
 import { currencyOfRate, type ValuedPortfolio } from "@/lib/portfolio";
 import { type Fall, heldIn, MARKET_FALL, type Risk, riskOf } from "@/lib/risk";
-import type { PriceWeeks } from "@/lib/types";
 import { Figure } from "./PortfolioExposure";
+import { usePriceWeeks } from "./usePortfolio";
 
 /** The pairs shown: the most alike are the ones worth knowing about. */
 const PAIRS = 12;
@@ -19,15 +17,8 @@ const formatDay = (date: string) => day.format(new Date(date));
 /** How much the portfolio could fall, going by the past five years with today's weights. */
 export function PortfolioRisk({ valued, base, label }: { valued: ValuedPortfolio; base: string; label: (symbol: string) => string }) {
   const { held, cash } = heldIn(valued, base);
-  const symbols = held.map(({ symbol }) => symbol).sort();
-  const { data, error } = useQuery({
-    queryKey: ["weeks", base, symbols],
-    queryFn: () => fetchApi<PriceWeeks>(`/api/weeks?base=${base}&symbols=${symbols.map(encodeURIComponent).join(",")}`),
-    enabled: symbols.length > 0,
-    // Weekly prices, so a few hours old is as good as new.
-    staleTime: 4 * 60 * 60_000,
-  });
-  if (symbols.length === 0) return <p className="text-muted">Cash in {base} alone can&apos;t fall in {base}.</p>;
+  const { data, error } = usePriceWeeks(held, base);
+  if (held.length === 0) return <p className="text-muted">Cash in {base} alone can&apos;t fall in {base}.</p>;
   if (error) {
     return (
       <p role="alert" className="text-down">

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { valuePortfolio } from "./portfolio";
-import { closesAt, heldIn, riskOf, steady, weekEnds, worstFall } from "./risk";
+import { closesAt, heldIn, recentReturns, riskOf, steady, weekEnds, worstFall } from "./risk";
 import type { PriceWeeks } from "./types";
 
 const WEEKS = weekEnds(new Date(2026, 11, 22));
@@ -80,6 +80,48 @@ describe("heldIn", () => {
     const mine = { base: "SEK", holdings: [{ symbol: "KO", shares: 10 }, { symbol: "GONE", shares: 5 }], cash: [{ currency: "SEK", amount: 2000 }, { currency: "USD", amount: 300 }] };
     const valued = valuePortfolio(mine, new Map([quote("KO", "USD", 50)]), new Map([quote("USDSEK=X", "SEK", 10)]), new Date());
     expect(heldIn(valued, "SEK")).toEqual({ held: [{ symbol: "KO", weight: 0.5 }, { symbol: "USDSEK=X", weight: 0.3 }], cash: 0.2 });
+  });
+});
+
+describe("recentReturns", () => {
+  /** Flat until the last weeks, whose returns are given. */
+  const ending = (...returns: number[]) => prices([0]).map((price, i, all) => returns.slice(0, Math.max(0, i - (all.length - 1 - returns.length))).reduce((level, each) => level * (1 + each), price!));
+  const recent = (closes: PriceWeeks["closes"], held: { symbol: string; weight: number }[], cash = 0) => recentReturns(held, cash, { ...data(closes), marketInBase: ending(0.1, 0.1) });
+
+  it("is what today's weights did over the last 13 weeks, beside the market", () => {
+    const { dates, portfolio, market, leftOut } = recent({ A: ending(0.1, 0), B: ending(-0.1, 0.2) }, [{ symbol: "A", weight: 0.75 }, { symbol: "B", weight: 0.25 }])!;
+    expect(dates).toEqual(WEEKS.slice(-14));
+    expect(portfolio[0]).toBe(0);
+    expect(portfolio.at(-3)).toBeCloseTo(0);
+    expect(portfolio.at(-2)).toBeCloseTo(0.05);
+    expect(portfolio.at(-1)).toBeCloseTo(1.05 * 1.05 - 1);
+    expect(market.at(-1)).toBeCloseTo(0.21);
+    expect(leftOut).toEqual([]);
+  });
+
+  it("leaves out what moved before those weeks", () => {
+    const old = prices([0]).map((price, i) => (i < 200 ? price! / 2 : price));
+    expect(recent({ A: old }, [{ symbol: "A", weight: 1 }])!.portfolio.at(-1)).toBeCloseTo(0);
+  });
+
+  it("counts cash as not moving, and names what has no price", () => {
+    const { portfolio, leftOut } = recent({ A: ending(0.1), GONE: WEEKS.map(() => null) }, [{ symbol: "A", weight: 0.4 }, { symbol: "GONE", weight: 0.2 }], 0.4)!;
+    expect(portfolio.at(-1)).toBeCloseTo(0.05);
+    expect(leftOut).toEqual(["GONE"]);
+  });
+
+  it("starts with the first of them to have a price, and lets the others stand in until the rest do", () => {
+    const from = (weeksAgo: number, closes: (number | null)[]) => closes.map((close, i) => (i < WEEKS.length - 1 - weeksAgo ? null : close));
+    const { dates, portfolio, market } = recent({ A: from(3, ending(0.1, 0, 0)), B: from(1, ending(0, 0, 0.3)) }, [{ symbol: "A", weight: 0.5 }, { symbol: "B", weight: 0.5 }])!;
+    expect(dates).toEqual(WEEKS.slice(-4));
+    expect(market).toHaveLength(4);
+    expect(portfolio[1]).toBeCloseTo(0.1);
+    expect(portfolio.at(-1)).toBeCloseTo(1.1 * 1.15 - 1);
+  });
+
+  it("is nothing when nothing held has a price", () => {
+    expect(recent({}, [{ symbol: "GONE", weight: 1 }])).toBeUndefined();
+    expect(recent({}, [], 1)).toBeUndefined();
   });
 });
 

@@ -1,16 +1,13 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
-import { type ReactNode, useId, useMemo } from "react";
+import { type ReactNode, useMemo } from "react";
 import type { Command } from "@/lib/commands";
 import { comparedSince, DCA_TYPES, gradeMonths, verdictReason } from "@/lib/dca";
-import { fetchApi } from "@/lib/fetchApi";
 import { formatFraction, formatInteger, formatPercent, formatPrice } from "@/lib/format";
 import { peLine, reportLine } from "@/lib/inShort";
 import type { Portfolio } from "@/lib/portfolio";
 import { kindOf } from "@/lib/stockTabs";
 import { type ShortLine, trendLines } from "@/lib/thesis";
-import type { NextReport } from "@/lib/types";
 import { CommandLink } from "../PageLink";
 import { PanelBoundary } from "../PanelBoundary";
 import { About } from "./CompanyOverview";
@@ -18,15 +15,16 @@ import { ZoneName } from "./DcaChart";
 import { useHistory } from "./DcaOptimizer";
 import { Move, toneOf } from "./Move";
 import { Headline, useNews } from "./NewsFeed";
+import { Part } from "./Part";
 import { formatShares } from "./portfolioLook";
 import { PriceChart } from "./PriceChart";
 import { useQuote } from "./QuoteLine";
 import { SourceError } from "./SourceError";
 import { useThesis } from "./ThesisCheck";
-import { useProfile } from "./useProfile";
 import { usePortfolio, useValued } from "./usePortfolio";
+import { useProfile } from "./useProfile";
+import { useReports } from "./useReports";
 
-const HOUR = 60 * 60_000;
 const HEADLINES = 4;
 const FUNDS = new Set(["ETF", "MUTUALFUND"]);
 const TONES = { up: "text-up", down: "text-down", warn: "text-warn" };
@@ -56,13 +54,13 @@ export function StockOverview({ symbol, onOpen }: { symbol: string; onOpen: (com
           </PanelBoundary>
         </section>
         {/* Beside all three, however long it gets. */}
-        <Part title="In short" symbol={symbol} className="@4xl:row-span-3">
+        <Part title="In short" command={symbol} className="@4xl:row-span-3">
           <InShort symbol={symbol} kind={kindOf(symbol, quote?.type)} />
         </Part>
         <Owned symbol={symbol} />
         <Part
           title="Latest news"
-          symbol={symbol}
+          command={symbol}
           more={
             <CommandLink command={{ fn: "N", symbol, args: [] }} onOpen={onOpen} className="text-link hover:underline">
               All news
@@ -71,36 +69,11 @@ export function StockOverview({ symbol, onOpen }: { symbol: string; onOpen: (com
         >
           <LatestNews symbol={symbol} />
         </Part>
-        <Part title="About" symbol={symbol} className="@4xl:col-span-2">
+        <Part title="About" command={symbol} className="@4xl:col-span-2">
           <About symbol={symbol} />
         </Part>
       </div>
     </div>
-  );
-}
-
-interface PartProps {
-  title: string;
-  symbol: string;
-  className?: string;
-  /** On the right of the title. */
-  more?: ReactNode;
-  children: ReactNode;
-}
-
-/** A titled part of the page. A crash in it stays in it. */
-function Part({ title, symbol, className = "", more, children }: PartProps) {
-  const id = useId();
-  return (
-    <section aria-labelledby={id} className={`flex min-w-0 flex-col gap-1 ${className}`}>
-      <div className="flex items-baseline justify-between gap-3">
-        <h2 id={id} className="text-base font-semibold">
-          {title}
-        </h2>
-        {more}
-      </div>
-      <PanelBoundary command={symbol}>{children}</PanelBoundary>
-    </section>
   );
 }
 
@@ -156,11 +129,7 @@ function PeRow({ symbol }: { symbol: string }) {
 }
 
 function ReportRow({ symbol }: { symbol: string }) {
-  const { data, error } = useQuery({
-    queryKey: ["reports", symbol],
-    queryFn: async () => (await fetchApi<{ reports: NextReport[] }>(`/api/reports?symbols=${encodeURIComponent(symbol)}`)).reports,
-    staleTime: HOUR,
-  });
+  const { data, error } = useReports([symbol]);
   return data ? <Row {...reportLine(data[0], new Date())} /> : <Waiting label="Next report" error={error} />;
 }
 
@@ -169,14 +138,14 @@ function Owned({ symbol }: { symbol: string }) {
   const { portfolio, error } = usePortfolio();
   if (error && !portfolio) {
     return (
-      <Part title="What you own" symbol={symbol}>
+      <Part title="What you own" command={symbol}>
         <SourceError error={error} />
       </Part>
     );
   }
   if (!portfolio?.holdings.some((holding) => holding.symbol === symbol)) return null;
   return (
-    <Part title="What you own" symbol={symbol}>
+    <Part title="What you own" command={symbol}>
       <OwnedFigures symbol={symbol} portfolio={portfolio} />
     </Part>
   );

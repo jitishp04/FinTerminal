@@ -98,6 +98,15 @@ export const FUNCTIONS: FunctionDef[] = [
     example: "AAPL OMON",
   },
   {
+    code: "HOME",
+    title: "Home",
+    description: "Your portfolio today, how it has done, the markets, and reports coming up",
+    keywords: ["home", "start", "front page", "today", "overview", "dashboard", "summary"],
+    group: "Market",
+    symbol: "none",
+    example: "HOME",
+  },
+  {
     code: "W",
     title: "Watchlist",
     description: "Your symbols with live prices",

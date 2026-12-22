@@ -148,6 +148,60 @@ export interface Risk {
 }
 
 /**
+ * Each week, what today's weights of whatever had a price that week returned, with `cash` that never moves. The weeks
+ * before the `first` of them has one are left out.
+ */
+function heldReturns(parts: { weight: number; returns: Returns }[], cash: number): { first: number; returns: number[] } {
+  const first = Math.min(...parts.map(({ returns }) => returns.findIndex((each) => each !== undefined)));
+  const invested = parts.reduce((sum, { weight }) => sum + weight, 0);
+  const returns = parts[0].returns.slice(first).map((_, i) => {
+    let [moved, listed] = [0, 0];
+    for (const { weight, returns: own } of parts) {
+      const each = own[first + i];
+      if (each === undefined) continue;
+      moved += weight * each;
+      listed += weight;
+    }
+    return ((moved / listed) * invested) / (cash + invested);
+  });
+  return { first, returns };
+}
+
+/** The weeks in three months. */
+const QUARTER = 13;
+
+/** Returns since the first of `dates`, a week's end each, as fractions. */
+export interface RecentReturns {
+  dates: string[];
+  portfolio: number[];
+  market: number[];
+  /** What has no price in all that time, so isn't in it. */
+  leftOut: string[];
+}
+
+/**
+ * How `held` and `cash` as they are today did over the last three months, beside the S&P 500 in the same currency. That
+ * isn't the portfolio's own return: some of it may be newer. Undefined when nothing held has a price then.
+ */
+export function recentReturns(held: Held[], cash: number, { weeks, closes, marketInBase }: Pick<PriceWeeks, "weeks" | "closes" | "marketInBase">): RecentReturns | undefined {
+  const lately = (all: (number | null)[] | undefined) => returnsOf((all ?? weeks.map(() => null)).slice(-QUARTER - 1));
+  const all = held.map(({ symbol, weight }) => ({ symbol, weight, returns: lately(closes[symbol]) }));
+  const priced = all.filter(({ returns }) => returns.some((each) => each !== undefined));
+  if (priced.length === 0) return undefined;
+  const { first, returns } = heldReturns(priced, cash);
+  const since = (each: number[]) => {
+    let level = 1;
+    return [0, ...each.map((moved) => (level *= 1 + moved) - 1)];
+  };
+  return {
+    dates: weeks.slice(-QUARTER - 1).slice(first),
+    portfolio: since(returns),
+    market: since(lately(marketInBase).slice(first).map((each) => each ?? 0)),
+    leftOut: all.filter((each) => !priced.includes(each)).map(({ symbol }) => symbol),
+  };
+}
+
+/**
  * The risk of holding `held` and `cash`, a share of the portfolio in the base currency, which never moves. Undefined when
  * nothing held has a year of prices. In weeks before a holding was listed, the others stand in for it.
  */
@@ -164,18 +218,7 @@ export function riskOf(held: Held[], cash: number, { weeks, closes, market, mark
   const invested = measured.reduce((sum, { weight }) => sum + weight, 0);
   const covered = cash + invested;
 
-  // Each week, today's weights of whatever had a price that week. The weeks before the first of them are left out.
-  const first = Math.min(...measured.map(({ returns }) => returns.findIndex((each) => each !== undefined)));
-  const portfolio = weeks.slice(first + 1).map((_, i) => {
-    let [moved, listed] = [0, 0];
-    for (const { weight, returns } of measured) {
-      const each = returns[first + i];
-      if (each === undefined) continue;
-      moved += weight * each;
-      listed += weight;
-    }
-    return ((moved / listed) * invested) / covered;
-  });
+  const { first, returns: portfolio } = heldReturns(measured, cash);
 
   const pairs = measured.flatMap((a, i) =>
     measured.slice(i + 1).flatMap((b) => {

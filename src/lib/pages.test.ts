@@ -39,6 +39,7 @@ describe("pathOf and commandAt", () => {
     ["^GSPC THS", "/stock/%5EGSPC/trend"],
     ["EURUSD=X GP", "/stock/EURUSD%3DX"],
     ["VOLV-B.ST GP", "/stock/VOLV-B.ST"],
+    ["HOME", "/home"],
     ["PORT", "/portfolio"],
     ["PORT RISK", "/portfolio/risk"],
     ["PORT MONEY", "/portfolio/new-money"],
@@ -54,8 +55,8 @@ describe("pathOf and commandAt", () => {
     expect(at(path)).toBe(input);
   });
 
-  it("opens the portfolio at the front page", () => {
-    expect(at("/")).toBe("PORT");
+  it("opens Home at the front page too", () => {
+    expect(at("/")).toBe("HOME");
   });
 
   it("takes a symbol or series in any case, and a slash at the end", () => {
@@ -99,6 +100,6 @@ describe("pageTitle", () => {
 
 describe("MENU", () => {
   it("holds no codes", () => {
-    expect(MENU.map(({ title }) => title)).toEqual(["Portfolio", "Watchlist", "Markets", "Economy", "Find stocks", "News"]);
+    expect(MENU.map(({ title }) => title)).toEqual(["Home", "Portfolio", "Watchlist", "Markets", "Economy", "Find stocks", "News"]);
   });
 });

@@ -6,6 +6,7 @@ import type { QuoteSummaryResult } from "yahoo-finance2/modules/quoteSummary-ifa
 import { ApiError } from "../api";
 import { cached } from "../cache";
 import { wallClock } from "../chartData";
+import { isSymbol } from "../commands";
 import { parseRss } from "../news";
 import type { ScreenId } from "../screens";
 import { toWeeks } from "../thesis";
@@ -112,6 +113,17 @@ export function quote(symbols: string[]): Promise<Quote[]> {
         const quote = toQuote(row);
         return quote ? [{ ...quote, symbol: asked.get(samePair(quote.symbol)) ?? quote.symbol }] : [];
       });
+    }),
+  );
+}
+
+/** The symbols Yahoo has for an ISIN, its best guess first. They can be on another exchange than the one you mean. */
+export function isinSymbols(isin: string): Promise<string[]> {
+  return cached(`isin:${isin}`, PROFILE_TTL, () =>
+    tracked("yahoo", async () => {
+      // Not validated, for the same reason as quote().
+      const { quotes } = (await yahoo.search(isin, { quotesCount: 8, newsCount: 0 }, { validateResult: false })) as { quotes: { symbol?: string }[] };
+      return quotes.flatMap(({ symbol }) => (symbol && isSymbol(symbol) ? [symbol] : []));
     }),
   );
 }

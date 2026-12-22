@@ -206,6 +206,6 @@ Buying or selling doesn't count as a gain or loss: each day's return is that day
 | Many histories make Yahoo slow or refuse | Medium | A few at a time, cached for hours, as `watchlist_report` does |
 
 ## Open questions
-1. **The export's columns.** Task 3 waits for a real file, or just its header line. Tasks 1 and 2 don't need it.
-2. **Does the export give the average cost in the share's currency, in kronor, or both?** That decides whether Task 2 can split gains for imported holdings or needs the other figure typed in.
+1. **The export's columns.** Answered 22 December 2026: name, ticker, shares, value, average cost, currency, country, ISIN, exchange and type. The exchange's code and the ticker give Yahoo's symbol directly, and the value gives a price to check each match against.
+2. **Does the export give the average cost in the share's currency, in kronor, or both?** Both, so imported gains are split.
 3. **Several accounts:** one combined portfolio is planned. If you want them apart, it's best decided before Task 1.

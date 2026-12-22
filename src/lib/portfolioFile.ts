@@ -27,7 +27,19 @@ function checkHolding(value: unknown): Holding {
   if (paid !== undefined && !(isObject(paid) && typeof paid.currency === "string" && isCurrency(paid.currency) && isAmount(paid.cost))) {
     throw bad(`${symbol}'s paid must be a currency and a cost above 0, e.g. { "currency": "SEK", "cost": 100 }, or left out.`);
   }
-  return { symbol, shares: value.shares, ...(value.cost !== undefined && { cost: value.cost }), ...(paid !== undefined && { paid: { currency: paid.currency as string, cost: paid.cost as number } }) };
+  const { isin, own } = value;
+  if (isin !== undefined && !(typeof isin === "string" && /^[A-Z0-9]{12}$/.test(isin))) throw bad(`${symbol}'s isin must be 12 letters and digits, or left out.`);
+  if (own !== undefined && !(isObject(own) && isAmount(own.price) && typeof own.currency === "string" && isCurrency(own.currency) && typeof own.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(own.date))) {
+    throw bad(`${symbol}'s own price must be a price above 0, a currency and a date, or left out.`);
+  }
+  return {
+    symbol,
+    shares: value.shares,
+    ...(value.cost !== undefined && { cost: value.cost }),
+    ...(paid !== undefined && { paid: { currency: paid.currency as string, cost: paid.cost as number } }),
+    ...(isin !== undefined && { isin }),
+    ...(own !== undefined && { own: { ...(typeof own.name === "string" && { name: own.name }), price: own.price as number, currency: own.currency as string, date: own.date as string } }),
+  };
 }
 
 function checkCash(value: unknown): Cash {
@@ -77,15 +89,19 @@ export async function writePortfolio(portfolio: Portfolio, now = new Date()): Pr
   return portfolio;
 }
 
-/** Answers GET and PUT /api/portfolio, from this PC only: other sites, and pages on another port, get 403. */
-export async function servePortfolio(request: Request): Promise<Response> {
+/**
+ * Answers a request about the portfolio with `work`, from this PC only: other sites, and pages on another port, get 403.
+ * `work` gets the body of a PUT or POST, which has to be JSON.
+ */
+export async function serveLocal(request: Request, work: (body: unknown) => Promise<unknown>): Promise<Response> {
   if (!isLocalOrigin(request.headers.get("origin"), request.headers.get("host"))) {
     return Response.json({ error: "Only FinTerminal on this PC may use your portfolio." }, { status: 403 });
   }
-  if (request.method === "GET") return respond(readPortfolio);
-  if (!request.headers.get("content-type")?.startsWith("application/json")) {
-    return Response.json({ error: 'Send JSON: { "base": "SEK", "holdings": [], "cash": [] }' }, { status: 415 });
-  }
+  if (request.method === "GET") return respond(() => work(undefined));
+  if (!request.headers.get("content-type")?.startsWith("application/json")) return Response.json({ error: "Send JSON." }, { status: 415 });
   const body: unknown = await request.json().catch(() => undefined);
-  return respond(async () => writePortfolio(checkPortfolio(body)));
+  return respond(() => work(body));
 }
+
+/** Answers GET and PUT /api/portfolio. */
+export const servePortfolio = (request: Request) => serveLocal(request, async (body) => (request.method === "GET" ? readPortfolio() : writePortfolio(checkPortfolio(body))));

@@ -19,7 +19,7 @@ afterEach(async () => {
 });
 
 // Made-up holdings.
-const MINE: Portfolio = { base: "SEK", holdings: [{ symbol: "KO", shares: 10, cost: 60.5, paid: { currency: "SEK", cost: 550 } }, { symbol: "VOLV-B.ST", shares: 2.5 }], cash: [{ currency: "SEK", amount: 1000 }] };
+const MINE: Portfolio = { base: "SEK", holdings: [{ symbol: "KO", shares: 10, cost: 60.5, paid: { currency: "SEK", cost: 550 } }, { symbol: "VOLV-B.ST", shares: 2.5, isin: "SE0000115446" }, { symbol: "MYFUND", shares: 1, own: { name: "My Fund", price: 100, currency: "SEK", date: "2026-12-01" } }], cash: [{ currency: "SEK", amount: 1000 }] };
 const EMPTY: Portfolio = { base: "SEK", holdings: [], cash: [] };
 
 const HOST = "localhost:3000";
@@ -81,6 +81,8 @@ describe("checkPortfolio", () => {
       [holding({ symbol: "KO", shares: 1, cost: 0 }), "KO's cost must be a number above 0, or left out."],
       [holding({ symbol: "KO", shares: 1, paid: 550 }), "KO's paid must be a currency and a cost above 0"],
       [holding({ symbol: "KO", shares: 1, paid: { currency: "SEK", cost: 0 } }), "KO's paid must be a currency and a cost above 0"],
+      [holding({ symbol: "KO", shares: 1, isin: "x" }), "KO's isin must be 12 letters and digits"],
+      [holding({ symbol: "KO", shares: 1, own: { price: 5, currency: "SEK" } }), "KO's own price must be a price above 0, a currency and a date"],
       [cash({ currency: "kronor", amount: 1 }), "Cash needs a currency's three letters"],
       [cash({ currency: "SEK", amount: 0 }), "The amount of SEK must be a number above 0."],
       [{ ...EMPTY, holdings: [{ symbol: "KO", shares: 1 }, { symbol: "ko", shares: 2 }] }, "KO is in the portfolio twice."],

@@ -1,6 +1,7 @@
 // The tools FinTerminal gives Claude over MCP: read-only, worked out by the same code as the panels, and each
 // answer says when its data is from. What the descriptions say is what Claude goes by, so the evals test them too.
 import { ApiError } from "./api";
+import { atMost } from "./atMost";
 import { lastDayBefore, saveDay } from "./briefStore";
 import { type Change, earningsChange, filingChanges, latestResults, localDate, rowChanges, weekdayBefore } from "./changes";
 import { isSymbol } from "./commands";
@@ -216,20 +217,6 @@ const dcaOptimizer: Tool = {
 
 /** How many symbols the report works on at once, so Yahoo isn't asked about a whole watchlist in one go. */
 const REPORT_AT_ONCE = 4;
-
-/** `work` on each item, at most `limit` at a time, with the results in the items' order. */
-async function atMost<T, R>(limit: number, items: T[], work: (item: T) => Promise<R>): Promise<R[]> {
-  const results: R[] = [];
-  let next = 0;
-  const worker = async () => {
-    while (next < items.length) {
-      const i = next++;
-      results[i] = await work(items[i]);
-    }
-  };
-  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
-  return results;
-}
 
 /** Half a report row that couldn't be worked out, in the words a failed tool would give. */
 function rowError(error: unknown) {

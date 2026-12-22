@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type Holding, type Portfolio, putCash, putHolding, rateSymbols, readAmount, removeCash, removeHolding, valuePortfolio } from "./portfolio";
+import { type Holding, type Portfolio, putCash, putHolding as putDated, rateSymbols, readAmount, removeCash, removeHolding, valuePortfolio } from "./portfolio";
 import { MAX_QUOTE_SYMBOLS, type Quote } from "./types";
 
 // Made-up holdings and prices throughout.
@@ -19,6 +19,7 @@ const quote = (symbol: string, currency: string | undefined, price: number, prev
   time,
 });
 const book = (...quotes: Quote[]) => new Map(quotes.map((each) => [each.symbol, each]));
+const putHolding = (held: Portfolio, typed: { symbol: string; shares: string; cost: string; paid: string; price?: string }, editing?: string) => putDated(held, { price: "", ...typed }, "2026-12-22", editing);
 const portfolio = (part: Partial<Portfolio>): Portfolio => ({ base: "SEK", holdings: [], cash: [], ...part });
 
 describe("valuePortfolio", () => {
@@ -68,6 +69,25 @@ describe("valuePortfolio", () => {
     expect(valued.holdings[1]).not.toHaveProperty("value");
     expect(valued.total).toBe(300);
     expect(valued.holdings[3].weight).toBe(1);
+  });
+
+  it("counts a holding Yahoo has no price for at the one you gave, until Yahoo has one", () => {
+    const own = { price: 100, currency: "EUR", date: "2026-12-01" };
+    const mine = portfolio({ holdings: [{ symbol: "MYFUND", shares: 5, cost: 3, paid: { currency: "SEK", cost: 1000 }, own }] });
+    const rates = book(quote("EURSEK=X", "SEK", 11, 10));
+    expect(rateSymbols(mine, book())).toEqual(["EURSEK=X"]);
+    const valued = valuePortfolio(mine, book(), rates, NOW);
+    expect(valued.holdings[0]).toMatchObject({ value: 5500, today: 500, weight: 1, gain: { spent: 5000, total: 500, percent: expect.closeTo(10) } });
+    expect(valued.holdings[0].gain).not.toHaveProperty("price");
+    expect(valued.gain).toMatchObject({ total: 500, unsplit: 500 });
+
+    const listed = book(quote("MYFUND", "SEK", 2000));
+    expect(rateSymbols(mine, listed)).toEqual([]);
+    expect(valuePortfolio(mine, listed, book(), NOW).total).toBe(10000);
+
+    const noCost = portfolio({ holdings: [{ symbol: "MYFUND", shares: 5, own }] });
+    expect(valuePortfolio(noCost, book(), rates, NOW).holdings[0]).toMatchObject({ value: 5500, needs: "SEK" });
+    expect(valuePortfolio(noCost, book(), book(), NOW).holdings[0]).toMatchObject({ missing: "no EUR/SEK rate" });
   });
 
   it("is nothing for an empty portfolio, with no percentages", () => {
@@ -214,6 +234,21 @@ describe("editing", () => {
     expect(errorOf(putHolding(held, { symbol: "TSLA", shares: "1", cost: "", paid: "x" }))).toBe("Type the average cost in SEK as a number above 0.");
     const cleared = putHolding({ ...held, holdings: [{ symbol: "KO", shares: 10, paid }] }, { symbol: "KO", shares: "10", cost: "", paid: "" }, "KO");
     expect(cleared.ok && cleared.portfolio.holdings[0]).toEqual({ symbol: "KO", shares: 10 });
+  });
+
+  it("keeps an imported holding's ISIN, and dates a price of your own when it changes", () => {
+    const own = { name: "My Fund", price: 100, currency: "EUR", date: "2026-12-01" };
+    const imported = { ...held, holdings: [{ symbol: "MYFUND", shares: 5, isin: "SE0001234567", own }] };
+    const edit = (shares: string, price: string) => {
+      const edited = putHolding(imported, { symbol: "MYFUND", shares, cost: "", paid: "", price }, "MYFUND");
+      return edited.ok && edited.portfolio.holdings[0];
+    };
+    expect(edit("6", "100")).toEqual({ symbol: "MYFUND", shares: 6, isin: "SE0001234567", own });
+    expect(edit("5", "110,5")).toEqual({ symbol: "MYFUND", shares: 5, isin: "SE0001234567", own: { ...own, price: 110.5, date: "2026-12-22" } });
+    expect(edit("5", "")).toEqual({ symbol: "MYFUND", shares: 5, isin: "SE0001234567" });
+    const added = putHolding(held, { symbol: "MYFUND", shares: "5", cost: "", paid: "", price: "20" });
+    expect(added.ok && added.portfolio.holdings.at(-1)).toEqual({ symbol: "MYFUND", shares: 5, own: { price: 20, currency: "SEK", date: "2026-12-22" } });
+    expect(errorOf(putHolding(held, { symbol: "MYFUND", shares: "5", cost: "", paid: "", price: "x" }))).toBe("Type the price as a number above 0.");
   });
 
   it("never holds a symbol twice, by adding or by renaming", () => {

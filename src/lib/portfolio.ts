@@ -11,6 +11,10 @@ export interface Holding {
   cost?: number;
   /** The same in the base currency it was typed under. With `cost`, it gives the exchange rate you bought at. */
   paid?: { currency: string; cost: number };
+  /** From an imported file: how the next import knows this holding again, whatever symbol was chosen for it. */
+  isin?: string;
+  /** The price you gave for one Yahoo has none for, and the day you gave it. A price from Yahoo comes before it. */
+  own?: { name?: string; price: number; currency: string; date: string };
 }
 
 export interface Cash {
@@ -35,16 +39,23 @@ export const BASES = ["SEK", "USD", "EUR", "GBP", "NOK", "DKK", "CHF", "CAD"];
 
 export const isCurrency = (code: string) => /^[A-Z]{3}$/.test(code);
 
-/** Quoted in hundredths of the currency: London in pence, Johannesburg in cents and Tel Aviv in agorot. */
-const HUNDREDTHS: Record<string, string> = { GBp: "GBP", ZAc: "ZAR", ILA: "ILS" };
+/** Quoted in hundredths of the currency: London in pence (GBX to some brokers), Johannesburg in cents and Tel Aviv in agorot. */
+const HUNDREDTHS: Record<string, string> = { GBp: "GBP", GBX: "GBP", ZAc: "ZAR", ILA: "ILS" };
 
-const unitOf = (currency: string) => (currency in HUNDREDTHS ? { currency: HUNDREDTHS[currency], size: 0.01 } : { currency, size: 1 });
+export const unitOf = (currency: string) => (currency in HUNDREDTHS ? { currency: HUNDREDTHS[currency], size: 0.01 } : { currency, size: 1 });
 
 const pair = (currency: string, base: string) => `${currency}${base}=X`;
 
+/** What one of `currency` is worth in `base`, or undefined without a rate for it. Pence count as hundredths of a pound. */
+export function rateFor(quoted: string, base: string, rates: ReadonlyMap<string, Quote>): number | undefined {
+  const { currency, size } = unitOf(quoted);
+  const rate = currency === base ? 1 : rates.get(pair(currency, base))?.price;
+  return rate === undefined ? undefined : rate * size;
+}
+
 /** The exchange rates needed to value the portfolio, as Yahoo's symbols, e.g. "USDSEK=X". */
 export function rateSymbols({ base, holdings, cash }: Portfolio, quotes: ReadonlyMap<string, Quote>): string[] {
-  const held = holdings.flatMap(({ symbol }) => quotes.get(symbol)?.currency ?? []).map((currency) => unitOf(currency).currency);
+  const held = holdings.flatMap(({ symbol, own }) => (quotes.has(symbol) ? quotes.get(symbol)?.currency : own?.currency) ?? []).map((currency) => unitOf(currency).currency);
   const currencies = new Set([...held, ...cash.map(({ currency }) => currency)]);
   currencies.delete(base);
   return [...currencies].sort().map((currency) => pair(currency, base));
@@ -141,6 +152,16 @@ export function valuePortfolio(portfolio: Portfolio, quotes: ReadonlyMap<string,
 
   const holdings = portfolio.holdings.map((holding): ValuedPortfolio["holdings"][number] => {
     const quote = quotes.get(holding.symbol);
+    const { own, paid } = holding;
+    if (!quote && own) {
+      const amount = holding.shares * own.price;
+      const valued = worth(own.currency, amount, amount);
+      if (valued.value === undefined) return { ...holding, ...valued };
+      // What it's quoted in isn't known, so neither is what the exchange rate did.
+      if (paid?.currency !== base) return { ...holding, ...valued, needs: base };
+      const spent = holding.shares * paid.cost;
+      return { ...holding, ...valued, gain: { spent, total: valued.value - spent, percent: 100 * (valued.value / spent - 1) } };
+    }
     if (!quote) return { ...holding, missing: "no price" };
     if (!quote.currency) return { ...holding, quote, missing: "no currency for its price" };
     const { currency, size } = unitOf(quote.currency);
@@ -189,8 +210,11 @@ export function readAmount(input: string, name: string): { ok: true; value: numb
 /** `list` with `item` in place of the one `editing` names, or at the end. */
 const put = <T>(list: T[], item: T, at: number) => (at < 0 ? [...list, item] : list.with(at, item));
 
-/** Adds a holding from what was typed, or with `editing`, changes that symbol's. `paid` is typed in the base currency. */
-export function putHolding(portfolio: Portfolio, typed: { symbol: string; shares: string; cost: string; paid: string }, editing?: string): Edited {
+/**
+ * Adds a holding from what was typed, or with `editing`, changes that symbol's. `paid` is typed in the base currency, and
+ * `price`, for a holding Yahoo has no price for, in the one it was given in before. `today` dates a new price.
+ */
+export function putHolding(portfolio: Portfolio, typed: { symbol: string; shares: string; cost: string; paid: string; price: string }, today: string, editing?: string): Edited {
   const symbol = typed.symbol.trim().toUpperCase();
   if (!isSymbol(symbol)) return fail(symbol ? `Invalid symbol: ${symbol}` : "Type a symbol, e.g. TSLA.");
   const { holdings } = portfolio;
@@ -206,7 +230,10 @@ export function putHolding(portfolio: Portfolio, typed: { symbol: string; shares
   const old = holdings.find((each) => each.symbol === editing);
   const kept = old?.paid && old.paid.currency !== portfolio.base && old.symbol === symbol && old.cost === cost?.value ? old.paid : undefined;
   const paid = typedPaid ? { currency: portfolio.base, cost: typedPaid.value } : kept;
-  const holding: Holding = { symbol, shares: shares.value, ...(cost && { cost: cost.value }), ...(paid && { paid }) };
+  const price = typed.price.trim() ? readAmount(typed.price, "the price") : undefined;
+  if (price && !price.ok) return price;
+  const own = price && (old?.own?.price === price.value ? old.own : { ...old?.own, price: price.value, currency: old?.own?.currency ?? portfolio.base, date: today });
+  const holding: Holding = { symbol, shares: shares.value, ...(cost && { cost: cost.value }), ...(paid && { paid }), ...(old?.isin && { isin: old.isin }), ...(own && { own }) };
   return { ok: true, portfolio: { ...portfolio, holdings: put(holdings, holding, holdings.findIndex((each) => each.symbol === editing)) } };
 }
 

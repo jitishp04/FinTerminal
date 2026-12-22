@@ -300,14 +300,20 @@ describe("history", () => {
     },
   };
 
-  it("asks for every day since 1970, with dividends", async () => {
+  it("asks for every day since 1970, with dividends and splits", async () => {
     yahoo.chart.mockResolvedValue(NVDA);
 
     await history("NVDA");
 
     const [[symbol, options]] = yahoo.chart.mock.calls;
     expect(symbol).toBe("NVDA");
-    expect(options).toMatchObject({ period1: new Date(0), interval: "1d", includePrePost: false, events: "div" });
+    expect(options).toMatchObject({ period1: new Date(0), interval: "1d", includePrePost: false, events: "div|split" });
+  });
+
+  it("gives the splits, on the exchange's own day", async () => {
+    yahoo.chart.mockResolvedValue({ ...NVDA, events: { splits: [{ date: new Date("2024-06-10T13:30:00Z"), numerator: 10, denominator: 1, splitRatio: "10:1" }] } });
+
+    expect(await history("NVDA")).toMatchObject({ splits: [{ date: "2024-06-10", ratio: 10 }], dividends: [] });
   });
 
   it("keeps Yahoo's split-adjusted closes and dividends, so a split shows no jump", async () => {

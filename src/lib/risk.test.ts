@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { valuePortfolio } from "./portfolio";
-import { afterJump, closesAt, heldIn, riskOf, weekEnds, worstFall } from "./risk";
+import { closesAt, heldIn, riskOf, steady, weekEnds, worstFall } from "./risk";
 import type { PriceWeeks } from "./types";
 
 const WEEKS = weekEnds(new Date(2026, 11, 22));
@@ -42,16 +42,21 @@ describe("closesAt", () => {
   });
 });
 
-describe("afterJump", () => {
+describe("steady", () => {
   const days = (...closes: number[]) => closes.map((close, i) => ({ date: `2026-12-0${i + 1}`, close, adjClose: close }));
 
-  it("cuts what comes before a price that can't follow from the day before", () => {
-    expect(afterJump(days(54, 520, 530, 58, 540, 550))).toEqual({ days: days(54, 520, 530, 58, 540, 550).slice(4), from: "2026-12-05" });
+  it("counts a jump that can't be right as no move, and keeps the other days' moves", () => {
+    const { days: found, jumps } = steady(days(50, 55, 520, 530, 58, 540, 550));
+    expect(jumps).toEqual(["2026-12-03", "2026-12-05", "2026-12-06"]);
+    const moves = found.slice(1).map(({ close }, i) => Number((close / found[i].close).toFixed(6)));
+    expect(moves).toEqual([1.1, 1, 1.019231, 1, 1, 1.018519]);
+    // The latest prices are the ones to trust, so they stay as they are.
+    expect(found.slice(-2)).toEqual(days(50, 55, 520, 530, 58, 540, 550).slice(-2));
   });
 
   it("keeps a share that really halved, or doubled", () => {
-    expect(afterJump(days(100, 45, 95, 200))).toEqual({ days: days(100, 45, 95, 200) });
-    expect(afterJump([])).toEqual({ days: [] });
+    expect(steady(days(100, 45, 95, 200))).toEqual({ days: days(100, 45, 95, 200), jumps: [] });
+    expect(steady([])).toEqual({ days: [], jumps: [] });
   });
 });
 

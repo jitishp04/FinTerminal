@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { localDate } from "./changes";
 import type { Portfolio } from "./portfolio";
-import { checkPortfolio, readPortfolio, servePortfolio, writePortfolio } from "./portfolioFile";
+import { checkPortfolio, readPortfolio, readSavedDays, servePortfolio, writePortfolio } from "./portfolioFile";
 
 let folder: string;
 
@@ -37,6 +37,17 @@ describe("the portfolio on the server", () => {
     expect(await readPortfolio()).toEqual(EMPTY);
     await mkdir(join(folder, "portfolio"));
     expect(await readPortfolio()).toEqual(EMPTY);
+  });
+
+  it("gives every day it changed, oldest first, and says which one it can't read", async () => {
+    expect(await readSavedDays()).toEqual([]);
+    await writePortfolio(MINE, new Date(2026, 11, 21));
+    await writePortfolio(EMPTY, new Date(2026, 8, 30));
+    await writeFile(join(folder, "portfolio", "notes.txt"), "mine");
+    expect(await readSavedDays()).toEqual([{ date: "2026-09-30", portfolio: EMPTY }, { date: "2026-12-21", portfolio: MINE }]);
+
+    await writeFile(join(folder, "portfolio", "2026-12-01.json"), "{");
+    await expect(readSavedDays()).rejects.toThrow("2026-12-01.json");
   });
 
   it("saves to the day's file, and gives it back", async () => {

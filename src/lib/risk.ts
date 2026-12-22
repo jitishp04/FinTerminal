@@ -24,23 +24,35 @@ export function weekEnds(now: Date): string[] {
 const JUMP = 5;
 
 /**
- * The closes after the last one that can't follow from the day before, and the day they start if any are cut. Yahoo has
- * days in the wrong currency for some funds in Stockholm: 54 dollars one day and 520 kronor the next.
+ * The closes with every such jump taken out, by moving the ones before it to the level after it, and the days they were
+ * on. Yahoo has days in the wrong currency for some funds in Stockholm: 54 dollars one day and 520 kronor the next.
  */
-export function afterJump(days: DailyClose[]): { days: DailyClose[]; from?: string } {
-  const at = days.findLastIndex(({ close }, i) => i > 0 && (close > JUMP * days[i - 1].close || close < days[i - 1].close / JUMP));
-  return at < 0 ? { days } : { days: days.slice(at), from: days[at].date };
+export function steady(days: DailyClose[]): { days: DailyClose[]; jumps: string[] } {
+  const jumps: string[] = [];
+  let level = 1;
+  const moved = days.toReversed().map((day, i, latestFirst) => {
+    const after = latestFirst[i - 1];
+    if (after && (after.close > JUMP * day.close || after.close < day.close / JUMP)) {
+      jumps.unshift(after.date);
+      level *= after.close / day.close;
+    }
+    return level === 1 ? day : { ...day, close: day.close * level, adjClose: day.adjClose * level };
+  });
+  return { days: moved.reverse(), jumps };
 }
 
-/** The latest close at each week's end, dividends counted, or null before the first. A closed market's stands from the day before. */
-export function closesAt(weeks: string[], days: DailyClose[]): (number | null)[] {
+/** The latest close on or before each date, or null before the first. A closed market's stands from the day before. */
+export function latestAt(dates: string[], days: DailyClose[]): (DailyClose | null)[] {
   let next = 0;
-  let close: number | null = null;
-  return weeks.map((week) => {
-    while (next < days.length && days[next].date <= week) close = days[next++].adjClose;
-    return close;
+  let latest: DailyClose | null = null;
+  return dates.map((date) => {
+    while (next < days.length && days[next].date <= date) latest = days[next++];
+    return latest;
   });
 }
+
+/** The latest close at each week's end, dividends counted. */
+export const closesAt = (weeks: string[], days: DailyClose[]) => latestAt(weeks, days).map((day) => day && day.adjClose);
 
 type Returns = (number | undefined)[];
 

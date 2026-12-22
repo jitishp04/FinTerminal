@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "./api";
-import { loadGrades, loadMakeups, loadPriceWeeks } from "./load";
+import { loadGrades, loadMakeups, loadPerformance, loadPriceWeeks } from "./load";
 import * as yahoo from "./providers/yahoo";
 
 vi.mock("./providers/yahoo");
@@ -32,11 +32,11 @@ describe("loadPriceWeeks", () => {
     expect(failed).toEqual([]);
   });
 
-  it("counts a fund's prices from after a day in the wrong currency, and says from when", async () => {
+  it("counts a fund's day in the wrong currency as no move, and says when it was", async () => {
     const odd = { ...history("ODD.ST", "SEK", 54, 520), days: [{ date: "2026-12-04", close: 510, adjClose: 510 }, { date: "2026-12-10", close: 54, adjClose: 54 }, { date: "2026-12-11", close: 520, adjClose: 520 }] };
     vi.mocked(yahoo.history).mockImplementation(async (symbol) => [...HISTORIES, odd].find((each) => each.symbol === symbol)!);
     const { closes, jumped } = await load(["ODD.ST", "KO"]);
-    expect(closes["ODD.ST"].slice(-3)).toEqual([null, 520, 520]);
+    expect(closes["ODD.ST"].slice(-3)).toEqual([expect.closeTo(520), 520, 520]);
     expect(jumped).toEqual({ "ODD.ST": "2026-12-11" });
   });
 
@@ -49,6 +49,39 @@ describe("loadPriceWeeks", () => {
     const { closes, failed } = await load(["SE0001234567", "KO"]);
     expect(failed).toEqual(["KO"]);
     expect([closes["SE0001234567"], closes.KO].map((list) => list.every((each) => each === null))).toEqual([true, true]);
+  });
+});
+
+describe("loadPerformance", () => {
+  const history = (symbol: string, currency: string, ...closes: number[]) => ({ symbol, type: "EQUITY", currency, days: closes.map((close, i) => ({ date: `2026-12-${17 + i}`, close, adjClose: close })), dividends: [] });
+  const HISTORIES = [history("KO", "USD", 50, 55), history("^SP500TR", "USD", 1000, 1010), history("USDSEK=X", "SEK", 10, 10), history("EURSEK=X", "SEK", 11, 11)];
+  const NOTHING = { base: "USD", holdings: [], cash: [] };
+  const MINE = { base: "SEK", holdings: [{ symbol: "KO", shares: 2 }, { symbol: "GONE", shares: 1 }], cash: [{ currency: "EUR", amount: 10 }] };
+  // A Tuesday morning: Monday the 21st was the last full day.
+  const NOW = new Date(2026, 11, 22, 9);
+
+  it("starts on the first day with something in it, and asks for the exchange rates it needs", async () => {
+    vi.mocked(yahoo.history).mockImplementation(async (symbol) => {
+      const found = HISTORIES.find((each) => each.symbol === symbol);
+      if (found) return found;
+      throw symbol === "GONE" ? new ApiError(404, "Unknown symbol") : new Error("down");
+    });
+    const result = await loadPerformance([{ date: "2026-12-01", portfolio: NOTHING }, { date: "2026-12-17", portfolio: MINE }], NOW);
+    // 1,000 kr of KO up 10%, and 110 kr of euros.
+    expect(result).toEqual({
+      base: "SEK",
+      dates: ["2026-12-17", "2026-12-18", "2026-12-21"],
+      portfolio: [0, expect.closeTo(100 / 1110), expect.closeTo(100 / 1110)],
+      markets: [{ name: "S&P 500", returns: [0, expect.closeTo(0.01), expect.closeTo(0.01)] }],
+      leftOut: ["GONE"],
+      jumped: {},
+      failed: ["XACT-OMXS30.ST"],
+    });
+  });
+
+  it("has nothing before anything is saved", async () => {
+    expect(await loadPerformance([], NOW)).toBeUndefined();
+    expect(await loadPerformance([{ date: "2026-12-01", portfolio: NOTHING }], NOW)).toBeUndefined();
   });
 });
 

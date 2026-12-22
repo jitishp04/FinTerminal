@@ -52,9 +52,9 @@ export function PortfolioRisk({ valued, base, label }: { valued: ValuedPortfolio
           Yahoo didn&apos;t answer for {data.failed.map(name).join(", ")}, so {data.failed.length === 1 ? "it isn't" : "they aren't"} counted here.
         </p>
       )}
-      {Object.entries(data.jumped).map(([symbol, from]) => (
+      {Object.entries(data.jumped).map(([symbol, date]) => (
         <p key={symbol} role="status" className="text-amber">
-          {name(symbol)} counts from {formatDay(from)}: Yahoo&apos;s price jumps more than fivefold that day, so the ones before it are probably wrong.
+          Yahoo&apos;s price for {name(symbol)} jumps more than fivefold on {formatDay(date)}. That&apos;s probably a mistake in it, so it counts as no move.
         </p>
       ))}
       {risk ? <Figures risk={risk} failed={data.failed} total={valued.total} base={base} name={name} /> : <p className="text-muted">Nothing here has a year of prices yet, so there&apos;s nothing to measure.</p>}

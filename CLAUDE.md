@@ -43,6 +43,7 @@ src/lib/exposure.ts              PORT's Exposure view: weights by sector, curren
 src/lib/risk.ts                  PORT's Risk view: volatility, worst fall, correlations and the S&P 500 estimate, on five years of weekly returns in the base currency at today's weights (pure). /api/weeks gives the weekly prices
 src/lib/targets.ts               PORT's Targets view: your target for each holding (kept on the holding, so it follows edits and imports), limits for sectors and currencies (`rules`), and how far off each is (pure)
 src/lib/allocate.ts              PORT's New money view: splits an amount by gap to target times DCA multiple, never past a target or limit (pure). /api/grades gives each symbol's zone this month
+src/lib/performance.ts           PORT's Return view: time-weighted return since the first saved day, from the saved days and Yahoo's closes, beside the S&P 500 and OMXS30 with dividends (pure). /api/performance answers with percentages only
 src/lib/briefStore.ts, changes.ts each day's watchlist table (briefs/YYYY-MM-DD.json in that folder), what changed since the last day, and the briefs BRIEF reads (/api/brief)
 src/lib/filingIndex.ts           the watched companies' 10-Ks, 10-Qs and 8-Ks (with press releases) as passages, in that folder's filings/: watchlist_report updates them, search_filings searches them
 src/lib/filingText.ts, search.ts splitting a filing into passages by Item, and keyword search (BM25). No imports, as the retrieval eval loads them straight into Node

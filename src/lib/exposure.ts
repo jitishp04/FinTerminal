@@ -33,9 +33,10 @@ export interface Exposure {
 /** What a holding is, by sector, with what Yahoo doesn't say as "Not known". Adds up to 1. */
 export function sectorsOf(makeup: Makeup | undefined): Record<string, number> {
   const known = makeup?.parts ?? {};
-  const rest = 1 - Object.values(known).reduce((sum, part) => sum + part, 0);
+  const sum = Object.values(known).reduce((all, part) => all + part, 0);
   // Yahoo rounds the parts, so a sliver left over is rounding.
-  return rest > 0.005 ? { ...known, [UNKNOWN]: rest } : known;
+  if (sum < 0.995) return { ...known, [UNKNOWN]: 1 - sum };
+  return Object.fromEntries(Object.entries(known).map(([name, part]) => [name, part / sum]));
 }
 
 function slices(parts: { symbol: string; name: string; weight: number }[]): Slice[] {
@@ -60,11 +61,7 @@ export function exposure(valued: ValuedPortfolio, makeups: ReadonlyMap<string, M
   const invested = holdings.reduce((sum, { weight }) => sum + weight, 0);
   return {
     sectors: slices([
-      ...holdings.flatMap(({ symbol, weight }) => {
-        const parts = sectorsOf(makeups.get(symbol));
-        const whole = Object.values(parts).reduce((sum, part) => sum + part, 0);
-        return Object.entries(parts).map(([name, part]) => ({ symbol, name, weight: (weight * part) / whole }));
-      }),
+      ...holdings.flatMap(({ symbol, weight }) => Object.entries(sectorsOf(makeups.get(symbol))).map(([name, part]) => ({ symbol, name, weight: weight * part }))),
       ...cash.map((each) => ({ ...each, name: CASH })),
     ]),
     currencies: slices([...holdings, ...cash].map((each) => ({ ...each, name: each.currency }))),

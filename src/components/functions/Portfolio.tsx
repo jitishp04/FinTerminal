@@ -11,6 +11,7 @@ import type { TypedRules } from "@/lib/targets";
 import { PortfolioExposure } from "./PortfolioExposure";
 import { ImportButton, type PickedFile, PortfolioImport } from "./PortfolioImport";
 import { BUTTON, FIELD, formatShares, holdingLabel } from "./portfolioLook";
+import { PortfolioMoney } from "./PortfolioMoney";
 import { PortfolioRisk } from "./PortfolioRisk";
 import { PortfolioTargets } from "./PortfolioTargets";
 import { QUOTE_TABLE, QuotesError, useQuotes } from "./quotes";
@@ -18,7 +19,7 @@ import { Toggle } from "./Toggle";
 
 const PORTFOLIO = ["portfolio"];
 const NEW_HOLDING = { symbol: "", shares: "", cost: "", paid: "", price: "" };
-const VIEWS = ["Holdings", "Exposure", "Risk", "Targets"] as const;
+const VIEWS = ["Holdings", "Exposure", "Risk", "Targets", "New money"] as const;
 const NEW_CASH = { currency: "", amount: "" };
 
 /** The portfolio the server keeps, shared by every PORT panel. A change shows once it's saved. */
@@ -58,6 +59,7 @@ function PortfolioPanel({ portfolio, save, onOpen }: PanelProps) {
   const { base } = portfolio;
   const [view, setView] = useState<(typeof VIEWS)[number]>("Holdings");
   const [typedRules, setTypedRules] = useState<TypedRules | null>(null);
+  const [money, setMoney] = useState("");
   const symbols = portfolio.holdings.map(({ symbol }) => symbol);
   const prices = useQuotes(symbols);
   const pairs = rateSymbols(portfolio, prices.quotes);
@@ -129,6 +131,8 @@ function PortfolioPanel({ portfolio, save, onOpen }: PanelProps) {
         <PortfolioExposure valued={valued} label={label} />
       ) : view === "Risk" ? (
         <PortfolioRisk valued={valued} base={base} label={label} />
+      ) : view === "New money" ? (
+        <PortfolioMoney portfolio={portfolio} valued={valued} label={label} typed={money} onType={setMoney} />
       ) : (
         <PortfolioTargets
           portfolio={portfolio}

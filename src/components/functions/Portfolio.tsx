@@ -10,12 +10,13 @@ import { BASES, type Edited, type Gain, type Portfolio as Positions, putCash, pu
 import { PortfolioExposure } from "./PortfolioExposure";
 import { ImportButton, type PickedFile, PortfolioImport } from "./PortfolioImport";
 import { BUTTON, FIELD, formatShares, holdingLabel } from "./portfolioLook";
+import { PortfolioRisk } from "./PortfolioRisk";
 import { QUOTE_TABLE, QuotesError, useQuotes } from "./quotes";
 import { Toggle } from "./Toggle";
 
 const PORTFOLIO = ["portfolio"];
 const NEW_HOLDING = { symbol: "", shares: "", cost: "", paid: "", price: "" };
-const VIEWS = ["Holdings", "Exposure"] as const;
+const VIEWS = ["Holdings", "Exposure", "Risk"] as const;
 const NEW_CASH = { currency: "", amount: "" };
 
 /** The portfolio the server keeps, shared by every PORT panel. A change shows once it's saved. */
@@ -121,8 +122,10 @@ function PortfolioPanel({ portfolio, save, onOpen }: PanelProps) {
         <p role="status" className="text-muted">
           Loading prices…
         </p>
-      ) : (
+      ) : view === "Exposure" ? (
         <PortfolioExposure valued={valued} label={label} />
+      ) : (
+        <PortfolioRisk valued={valued} base={base} label={label} />
       )}
     </div>
   );

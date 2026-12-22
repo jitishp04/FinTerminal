@@ -411,6 +411,21 @@ export interface DailyClose {
   adjClose: number;
 }
 
+/** Week-by-week prices for a portfolio's risk. Every list is as long as `weeks`. */
+export interface PriceWeeks {
+  /** The Friday each week ends on, oldest first. */
+  weeks: string[];
+  /** By symbol, in the base currency and with dividends counted. Null before a symbol was listed, and only null for one Yahoo doesn't have. */
+  closes: Record<string, (number | null)[]>;
+  /** The S&P 500 in dollars, as its falls are quoted, and in the base currency. */
+  market: (number | null)[];
+  marketInBase: (number | null)[];
+  /** The symbols Yahoo didn't answer for. */
+  failed: string[];
+  /** By symbol, the day its prices count from, where the ones before it can't be right. */
+  jumped: Record<string, string>;
+}
+
 export interface Dividend {
   /** The ex-dividend date: shares held at the close the day before get it. */
   date: string;

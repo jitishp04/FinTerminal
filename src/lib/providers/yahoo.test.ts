@@ -294,6 +294,15 @@ describe("chart", () => {
     await expect(chart("ZZZZ", "1Y")).rejects.toMatchObject({ status: 404, message: "No data for ZZZZ" });
   });
 
+  it("has nothing for a share that no longer trades, though Yahoo still answers", async () => {
+    const error = (regularMarketTime: unknown) => Object.assign(new Error("Failed Yahoo Schema validation"), { name: "FailedYahooValidationError", result: { meta: { regularMarketTime } } });
+    yahoo.chart.mockRejectedValueOnce(error(null));
+    await expect(chart("GONE", "6M")).rejects.toMatchObject({ status: 404 });
+    // Any other answer the library rejects is still a failure.
+    yahoo.chart.mockRejectedValueOnce(error(1793107800));
+    await expect(chart("ODD", "6M")).rejects.toMatchObject({ status: 502 });
+  });
+
   it("passes other failures through", async () => {
     yahoo.chart.mockRejectedValue(new Error("fetch failed"));
     await expect(chart("AAPL", "1Y")).rejects.toMatchObject({

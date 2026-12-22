@@ -121,6 +121,8 @@
   --color-orange: var(--orange);
   --font-mono: var(--font-jetbrains);
   --radius-sm: var(--radius);
+  /* Wide enough for the list of your stocks beside a page: 1,100px. */
+  --breakpoint-beside: 68.75rem;
   --animate-flash-up: flash-up 1s ease-out;
   --animate-flash-down: flash-down 1s ease-out;
 

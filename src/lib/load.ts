@@ -45,6 +45,8 @@ export async function loadGrades(symbols: string[]): Promise<{ grades: (Grade & 
 }
 
 const SP500 = "^GSPC";
+/** Days with a close in most weeks. */
+const TRADING_WEEK = 5;
 
 /** Five years of weekly prices in `base` for each symbol, and the S&P 500 to set them against. */
 export async function loadPriceWeeks(symbols: string[], base: string, now = new Date()): Promise<PriceWeeks> {
@@ -77,6 +79,21 @@ export async function loadPriceWeeks(symbols: string[], base: string, now = new 
     }),
   ]);
   return { weeks, closes: Object.fromEntries(closes), market, marketInBase, failed, jumped };
+}
+
+/** A close a week from each symbol's six-month chart, to the latest one. A symbol that fails has none. */
+export async function loadLines(symbols: string[]): Promise<Record<string, number[]>> {
+  const lines = await atMost(AT_ONCE, [...new Set(symbols)], async (symbol) => {
+    try {
+      const { bars, from } = await yahoo.chart(symbol, "6M");
+      const closes = bars.filter(({ time }) => time >= from).map(({ close }) => close);
+      return [symbol, closes.filter((_, i) => (closes.length - 1 - i) % TRADING_WEEK === 0)] as const;
+    } catch (error) {
+      if (!(error instanceof ApiError && error.status === 404)) console.error(error);
+      return [symbol, []] as const;
+    }
+  });
+  return Object.fromEntries(lines);
 }
 
 /** How the portfolio has done since the first of the `saved` days with something in it, to the last full weekday. Undefined before there is one. */

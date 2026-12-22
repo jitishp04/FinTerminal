@@ -15,6 +15,7 @@ import { PageTabs } from "./PageTabs";
 import { PanelBoundary } from "./PanelBoundary";
 import { useLayout, useWindowChanges } from "./settings";
 import { StockHeading } from "./StockHeading";
+import { STOCK_LIST, StockList } from "./StockList";
 import { Terminal } from "./Terminal";
 import { TopBar } from "./TopBar";
 
@@ -52,9 +53,12 @@ function PageFrame({ path, layout }: { path: string; layout: LayoutId }) {
   // The portfolio draws its own tabs, under its totals.
   const tabs = place && command.fn !== "PORT" && place.page.tabs.length > 1 ? place.page.tabs : [];
 
+  const list = command?.symbol !== undefined;
+
   return (
     <div data-frame={layout} className="flex h-dvh flex-col-reverse md:flex-row">
-      {layout === "pages" && <Menu current={place?.page} />}
+      {layout === "pages" && <Menu current={place?.page} narrow={list} />}
+      {list && <StockList current={command ?? undefined} onOpen={open} />}
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         <TopBar current={command ?? undefined} onRun={open} menu={layout === "pages"}>
           {layout === "desk" && (
@@ -63,7 +67,16 @@ function PageFrame({ path, layout }: { path: string; layout: LayoutId }) {
             </PageLink>
           )}
         </TopBar>
-        <div className="flex flex-col gap-1 border-b border-border px-3 pt-2 pb-1">
+        <div className="relative flex flex-col gap-1 border-b border-border px-3 pt-2 pb-1">
+          {list && (
+            <button
+              type="button"
+              popoverTarget={STOCK_LIST}
+              className="absolute top-1.5 right-1.5 rounded-sm px-1.5 py-0.5 text-xs text-link hover:bg-hover focus-visible:outline focus-visible:outline-accent beside:hidden"
+            >
+              Your stocks
+            </button>
+          )}
           {command?.symbol ? (
             <StockHeading ref={heading} symbol={command.symbol} open={placeOf(command).tab} onOpen={open} />
           ) : (

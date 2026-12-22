@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "./api";
-import { loadGrades, loadMakeups, loadPerformance, loadPriceWeeks } from "./load";
+import { loadGrades, loadLines, loadMakeups, loadPerformance, loadPriceWeeks } from "./load";
 import * as yahoo from "./providers/yahoo";
 
 vi.mock("./providers/yahoo");
@@ -49,6 +49,33 @@ describe("loadPriceWeeks", () => {
     const { closes, failed } = await load(["SE0001234567", "KO"]);
     expect(failed).toEqual(["KO"]);
     expect([closes["SE0001234567"], closes.KO].map((list) => list.every((each) => each === null))).toEqual([true, true]);
+  });
+});
+
+describe("loadLines", () => {
+  /** Two days before the six months begin, for the chart's averages, and then `count` days. */
+  const chart = (symbol: string, count: number) => ({
+    symbol,
+    range: "6M" as const,
+    interval: "1d",
+    timeZone: "UTC",
+    from: 2,
+    bars: Array.from({ length: count + 2 }, (_, time) => ({ time, open: 1, high: 1, low: 1, close: 100 + time, volume: 0 })),
+  });
+
+  it("goes through a close a week to the latest one, from where the chart starts", async () => {
+    vi.mocked(yahoo.chart).mockImplementation(async (symbol) => chart(symbol, 12));
+    expect(await loadLines(["KO"])).toEqual({ KO: [103, 108, 113] });
+    expect(yahoo.chart).toHaveBeenCalledExactlyOnceWith("KO", "6M");
+  });
+
+  it("has none for a symbol that fails, and still the others'", async () => {
+    vi.mocked(yahoo.chart).mockImplementation(async (symbol) => {
+      if (symbol === "GONE") throw new ApiError(404, "Unknown symbol");
+      if (symbol === "PEP") throw new Error("down");
+      return chart(symbol, 1);
+    });
+    expect(await loadLines(["GONE", "PEP", "KO"])).toEqual({ GONE: [], PEP: [], KO: [102] });
   });
 });
 

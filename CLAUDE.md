@@ -33,6 +33,7 @@ src/app/[[...path]]/page.tsx     every address that isn't /api. It draws nothing
 src/components/Shell.tsx         the menu, search, a page's heading and tabs, and the page; or at / in the Desk layout, the four panels (Terminal.tsx)
 src/lib/pages.ts                 the menu, each page's tabs, and an address for every command ("KO DCA" is /stock/KO/buy-zone) and back
 src/lib/stockTabs.ts             which tabs a symbol's page has, by what it is and where it trades (pure). components/StockHeading.tsx is the top of that page on every tab, and functions/StockOverview.tsx its first tab: the chart, "In short", what you own, news and what it does, each part failing on its own
+src/lib/stockList.ts             the list of your stocks beside a stock's page (components/StockList.tsx): what you own or watch, its order, and the tab the next stock opens on (pure). /api/lines gives its small lines
 src/lib/looks.ts                 the four looks, saved in the browser and set before the first paint. Their values are in globals.css, named by job (`accent`, `selected`, `warn`, `up`): never write a colour in a component
 src/lib/layouts.ts               the layouts (Pages, Desk), saved in the browser. components/settings.ts marks the look and the layout in use on <html>, and everything reads them there
 src/app/api/*/route.ts           server routes; the only place that calls data providers

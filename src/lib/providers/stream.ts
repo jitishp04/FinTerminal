@@ -26,7 +26,7 @@ export interface Reading {
 
 /** How one source streams: where to connect, which symbols it has, and its messages. */
 export interface Feed {
-  /** For the status bar's health, and FAIL_SOURCES. */
+  /** For the top bar's health, and FAIL_SOURCES. */
   source: SourceId;
   /** How many symbols one socket may stream. */
   max: number;

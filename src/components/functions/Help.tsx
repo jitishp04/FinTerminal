@@ -8,7 +8,7 @@ export function Help({ onOpen }: { onOpen: (command: Command) => void }) {
   return (
     <div className="flex flex-col gap-3">
       <p className="text-muted">
-        Click a function to open it here, or type a ticker or a word like &ldquo;chart&rdquo; in the search bar.
+        Click a function to open it here, or type a ticker or a word like &ldquo;chart&rdquo; to search.
       </p>
       {GROUPS.map((group) => (
         <section key={group} aria-label={group}>

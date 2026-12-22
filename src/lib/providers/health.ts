@@ -30,7 +30,7 @@ const forcedToFail = (source: SourceId) =>
     .includes(source);
 
 /**
- * Runs one call to a source and notes how it went for the status bar. A failure
+ * Runs one call to a source and notes how it went for the top bar. A failure
  * comes out as a message that names the source: the panels show it as it is.
  */
 export async function tracked<T>(source: SourceId, load: () => Promise<T>): Promise<T> {

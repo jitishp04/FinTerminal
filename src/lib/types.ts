@@ -2,6 +2,13 @@
 
 export const MAX_QUOTE_SYMBOLS = 50;
 
+/** A stock, fund or index to find by its name. */
+export interface Company {
+  symbol: string;
+  name?: string;
+  exchange?: string;
+}
+
 export interface Quote {
   symbol: string;
   name: string;

@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { commandTitle, formatCommand, type Command } from "@/lib/commands";
+import { commandTitle, type Command } from "@/lib/commands";
 
 interface PanelProps {
   index: number;
@@ -51,7 +51,6 @@ export function Panel({ index, command, previous, focused, maximized, hidden, on
           </button>
         )}
         <h2 className={`truncate font-semibold ${focused ? "text-foreground" : "text-muted"}`}>{commandTitle(command)}</h2>
-        <span className="shrink-0 text-xs text-muted">{formatCommand(command)}</span>
         <button
           type="button"
           onClick={onToggleMaximize}

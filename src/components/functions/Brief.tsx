@@ -90,7 +90,7 @@ interface TreeNode {
 /** A Markdown node's text, however it's formatted, e.g. **NVDA**. */
 const textOf = (node?: TreeNode): string => node?.value ?? node?.children?.map(textOf).join("") ?? "";
 
-/** The brief's Markdown in the terminal's look, under the panel's own heading, with THS and DCA beside each symbol in the table. */
+/** The brief's Markdown in the terminal's look, under the panel's own heading, with buttons for its trend and buy zone beside each symbol in the table. */
 function markdownComponents(symbols: Set<string>, onOpen: (command: Command) => void): Components {
   return {
     h1: ({ children }) => <h3 className="font-semibold">{children}</h3>,

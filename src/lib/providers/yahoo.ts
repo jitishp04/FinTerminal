@@ -14,6 +14,7 @@ import type {
   Bar,
   Chart,
   ChartRange,
+  Company,
   History,
   Makeup,
   MoverType,
@@ -125,6 +126,25 @@ export function isinSymbols(isin: string): Promise<string[]> {
       // Not validated, for the same reason as quote().
       const { quotes } = (await yahoo.search(isin, { quotesCount: 8, newsCount: 0 }, { validateResult: false })) as { quotes: { symbol?: string }[] };
       return quotes.flatMap(({ symbol }) => (symbol && isSymbol(symbol) ? [symbol] : []));
+    }),
+  );
+}
+
+/** What people look up by name. Yahoo's search has every listing of a company, its best guess first. */
+export function companies(name: string): Promise<Company[]> {
+  return cached(`companies:${name}`, PROFILE_TTL, () =>
+    tracked("yahoo", async () => {
+      // Not validated, for the same reason as quote().
+      const { quotes } = (await yahoo.search(name, { quotesCount: 10, newsCount: 0 }, { validateResult: false })) as {
+        quotes: { symbol?: string; shortname?: string; longname?: string; exchDisp?: string; quoteType?: string }[];
+      };
+      return quotes.flatMap(({ symbol, shortname, longname, exchDisp, quoteType }) => {
+        if (!symbol || !isSymbol(symbol)) return [];
+        const title = longname ?? shortname;
+        // A future on one stock comes before the stock's other listings: "McDonald's Corp Stock Futures,M", cut off there or sooner.
+        if (quoteType === "FUTURE" && /\bStoc/.test(title ?? "")) return [];
+        return [{ symbol, ...(title && { name: title.trim() }), ...(exchDisp && { exchange: exchDisp }) }];
+      });
     }),
   );
 }

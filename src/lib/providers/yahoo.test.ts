@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { clearCache } from "../cache";
-import { chart, earningsDates, history, isinSymbols, makeup, memberEarnings, movers, news, options, profile, quote, screen, sessionStart, weekly } from "./yahoo";
+import { chart, companies, earningsDates, history, isinSymbols, makeup, memberEarnings, movers, news, options, profile, quote, screen, sessionStart, weekly } from "./yahoo";
 
 const yahoo = vi.hoisted(() => ({ quote: vi.fn(), chart: vi.fn(), quoteSummary: vi.fn(), screener: vi.fn(), options: vi.fn(), search: vi.fn() }));
 
@@ -58,6 +58,26 @@ describe("isinSymbols", () => {
     yahoo.search.mockResolvedValue({ quotes: [{ symbol: "KO" }, { name: "Coca-Cola, a company page" }, { symbol: "CCC3.DE" }] });
     expect(await isinSymbols("US1912161007")).toEqual(["KO", "CCC3.DE"]);
     expect(yahoo.search).toHaveBeenCalledWith("US1912161007", expect.objectContaining({ newsCount: 0 }), { validateResult: false });
+  });
+});
+
+describe("companies", () => {
+  // Trimmed from live responses on 22 Dec 2026.
+  const FOUND = [
+    { symbol: "MCD", shortname: "McDonald's Corporation", longname: "McDonald's Corporation", exchDisp: "NYSE", quoteType: "EQUITY" },
+    { symbol: "SMCD0=F", shortname: "McDonald's Corp Stock Futures,M", exchDisp: "Chicago Mercantile Exchange", quoteType: "FUTURE" },
+    { symbol: "2702.T", shortname: "MCDONALD'S HOLDINGS COMPANY(JAP", longname: "McDonald's Holdings Company (Japan), Ltd.", exchDisp: "Tokyo Stock Exchange", quoteType: "EQUITY" },
+    { symbol: "GC=F", shortname: "Gold Feb 27", exchDisp: "New York Commodity Exchange", quoteType: "FUTURE" },
+    { index: "a news topic", name: "McDonald's" },
+  ];
+
+  it("has each listing's name and exchange, in Yahoo's order, without futures on one stock", async () => {
+    yahoo.search.mockResolvedValue({ quotes: FOUND });
+    expect(await companies("MCDONALDS")).toEqual([
+      { symbol: "MCD", name: "McDonald's Corporation", exchange: "NYSE" },
+      { symbol: "2702.T", name: "McDonald's Holdings Company (Japan), Ltd.", exchange: "Tokyo Stock Exchange" },
+      { symbol: "GC=F", name: "Gold Feb 27", exchange: "New York Commodity Exchange" },
+    ]);
   });
 });
 

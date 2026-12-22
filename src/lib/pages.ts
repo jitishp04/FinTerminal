@@ -85,9 +85,11 @@ const STOCK: Page = {
   ],
 };
 
-const HELP: Page = { slug: "help", title: "All functions", tabs: [{ slug: "", title: "All functions", fn: "HELP" }] };
+export const HELP: Page = { slug: "help", title: "All functions", tabs: [{ slug: "", title: "All functions", fn: "HELP" }] };
 
-const PAGES = [...MENU, HELP];
+export const SETTINGS: Page = { slug: "settings", title: "Settings", tabs: [{ slug: "", title: "Settings", fn: "SET" }] };
+
+const PAGES = [...MENU, SETTINGS, HELP];
 
 /** What "/" opens. */
 const FRONT: Command = { fn: "PORT", args: [] };

@@ -3,16 +3,18 @@
 import { useEffect, useEffectEvent, useMemo, useState, useSyncExternalStore } from "react";
 import { formatCommand, type Command } from "@/lib/commands";
 import { goBack, openIn, PANEL_COUNT, parseLayout, serializeLayout, type Layout } from "@/lib/layout";
+import { pathOf } from "@/lib/pages";
 import { getLayoutSnapshot, getServerLayoutSnapshot, saveLayout, subscribeLayout } from "@/lib/layoutStore";
 import { CommandBar } from "./CommandBar";
 import { FunctionView } from "./FunctionView";
+import { go } from "./navigate";
 import { PageLink } from "./PageLink";
 import { Panel } from "./Panel";
 import { PanelBoundary } from "./PanelBoundary";
 import { StatusBar } from "./StatusBar";
 
-/** The four panels. `pages` is the page they were opened from, where the link in the corner returns. */
-export function Terminal({ pages, onPages }: { pages: string; onPages: () => void }) {
+/** The Desk layout: four panels. */
+export function Terminal() {
   const raw = useSyncExternalStore(subscribeLayout, getLayoutSnapshot, getServerLayoutSnapshot);
   const layout = useMemo(() => parseLayout(raw), [raw]);
   const [maximized, setMaximized] = useState<number | null>(null);
@@ -21,6 +23,8 @@ export function Terminal({ pages, onPages }: { pages: string; onPages: () => voi
 
   /** Shows `command` in panel `index` and focuses that panel. Back returns to what it showed. */
   function open(index: number, command: Command) {
+    // Settings has a page of its own: it stays put while the layout around it changes.
+    if (command.fn === "SET") return go(pathOf(command));
     save(openIn(layout, index, command));
   }
 
@@ -59,6 +63,10 @@ export function Terminal({ pages, onPages }: { pages: string; onPages: () => voi
     return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
 
+  useEffect(() => {
+    document.title = "Desk · FinTerminal";
+  }, []);
+
   return (
     <div className="flex h-dvh flex-col">
       <header className="flex items-center gap-4 border-b border-border bg-panel px-3 py-1.5">
@@ -68,8 +76,8 @@ export function Terminal({ pages, onPages }: { pages: string; onPages: () => voi
           current={layout.panels[layout.focused]}
           onRun={(command) => open(layout.focused, command)}
         />
-        <PageLink href={pages} onOpen={onPages} className="ml-auto shrink-0 rounded-sm px-1.5 py-0.5 text-muted hover:bg-hover hover:text-foreground">
-          Back to pages
+        <PageLink href="/settings" className="ml-auto shrink-0 rounded-sm px-1.5 py-0.5 text-muted hover:bg-hover hover:text-foreground">
+          Settings
         </PageLink>
       </header>
       <main

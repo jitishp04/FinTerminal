@@ -231,8 +231,10 @@ function director(page, fast) {
 async function newPage(browser) {
   const context = await browser.newContext({ viewport: VIEWPORT, deviceScaleFactor: SCALE, colorScheme: "dark" });
   await context.addInitScript(overlay);
+  // The four panels: the Desk layout in Settings.
+  await context.addInitScript(() => localStorage.setItem("finterminal.frame.v1", "desk"));
   const page = await context.newPage();
-  await page.goto(`${APP}/desk`);
+  await page.goto(APP);
   await page.locator("[data-command-bar]").waitFor();
   return page;
 }

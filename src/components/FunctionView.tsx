@@ -96,8 +96,14 @@ const TopMovers = dynamic(() => import("./functions/TopMovers").then((m) => m.To
   loading: () => <p className="text-muted">Loading movers…</p>,
 });
 
+const Settings = dynamic(() => import("./functions/Settings").then((m) => m.Settings), {
+  ssr: false,
+  loading: () => <p className="text-muted">Loading settings…</p>,
+});
+
 export function FunctionView({ command, onOpen }: { command: Command; onOpen: (command: Command) => void }) {
   if (command.fn === "HELP") return <Help onOpen={onOpen} />;
+  if (command.fn === "SET") return <Settings />;
   if (command.fn === "GP" && command.symbol) return <PriceChart symbol={command.symbol} />;
   if (command.fn === "DES" && command.symbol) return <CompanyOverview symbol={command.symbol} />;
   if (command.fn === "FA" && command.symbol) return <FinancialStatements symbol={command.symbol} />;

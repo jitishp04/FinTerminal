@@ -68,6 +68,10 @@ describe("suggest", () => {
     expect(offered("w")).toEqual(["W", "WEI"]);
   });
 
+  it.each(["settings", "dark", "desk", "look"])("finds Settings by %j", (text) => {
+    expect(suggest(text).map(({ fn }) => fn)).toContain("SET");
+  });
+
   it("offers nothing when nothing matches", () => {
     expect(offered("zz zz zz")).toEqual([]);
   });

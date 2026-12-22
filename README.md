@@ -77,7 +77,7 @@ The running server picks up a new key by itself. Reload the page afterwards.
 
 ## Using it
 
-The menu on the left has your portfolio, watchlist, markets, the economy, stock screens and news. A stock has one page, with a tab for each thing below. Every page has its own address, so your browser's Back works, and you can bookmark a page or open it in another tab or window. **Four panels** at the bottom of the menu shows four of them at once.
+The menu on the left has your portfolio, watchlist, markets, the economy, stock screens and news. A stock has one page, with a tab for each thing below. Every page has its own address, so your browser's Back works, and you can bookmark a page or open it in another tab or window. **Settings**, at the bottom of the menu, has the layout and the look: one page at a time or four panels at once (**Desk**), in dark, light, white and blue, or black and orange.
 
 Type anywhere to search, then press Enter to open the result. You can type a command such as `AAPL GP`, or plain words such as `aapl chart` or `yield curve`.
 
@@ -109,9 +109,10 @@ Type anywhere to search, then press Enter to open the result. You can type a com
 | `ECO` | US economic indicators |
 | `ECO <FRED_ID>` | Any FRED series, for example `ECO UNRATE` |
 | `CURV` | Treasury yield curve |
+| `SET` | Settings: the layout and the look |
 | `HELP` | Everything, with examples |
 
-In the four panels:
+In the four panels of **Desk**:
 
 | Key | Action |
 |---|---|
@@ -122,7 +123,7 @@ In the four panels:
 
 Clicking a ticker in a list opens its thesis check (`THS`). Each panel remembers its last 20 views for Back.
 
-Your layout and each panel's history are saved in the browser. Your watchlist is saved on the PC, in `~/.finterminal/watchlist.json`, so every browser on it shows the same list. What you enter in `PORT` is saved there too, in `portfolio/`, one file for each day you changed it. It leaves the PC in two ways only: the data sources are asked for those symbols' prices, and if you've added FinTerminal to Claude, `portfolio_report` gives Claude your holdings and their weights when you ask about them. Amounts of money, share counts and costs go to Claude only when a question needs them. Each day's table from `watchlist_report` goes beside it, in `briefs/`, one file a day, and your companies' SEC filings in `filings/`, ready to search. To keep it somewhere else, set `FINTERMINAL_DATA` to a folder in `.env.local`. The first time, the list your browser kept moves there.
+Your settings, and each panel's history, are saved in the browser. Your watchlist is saved on the PC, in `~/.finterminal/watchlist.json`, so every browser on it shows the same list. What you enter in `PORT` is saved there too, in `portfolio/`, one file for each day you changed it. It leaves the PC in two ways only: the data sources are asked for those symbols' prices, and if you've added FinTerminal to Claude, `portfolio_report` gives Claude your holdings and their weights when you ask about them. Amounts of money, share counts and costs go to Claude only when a question needs them. Each day's table from `watchlist_report` goes beside it, in `briefs/`, one file a day, and your companies' SEC filings in `filings/`, ready to search. To keep it somewhere else, set `FINTERMINAL_DATA` to a folder in `.env.local`. The first time, the list your browser kept moves there.
 
 ### The status bar
 

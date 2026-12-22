@@ -1,11 +1,13 @@
-// What the THS and VAL routes answer with, worked out here so FinTerminal's MCP tools answer from the same place.
+// What several routes answer with, worked out here so FinTerminal's MCP tools answer from the same place.
 import { ApiError } from "./api";
 import { AT_ONCE, atMost } from "./atMost";
+import { rateSymbol, unitOf } from "./portfolio";
 import * as fred from "./providers/fred";
 import { nasdaq100Members, sp500Members } from "./providers/indexMembers";
 import * as yahoo from "./providers/yahoo";
+import { afterJump, closesAt, weekEnds } from "./risk";
 import { benchmarkFor } from "./thesis";
-import type { IndexFailure, IndexValuation, Makeup, Thesis, Valuation } from "./types";
+import type { IndexFailure, IndexValuation, Makeup, PriceWeeks, Thesis, Valuation } from "./types";
 import { valueIndex } from "./valuation";
 
 /** What each symbol is made of. The ones Yahoo didn't answer for are in `failed`; one it doesn't know has no parts. */
@@ -19,6 +21,40 @@ export async function loadMakeups(symbols: string[]): Promise<{ makeups: Makeup[
     }),
   );
   return { makeups: makeups.filter((each) => each !== undefined), failed };
+}
+
+const SP500 = "^GSPC";
+
+/** Five years of weekly prices in `base` for each symbol, and the S&P 500 to set them against. */
+export async function loadPriceWeeks(symbols: string[], base: string, now = new Date()): Promise<PriceWeeks> {
+  const weeks = weekEnds(now);
+  const nothing = weeks.map(() => null);
+  const failed: string[] = [];
+  const jumped: Record<string, string> = {};
+  const inBase = async (symbol: string) => {
+    const { currency, days: all } = await yahoo.history(symbol);
+    const { days, from } = afterJump(all);
+    if (from && from > weeks[0]) jumped[symbol] = from;
+    const closes = closesAt(weeks, days);
+    if (!currency || currency === base) return closes;
+    const unit = unitOf(currency);
+    const rates = unit.currency === base ? weeks.map(() => 1) : closesAt(weeks, (await yahoo.history(rateSymbol(unit.currency, base))).days);
+    return closes.map((close, i) => (close === null || rates[i] === null ? null : close * unit.size * rates[i]));
+  };
+  const [market, marketInBase, closes] = await Promise.all([
+    yahoo.history(SP500).then(({ days }) => closesAt(weeks, days)),
+    inBase(SP500),
+    atMost(AT_ONCE, [...new Set(symbols)], async (symbol) => {
+      const found = await inBase(symbol).catch((error: unknown) => {
+        if (error instanceof ApiError && error.status === 404) return nothing;
+        console.error(error);
+        failed.push(symbol);
+        return nothing;
+      });
+      return [symbol, found] as const;
+    }),
+  ]);
+  return { weeks, closes: Object.fromEntries(closes), market, marketInBase, failed, jumped };
 }
 
 /** A symbol's weeks, its market's over the same years, and its report dates. With `before`, the weeks as they stood before that day. */

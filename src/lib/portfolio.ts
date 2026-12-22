@@ -44,12 +44,16 @@ const HUNDREDTHS: Record<string, string> = { GBp: "GBP", GBX: "GBP", ZAc: "ZAR",
 
 export const unitOf = (currency: string) => (currency in HUNDREDTHS ? { currency: HUNDREDTHS[currency], size: 0.01 } : { currency, size: 1 });
 
-const pair = (currency: string, base: string) => `${currency}${base}=X`;
+/** Yahoo's symbol for a currency's rate: "USDSEK=X" is what a dollar is in kronor. */
+export const rateSymbol = (currency: string, base: string) => `${currency}${base}=X`;
+
+/** The currency a rate's symbol is for, as "USD" for "USDSEK=X", or undefined for any other symbol. */
+export const currencyOfRate = (symbol: string, base: string) => (symbol.length === 8 && symbol.endsWith(`${base}=X`) ? symbol.slice(0, 3) : undefined);
 
 /** What one of `currency` is worth in `base`, or undefined without a rate for it. Pence count as hundredths of a pound. */
 export function rateFor(quoted: string, base: string, rates: ReadonlyMap<string, Quote>): number | undefined {
   const { currency, size } = unitOf(quoted);
-  const rate = currency === base ? 1 : rates.get(pair(currency, base))?.price;
+  const rate = currency === base ? 1 : rates.get(rateSymbol(currency, base))?.price;
   return rate === undefined ? undefined : rate * size;
 }
 
@@ -58,7 +62,7 @@ export function rateSymbols({ base, holdings, cash }: Portfolio, quotes: Readonl
   const held = holdings.flatMap(({ symbol, own }) => (quotes.has(symbol) ? quotes.get(symbol)?.currency : own?.currency) ?? []).map((currency) => unitOf(currency).currency);
   const currencies = new Set([...held, ...cash.map(({ currency }) => currency)]);
   currencies.delete(base);
-  return [...currencies].sort().map((currency) => pair(currency, base));
+  return [...currencies].sort().map((currency) => rateSymbol(currency, base));
 }
 
 /** What a holding or some cash is worth. Without a price or a rate, `missing` says which, and the rest is left out. */
@@ -143,7 +147,7 @@ export function valuePortfolio(portfolio: Portfolio, quotes: ReadonlyMap<string,
   /** `amount` of `currency` now, and `before` of it before today, in the base currency. */
   function worth(currency: string, amount: number, before: number): Worth {
     if (currency === base) return { value: amount, today: amount - before };
-    const quote = rates.get(pair(currency, base));
+    const quote = rates.get(rateSymbol(currency, base));
     if (!quote) return { missing: `no ${currency}/${base} rate` };
     const rate = prices(quote, now);
     const value = amount * rate.price;

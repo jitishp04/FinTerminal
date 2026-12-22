@@ -35,11 +35,12 @@ src/lib/providers/*.ts           one adapter per source → normalized types in 
 src/lib/cache.ts                 in-memory TTL cache + in-flight dedupe
 src/lib/commands.ts              parses "AAPL GP" → { symbol, fn, args }
 src/lib/mcp.ts, mcpTools.ts      the MCP server at /api/mcp (Streamable HTTP, stateless, tools only) and its read-only tools
-src/lib/load.ts                  THS's and VAL's data loading, shared by their routes and the MCP tools
+src/lib/load.ts                  THS's, VAL's and PORT's data loading, shared by their routes and the MCP tools
 src/lib/watchlistFile.ts         the watchlist the server keeps (/api/watchlist), in dataDir.ts's folder: FINTERMINAL_DATA or ~/.finterminal, never the repo
 src/lib/portfolio.ts, portfolioFile.ts PORT's maths and edits (pure, run in the browser on live prices), and the positions the server keeps (/api/portfolio), in that folder's portfolio/YYYY-MM-DD.json, a file for each day they changed. The user's positions never go in the repo, an issue or a PR: tests and screenshots use made-up holdings
 src/lib/portfolioImport.ts, portfolioMatch.ts PORT's import of a broker's CSV: read and previewed in the browser (pure), and matched to Yahoo's symbols on the server (/api/portfolio/match), by ticker and exchange or by ISIN, only where the currency and price fit the file's
 src/lib/exposure.ts              PORT's Exposure view: weights by sector, currency and country (pure, on live prices). /api/makeup gives each symbol's sectors and country, a fund's from its sector weights
+src/lib/risk.ts                  PORT's Risk view: volatility, worst fall, correlations and the S&P 500 estimate, on five years of weekly returns in the base currency at today's weights (pure). /api/weeks gives the weekly prices
 src/lib/briefStore.ts, changes.ts each day's watchlist table (briefs/YYYY-MM-DD.json in that folder), what changed since the last day, and the briefs BRIEF reads (/api/brief)
 src/lib/filingIndex.ts           the watched companies' 10-Ks, 10-Qs and 8-Ks (with press releases) as passages, in that folder's filings/: watchlist_report updates them, search_filings searches them
 src/lib/filingText.ts, search.ts splitting a filing into passages by Item, and keyword search (BM25). No imports, as the retrieval eval loads them straight into Node

@@ -232,7 +232,7 @@ async function newPage(browser) {
   const context = await browser.newContext({ viewport: VIEWPORT, deviceScaleFactor: SCALE, colorScheme: "dark" });
   await context.addInitScript(overlay);
   const page = await context.newPage();
-  await page.goto(APP);
+  await page.goto(`${APP}/desk`);
   await page.locator("[data-command-bar]").waitFor();
   return page;
 }

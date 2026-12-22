@@ -6,10 +6,13 @@ import { goBack, openIn, PANEL_COUNT, parseLayout, serializeLayout, type Layout 
 import { getLayoutSnapshot, getServerLayoutSnapshot, saveLayout, subscribeLayout } from "@/lib/layoutStore";
 import { CommandBar } from "./CommandBar";
 import { FunctionView } from "./FunctionView";
+import { PageLink } from "./PageLink";
 import { Panel } from "./Panel";
 import { PanelBoundary } from "./PanelBoundary";
+import { StatusBar } from "./StatusBar";
 
-export function Terminal() {
+/** The four panels. `pages` is the page they were opened from, where the link in the corner returns. */
+export function Terminal({ pages, onPages }: { pages: string; onPages: () => void }) {
   const raw = useSyncExternalStore(subscribeLayout, getLayoutSnapshot, getServerLayoutSnapshot);
   const layout = useMemo(() => parseLayout(raw), [raw]);
   const [maximized, setMaximized] = useState<number | null>(null);
@@ -57,7 +60,7 @@ export function Terminal() {
   }, []);
 
   return (
-    <>
+    <div className="flex h-dvh flex-col">
       <header className="flex items-center gap-4 border-b border-border bg-panel px-3 py-1.5">
         <h1 className="shrink-0 font-semibold tracking-widest text-amber">FINTERMINAL</h1>
         <CommandBar
@@ -65,6 +68,9 @@ export function Terminal() {
           current={layout.panels[layout.focused]}
           onRun={(command) => open(layout.focused, command)}
         />
+        <PageLink href={pages} onOpen={onPages} className="ml-auto shrink-0 rounded-sm px-1.5 py-0.5 text-muted hover:bg-border hover:text-foreground">
+          Back to pages
+        </PageLink>
       </header>
       <main
         className={`grid min-h-0 flex-1 gap-px bg-border ${maximized === null ? "grid-cols-1 grid-rows-4 md:grid-cols-2 md:grid-rows-2" : "grid-cols-1 grid-rows-1"}`}
@@ -88,6 +94,7 @@ export function Terminal() {
           </Panel>
         ))}
       </main>
-    </>
+      <StatusBar panels />
+    </div>
   );
 }

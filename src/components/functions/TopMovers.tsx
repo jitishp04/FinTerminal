@@ -6,6 +6,7 @@ import { type Command, tickerCommand } from "@/lib/commands";
 import { fetchApi } from "@/lib/fetchApi";
 import { formatCompact } from "@/lib/format";
 import type { MoverType, Quote } from "@/lib/types";
+import { CommandLink } from "../PageLink";
 import { QUOTE_TABLE, QuoteCells, QuotesError } from "./quotes";
 import { Toggle } from "./Toggle";
 
@@ -75,14 +76,15 @@ export function TopMovers({ onOpen }: { onOpen: (command: Command) => void }) {
                 className="cursor-pointer hover:bg-border"
               >
                 <td className="text-left">
-                  {/* Tells screen readers the row opens something; the click bubbles up to the row. */}
-                  <button
-                    type="button"
+                  {/* A link, so it can open in a new tab too; the rest of the row opens it as well. */}
+                  <CommandLink
+                    command={tickerCommand(quote.symbol)}
+                    onOpen={onOpen}
                     title={quote.name}
                     className="font-semibold text-amber focus-visible:outline focus-visible:outline-amber"
                   >
                     {quote.symbol}
-                  </button>
+                  </CommandLink>
                 </td>
                 {/* Takes the spare width, so a long company name is what gives way. */}
                 <td className="hidden w-full max-w-0 truncate text-left text-muted @lg:table-cell">{quote.name}</td>

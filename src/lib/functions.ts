@@ -10,6 +10,8 @@ export interface FunctionDef {
   symbol: "required" | "none" | "optional";
   /** Accepts one optional argument after the code, e.g. `ECO UNRATE`. */
   arg?: "optional";
+  /** The only values the argument takes. Without it, any will do. */
+  args?: string[];
   example: string;
 }
 
@@ -111,6 +113,8 @@ export const FUNCTIONS: FunctionDef[] = [
     keywords: ["portfolio", "holdings", "positions", "my stocks", "cash", "net worth"],
     group: "Market",
     symbol: "none",
+    arg: "optional",
+    args: ["EXPOSURE", "RISK", "TARGETS", "MONEY", "RETURN"],
     example: "PORT",
   },
   {

@@ -114,7 +114,7 @@ export function FunctionView({ command, onOpen }: { command: Command; onOpen: (c
   }
   if (command.fn === "CURV") return <YieldCurve />;
   if (command.fn === "W") return <Watchlist onOpen={onOpen} />;
-  if (command.fn === "PORT") return <Portfolio onOpen={onOpen} />;
+  if (command.fn === "PORT") return <Portfolio view={command.args[0]} onOpen={onOpen} />;
   if (command.fn === "BRIEF") return <Brief onOpen={onOpen} />;
   if (command.fn === "SECT") return <SectorHeatmap onOpen={onOpen} />;
   if (command.fn === "ROT") return <SectorRotation onOpen={onOpen} />;

@@ -4,6 +4,7 @@ import { type Command, tickerCommand } from "@/lib/commands";
 import { formatPercent, formatPrice } from "@/lib/format";
 import { HEAT_CAP, heatColor } from "@/lib/heatmap";
 import { SECTORS } from "@/lib/monitors";
+import { CommandLink } from "../PageLink";
 import { QuotesError, useQuotes } from "./quotes";
 
 const SYMBOLS = SECTORS.map((sector) => sector.symbol);
@@ -20,10 +21,10 @@ export function SectorHeatmap({ onOpen }: { onOpen: (command: Command) => void }
         {SECTORS.map(({ symbol, name }) => {
           const quote = quotes.get(symbol);
           return (
-            <button
+            <CommandLink
               key={symbol}
-              type="button"
-              onClick={() => onOpen(tickerCommand(symbol))}
+              command={tickerCommand(symbol)}
+              onOpen={onOpen}
               style={{ backgroundColor: heatColor(quote?.changePercent) }}
               className="flex min-w-0 flex-col justify-between rounded-sm p-1.5 text-left transition-colors hover:outline hover:outline-foreground focus-visible:outline focus-visible:outline-amber"
             >
@@ -37,7 +38,7 @@ export function SectorHeatmap({ onOpen }: { onOpen: (command: Command) => void }
                 </span>
                 <span className="text-xs">{quote && formatPrice(quote.price)}</span>
               </span>
-            </button>
+            </CommandLink>
           );
         })}
       </div>

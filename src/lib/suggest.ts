@@ -1,4 +1,4 @@
-import { formatCommand, isArg, isSymbol, parseCommand, type Command } from "./commands";
+import { formatCommand, isSymbol, parseCommand, takesArg, type Command } from "./commands";
 import { FUNCTION_BY_CODE, FUNCTIONS, type FunctionDef } from "./functions";
 
 // Every function that can take a symbol: AAPL GP, and AAPL N too.
@@ -43,7 +43,7 @@ export function suggest(input: string, current?: Command, limit = 10): Command[]
     }
     for (const fn of matchFunctions(tokens.slice(0, -1).join(" "))) {
       if (fn.symbol !== "none" && isSymbol(last)) add({ fn: fn.code, symbol: last, args: [] });
-      else if (fn.arg && isArg(last)) add({ fn: fn.code, args: [last] });
+      else if (takesArg(fn, last)) add({ fn: fn.code, args: [last] });
     }
   }
 

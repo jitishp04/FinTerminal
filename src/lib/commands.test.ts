@@ -70,6 +70,7 @@ describe("parseCommand", () => {
     expect(error("WEI EXTRA")).toMatch(/WEI takes no arguments/);
     expect(error("AAPL GP 1Y")).toMatch(/GP takes no arguments/);
     expect(error("ECO UNRATE CPI")).toMatch(/ECO takes one argument/);
+    expect(error("PORT UNRATE")).toMatch(/PORT takes one of EXPOSURE, RISK/);
   });
 
   it("rejects malformed symbols and arguments", () => {

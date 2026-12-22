@@ -29,11 +29,13 @@ Next.js 16 (App Router, `cacheComponents` on) + TypeScript + Tailwind v4 · TanS
 @AGENTS.md
 
 ```
-src/app/page.tsx                 terminal shell: command bar, 4-panel grid, status bar
+src/app/[[...path]]/page.tsx     every address that isn't /api. It draws nothing: the shell in layout.tsx reads the address and shows the page
+src/components/Shell.tsx         the menu, search, a page's heading and tabs, and the page; or at /desk, the four panels (Terminal.tsx)
+src/lib/pages.ts                 the menu, each page's tabs, and an address for every command ("KO DCA" is /stock/KO/buy-zone) and back
 src/app/api/*/route.ts           server routes; the only place that calls data providers
 src/lib/providers/*.ts           one adapter per source → normalized types in src/lib/types.ts
 src/lib/cache.ts                 in-memory TTL cache + in-flight dedupe
-src/lib/commands.ts              parses "AAPL GP" → { symbol, fn, args }
+src/lib/commands.ts              parses "AAPL GP" → { symbol, fn, args }: what a page or a panel shows
 src/lib/mcp.ts, mcpTools.ts      the MCP server at /api/mcp (Streamable HTTP, stateless, tools only) and its read-only tools
 src/lib/load.ts                  THS's, VAL's and PORT's data loading, shared by their routes and the MCP tools
 src/lib/watchlistFile.ts         the watchlist the server keeps (/api/watchlist), in dataDir.ts's folder: FINTERMINAL_DATA or ~/.finterminal, never the repo

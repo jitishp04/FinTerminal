@@ -142,7 +142,7 @@ function Head({ columns, titles = {} }: { columns: string[]; titles?: Record<str
           Index
         </th>
         {columns.map((column) => (
-          <th key={column} scope="col" title={titles[column]}>
+          <th key={column} scope="col" title={titles[column]} className="whitespace-normal @md:whitespace-nowrap">
             {column}
           </th>
         ))}

@@ -32,6 +32,10 @@ const NEW_YORK = new Intl.DateTimeFormat("en-US", { ...TIME, timeZone: "America/
 
 const HINTS = [
   ["Type", "search"],
+  ["Esc", "clear"],
+] as const;
+const PANEL_HINTS = [
+  ["Type", "search"],
   ["Tab", "next panel"],
   ["Backspace", "back"],
   ["Esc", "clear"],
@@ -92,7 +96,7 @@ function Live({ marketOpen }: { marketOpen: boolean }) {
  * source with a date. That takes 903px with the sources, 1083 with the delay note, 1447 with the times and 2144 with
  * the shortcuts.
  */
-export function StatusBar() {
+export function StatusBar({ panels = false }: { panels?: boolean }) {
   const seconds = useSyncExternalStore(subscribeClock, getSeconds, getServerSeconds);
   const now = seconds === null ? null : new Date(seconds * 1000);
   const open = now !== null && isUsMarketOpen(now);
@@ -100,7 +104,7 @@ export function StatusBar() {
   return (
     <footer className="flex items-center gap-4 overflow-hidden border-t border-border bg-panel px-3 py-0.5 whitespace-nowrap text-muted">
       <ul aria-label="Shortcuts" className="hidden items-center gap-3 min-[140rem]:flex">
-        {HINTS.map(([key, action]) => (
+        {(panels ? PANEL_HINTS : HINTS).map(([key, action]) => (
           <li key={key}>
             <kbd className="rounded-sm border border-border px-1 font-mono text-foreground">{key}</kbd> {action}
           </li>

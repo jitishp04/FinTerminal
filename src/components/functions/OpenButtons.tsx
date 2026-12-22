@@ -1,4 +1,5 @@
 import type { Command } from "@/lib/commands";
+import { CommandLink } from "../PageLink";
 
 /** The functions a symbol gets a button for, opened as if "<SYM> <fn>" were typed. */
 const FUNCTIONS = [
@@ -11,20 +12,16 @@ export function OpenButtons({ symbol, onOpen }: { symbol: string; onOpen: (comma
   return (
     <div className="flex gap-0.5">
       {FUNCTIONS.map(({ fn, title }) => (
-        <button
+        <CommandLink
           key={fn}
-          type="button"
-          onClick={(e) => {
-            // In the watchlist, the row's own click opens something else.
-            e.stopPropagation();
-            onOpen({ fn, symbol, args: [] });
-          }}
+          command={{ fn, symbol, args: [] }}
+          onOpen={onOpen}
           aria-label={`${title} for ${symbol}`}
           title={`${title} for ${symbol}`}
           className="rounded-sm border border-border px-1 text-xs text-muted hover:border-amber hover:text-amber focus-visible:outline focus-visible:outline-amber"
         >
           {fn}
-        </button>
+        </CommandLink>
       ))}
     </div>
   );

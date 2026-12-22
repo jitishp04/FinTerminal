@@ -77,7 +77,9 @@ The running server picks up a new key by itself. Reload the page afterwards.
 
 ## Using it
 
-Type anywhere to search, then press Enter to open the result in the focused panel. You can type a command such as `AAPL GP`, or plain words such as `aapl chart` or `yield curve`.
+The menu on the left has your portfolio, watchlist, markets, the economy, stock screens and news. A stock has one page, with a tab for each thing below. Every page has its own address, so your browser's Back works, and you can bookmark a page or open it in another tab or window. **Four panels** at the bottom of the menu shows four of them at once.
+
+Type anywhere to search, then press Enter to open the result. You can type a command such as `AAPL GP`, or plain words such as `aapl chart` or `yield curve`.
 
 | Command | What it shows |
 |---|---|
@@ -109,6 +111,8 @@ Type anywhere to search, then press Enter to open the result in the focused pane
 | `CURV` | Treasury yield curve |
 | `HELP` | Everything, with examples |
 
+In the four panels:
+
 | Key | Action |
 |---|---|
 | Tab | Next panel |
@@ -116,7 +120,7 @@ Type anywhere to search, then press Enter to open the result in the focused pane
 | Esc | Clear the search, or restore a maximized panel |
 | Double-click a panel's title | Maximize it |
 
-Clicking a ticker in a list opens its thesis check (`THS`) in that panel. Each panel remembers its last 20 views for Back.
+Clicking a ticker in a list opens its thesis check (`THS`). Each panel remembers its last 20 views for Back.
 
 Your layout and each panel's history are saved in the browser. Your watchlist is saved on the PC, in `~/.finterminal/watchlist.json`, so every browser on it shows the same list. What you enter in `PORT` is saved there too, in `portfolio/`, one file for each day you changed it. It leaves the PC in two ways only: the data sources are asked for those symbols' prices, and if you've added FinTerminal to Claude, `portfolio_report` gives Claude your holdings and their weights when you ask about them. Amounts of money, share counts and costs go to Claude only when a question needs them. Each day's table from `watchlist_report` goes beside it, in `briefs/`, one file a day, and your companies' SEC filings in `filings/`, ready to search. To keep it somewhere else, set `FINTERMINAL_DATA` to a folder in `.env.local`. The first time, the list your browser kept moves there.
 

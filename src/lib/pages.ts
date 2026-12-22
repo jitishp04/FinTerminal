@@ -1,0 +1,146 @@
+import { isArg, isSymbol, type Command } from "./commands";
+
+/** One screen of a page. A page's first tab is at the page's own address. */
+export interface Tab {
+  /** The end of its address: "risk" in /portfolio/risk. */
+  slug: string;
+  title: string;
+  fn: string;
+  arg?: string;
+}
+
+export interface Page {
+  slug: string;
+  title: string;
+  tabs: Tab[];
+}
+
+const PORTFOLIO: Page = {
+  slug: "portfolio",
+  title: "Portfolio",
+  tabs: [
+    { slug: "", title: "Holdings", fn: "PORT" },
+    { slug: "exposure", title: "Exposure", fn: "PORT", arg: "EXPOSURE" },
+    { slug: "risk", title: "Risk", fn: "PORT", arg: "RISK" },
+    { slug: "targets", title: "Targets", fn: "PORT", arg: "TARGETS" },
+    { slug: "new-money", title: "New money", fn: "PORT", arg: "MONEY" },
+    { slug: "return", title: "Return", fn: "PORT", arg: "RETURN" },
+  ],
+};
+
+export const PORTFOLIO_TABS = PORTFOLIO.tabs;
+
+/** The pages in the menu, in its order. */
+export const MENU: Page[] = [
+  PORTFOLIO,
+  { slug: "watchlist", title: "Watchlist", tabs: [{ slug: "", title: "Watchlist", fn: "W" }] },
+  {
+    slug: "markets",
+    title: "Markets",
+    tabs: [
+      { slug: "", title: "Today", fn: "WEI" },
+      { slug: "sectors", title: "Sectors", fn: "SECT" },
+      { slug: "rotation", title: "Rotation", fn: "ROT" },
+      { slug: "valuation", title: "Valuation", fn: "VAL" },
+      { slug: "movers", title: "Movers", fn: "MOST" },
+      { slug: "currencies", title: "Currencies", fn: "FX" },
+      { slug: "commodities", title: "Commodities", fn: "CMDTY" },
+      { slug: "crypto", title: "Crypto", fn: "CRYPTO" },
+    ],
+  },
+  {
+    slug: "economy",
+    title: "Economy",
+    tabs: [
+      { slug: "", title: "Indicators", fn: "ECO" },
+      { slug: "yield-curve", title: "Yield curve", fn: "CURV" },
+    ],
+  },
+  { slug: "find-stocks", title: "Find stocks", tabs: [{ slug: "", title: "Find stocks", fn: "EQS" }] },
+  {
+    slug: "news",
+    title: "News",
+    tabs: [
+      { slug: "", title: "Headlines", fn: "N" },
+      { slug: "brief", title: "Brief", fn: "BRIEF" },
+    ],
+  },
+];
+
+/** One symbol's page, at /stock/<symbol>. */
+const STOCK: Page = {
+  slug: "stock",
+  title: "Stock",
+  tabs: [
+    { slug: "", title: "Overview", fn: "GP" },
+    { slug: "trend", title: "Trend", fn: "THS" },
+    { slug: "financials", title: "Financials", fn: "FA" },
+    { slug: "buy-zone", title: "Buy zone", fn: "DCA" },
+    { slug: "valuation", title: "Valuation", fn: "DCF" },
+    { slug: "filings", title: "Filings", fn: "CF" },
+    { slug: "insiders", title: "Insiders", fn: "INS" },
+    { slug: "options", title: "Options", fn: "OMON" },
+    { slug: "news", title: "News", fn: "N" },
+    { slug: "about", title: "About", fn: "DES" },
+  ],
+};
+
+const HELP: Page = { slug: "help", title: "All functions", tabs: [{ slug: "", title: "All functions", fn: "HELP" }] };
+
+const PAGES = [...MENU, HELP];
+
+/** What "/" opens. */
+const FRONT: Command = { fn: "PORT", args: [] };
+
+/** Where the economy page's charts of one FRED series are: /economy/series/UNRATE. */
+const SERIES = "series";
+
+/** The page and tab a command is on. A FRED series is on the tab that lists them. */
+export function placeOf({ fn, symbol, args }: Command): { page: Page; tab: Tab } {
+  const places = (symbol === undefined ? PAGES : [STOCK]).flatMap((page) => page.tabs.map((tab) => ({ page, tab })));
+  const place = places.find(({ tab }) => tab.fn === fn && tab.arg === args[0]) ?? places.find(({ tab }) => tab.fn === fn);
+  if (!place) throw new Error(`No page for ${fn}`);
+  return place;
+}
+
+/** A command's address: `KO DCA` → "/stock/KO/buy-zone". */
+export function pathOf(command: Command): string {
+  const { symbol, args } = command;
+  const { page, tab } = placeOf(command);
+  const series = args[0] !== undefined && tab.arg === undefined ? [SERIES, args[0]] : [];
+  return `/${[page.slug, symbol && encodeURIComponent(symbol), tab.slug, ...series].filter(Boolean).join("/")}`;
+}
+
+/** What an address opens, or null when there's no such page. `path` is as the browser has it, encoded: "/stock/%5EGSPC". */
+export function commandAt(path: string): Command | null {
+  let parts: string[];
+  try {
+    parts = path.split("/").filter(Boolean).map(decodeURIComponent);
+  } catch {
+    return null;
+  }
+  if (parts.length === 0) return FRONT;
+
+  const [slug, ...rest] = parts;
+  if (slug === STOCK.slug) {
+    const symbol = rest.shift()?.toUpperCase();
+    const tab = tabAt(STOCK, rest);
+    return tab && symbol && isSymbol(symbol) ? { fn: tab.fn, symbol, args: [] } : null;
+  }
+  if (slug === "economy" && rest.length === 2 && rest[0] === SERIES) {
+    const id = rest[1].toUpperCase();
+    return isArg(id) ? { fn: "ECO", args: [id] } : null;
+  }
+  const page = PAGES.find((each) => each.slug === slug);
+  const tab = page && tabAt(page, rest);
+  return tab ? { fn: tab.fn, args: tab.arg ? [tab.arg] : [] } : null;
+}
+
+const tabAt = (page: Page, [slug = "", ...more]: string[]) => (more.length > 0 ? undefined : page.tabs.find((tab) => tab.slug === slug));
+
+/** The page's name for its heading and the browser's tab: "KO · Buy zone", "Markets · Sectors", "Portfolio". */
+export function pageTitle(command: Command): string {
+  const { page, tab } = placeOf(command);
+  const detail = command.args[0] !== undefined && tab.arg === undefined ? command.args[0] : tab.slug && tab.title;
+  return [command.symbol ?? page.title, detail].filter(Boolean).join(" · ");
+}

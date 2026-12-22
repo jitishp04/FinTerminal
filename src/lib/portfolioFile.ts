@@ -8,6 +8,7 @@ import { isSymbol } from "./commands";
 import { dataDir, writeData } from "./dataDir";
 import { isLocalOrigin } from "./mcp";
 import { type Cash, EMPTY_PORTFOLIO, type Holding, isCurrency, type Portfolio, type Rules } from "./portfolio";
+import type { SavedDay } from "./performance";
 import { tooMuch } from "./targets";
 import { MAX_QUOTE_SYMBOLS } from "./types";
 
@@ -79,18 +80,29 @@ export function checkPortfolio(value: unknown): Portfolio {
   return { base: value.base, holdings, cash, ...(value.rules !== undefined && { rules: checkRules(value.rules) }) };
 }
 
-/** The portfolio as last saved, or an empty one. A file that can't be read is an error: an older one would pass for today's. */
-export async function readPortfolio(): Promise<Portfolio> {
-  let names: string[];
+/** The files of the days it changed, oldest first. */
+async function dayFiles(): Promise<string[]> {
   try {
-    names = await readdir(join(dataDir(), FOLDER));
+    return (await readdir(join(dataDir(), FOLDER))).filter((name) => DAY_FILE.test(name)).sort();
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") return EMPTY_PORTFOLIO;
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return [];
     throw error;
   }
-  const newest = names.filter((name) => DAY_FILE.test(name)).sort().at(-1);
-  if (!newest) return EMPTY_PORTFOLIO;
-  const file = join(dataDir(), FOLDER, newest);
+}
+
+/** The portfolio as last saved, or an empty one. A file that can't be read is an error: an older one would pass for today's. */
+export async function readPortfolio(): Promise<Portfolio> {
+  const newest = (await dayFiles()).at(-1);
+  return newest ? readDay(newest) : EMPTY_PORTFOLIO;
+}
+
+/** The portfolio as it stood after each day it changed, oldest first. */
+export async function readSavedDays(): Promise<SavedDay[]> {
+  return Promise.all((await dayFiles()).map(async (name) => ({ date: name.slice(0, 10), portfolio: await readDay(name) })));
+}
+
+async function readDay(name: string): Promise<Portfolio> {
+  const file = join(dataDir(), FOLDER, name);
   try {
     return checkPortfolio(JSON.parse(await readFile(file, "utf8")));
   } catch (error) {

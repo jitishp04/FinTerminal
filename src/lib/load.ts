@@ -2,14 +2,16 @@
 import type { Grade } from "./allocate";
 import { ApiError } from "./api";
 import { AT_ONCE, atMost } from "./atMost";
-import { rateSymbol, unitOf } from "./portfolio";
+import { localDate, weekdayBefore } from "./changes";
 import { DCA_TYPES, gradeMonths } from "./dca";
+import { MARKETS, type Performance, performanceOf, type SavedDay } from "./performance";
+import { rateSymbol, unitOf } from "./portfolio";
 import * as fred from "./providers/fred";
 import { nasdaq100Members, sp500Members } from "./providers/indexMembers";
 import * as yahoo from "./providers/yahoo";
-import { afterJump, closesAt, weekEnds } from "./risk";
+import { closesAt, steady, weekEnds } from "./risk";
 import { benchmarkFor } from "./thesis";
-import type { IndexFailure, IndexValuation, Makeup, PriceWeeks, Thesis, Valuation } from "./types";
+import type { History, IndexFailure, IndexValuation, Makeup, PriceWeeks, Thesis, Valuation } from "./types";
 import { valueIndex } from "./valuation";
 
 /** What each symbol is made of. The ones Yahoo didn't answer for are in `failed`; one it doesn't know has no parts. */
@@ -52,8 +54,9 @@ export async function loadPriceWeeks(symbols: string[], base: string, now = new 
   const jumped: Record<string, string> = {};
   const inBase = async (symbol: string) => {
     const { currency, days: all } = await yahoo.history(symbol);
-    const { days, from } = afterJump(all);
-    if (from && from > weeks[0]) jumped[symbol] = from;
+    const { days, jumps } = steady(all);
+    const last = jumps.at(-1);
+    if (last && last > weeks[0]) jumped[symbol] = last;
     const closes = closesAt(weeks, days);
     if (!currency || currency === base) return closes;
     const unit = unitOf(currency);
@@ -74,6 +77,40 @@ export async function loadPriceWeeks(symbols: string[], base: string, now = new 
     }),
   ]);
   return { weeks, closes: Object.fromEntries(closes), market, marketInBase, failed, jumped };
+}
+
+/** How the portfolio has done since the first of the `saved` days with something in it, to the last full weekday. Undefined before there is one. */
+export async function loadPerformance(saved: SavedDay[], now = new Date()): Promise<Performance | undefined> {
+  const first = saved.findIndex(({ portfolio }) => portfolio.holdings.length + portfolio.cash.length > 0);
+  if (first < 0) return undefined;
+  const days = saved.slice(first);
+  const { base } = saved[saved.length - 1].portfolio;
+
+  const histories = new Map<string, History>();
+  const failed: string[] = [];
+  const jumped: Record<string, string> = {};
+  const load = (symbols: string[]) =>
+    atMost(AT_ONCE, [...new Set(symbols)], async (symbol) => {
+      try {
+        const history = await yahoo.history(symbol);
+        const { days: closes, jumps } = steady(history.days);
+        const jump = jumps.at(-1);
+        if (jump && jump > days[0].date) jumped[symbol] = jump;
+        histories.set(symbol, { ...history, days: closes });
+      } catch (error) {
+        if (error instanceof ApiError && error.status === 404) return;
+        console.error(error);
+        failed.push(symbol);
+      }
+    });
+
+  const holdings = days.flatMap(({ portfolio }) => portfolio.holdings);
+  await load([...holdings.map(({ symbol }) => symbol), ...MARKETS.map(({ symbol }) => symbol)]);
+  // What each trades in is known now, so which exchange rates are needed is too.
+  const quoted = [...histories.values()].flatMap(({ currency }) => (currency ? [unitOf(currency).currency] : []));
+  const currencies = [...quoted, ...holdings.flatMap(({ own }) => own?.currency ?? []), ...days.flatMap(({ portfolio }) => portfolio.cash.map(({ currency }) => currency))];
+  await load(currencies.filter((currency) => currency !== base).map((currency) => rateSymbol(currency, base)));
+  return { ...performanceOf(days, histories, weekdayBefore(localDate(now))), jumped, failed };
 }
 
 /** A symbol's weeks, its market's over the same years, and its report dates. With `before`, the weeks as they stood before that day. */

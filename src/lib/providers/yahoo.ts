@@ -1,5 +1,5 @@
 import YahooFinance from "yahoo-finance2";
-import type { ChartEventDividend, ChartMeta, ChartResultArrayQuote } from "yahoo-finance2/modules/chart";
+import type { ChartEventDividend, ChartEventSplit, ChartMeta, ChartResultArrayQuote } from "yahoo-finance2/modules/chart";
 import type { CallOrPut, OptionsResult } from "yahoo-finance2/modules/options";
 import type { Quote as YahooQuote } from "yahoo-finance2/modules/quote";
 import type { QuoteSummaryResult } from "yahoo-finance2/modules/quoteSummary-iface";
@@ -239,9 +239,9 @@ export async function history(symbol: string, before?: string): Promise<History>
         period1: new Date(0),
         interval: "1d",
         includePrePost: false,
-        events: "div",
+        events: "div|split",
       });
-      return toHistory(meta, quotes, events?.dividends ?? [], new Date());
+      return toHistory(meta, quotes, events?.dividends ?? [], new Date(), events?.splits);
     }),
   );
   if (before === undefined) return whole;
@@ -522,7 +522,7 @@ export function toProfile(symbol: string, r: QuoteSummaryResult): Profile {
 const dateOn = (time: number, timeZone: string) => new Date(wallClock(time, timeZone) * 1000).toISOString().slice(0, 10);
 
 /** Daily bars as dated closes, in the exchange's time zone. Today's is left out: it may still be trading. */
-export function toHistory(meta: ChartMeta, rows: ChartResultArrayQuote[], dividends: ChartEventDividend[], now: Date): History {
+export function toHistory(meta: ChartMeta, rows: ChartResultArrayQuote[], dividends: ChartEventDividend[], now: Date, splits: ChartEventSplit[] = []): History {
   const day = (time: number) => dateOn(time, meta.exchangeTimezoneName);
   const today = day(seconds(now));
   return {
@@ -537,5 +537,6 @@ export function toHistory(meta: ChartMeta, rows: ChartResultArrayQuote[], divide
       const exDate = day(seconds(date));
       return exDate < today ? [{ date: exDate, amount }] : [];
     }),
+    ...(splits.length > 0 && { splits: splits.map(({ date, numerator, denominator }) => ({ date: day(seconds(date)), ratio: numerator / denominator })) }),
   };
 }

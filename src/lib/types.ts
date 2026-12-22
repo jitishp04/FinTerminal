@@ -422,7 +422,7 @@ export interface PriceWeeks {
   marketInBase: (number | null)[];
   /** The symbols Yahoo didn't answer for. */
   failed: string[];
-  /** By symbol, the day its prices count from, where the ones before it can't be right. */
+  /** By symbol, the last day its price jumped so far that it can't be right. It counts as no move. */
   jumped: Record<string, string>;
 }
 
@@ -442,6 +442,8 @@ export interface History {
   days: DailyClose[];
   /** Oldest first, on the same days. */
   dividends: Dividend[];
+  /** Oldest first. 10 for ten new shares for each old one. The closes are as if every split had always been made. */
+  splits?: { date: string; ratio: number }[];
 }
 
 export interface WeeklyClose {

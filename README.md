@@ -91,7 +91,7 @@ Type anywhere to search, then press Enter to open the result in the focused pane
 | `<SYM> THS` | Thesis check: weekly candles with the 40-week line, Bollinger Bands, relative strength, RSI and buy signals, with a summary table and Market mood |
 | `<SYM> OMON` | Options chain: calls and puts by strike for one expiration, around the price |
 | `W` | Your watchlist |
-| `PORT` | Your portfolio: import your broker's file or type in what you own, and see each holding's value, weight and today's change in one currency, live. With what you paid, it shows your gains too, split into what the share did and what the exchange rate did |
+| `PORT` | Your portfolio: import your broker's file or type in what you own, and see each holding's value, weight and today's change in one currency, live. With what you paid, it shows your gains too, split into what the share did and what the exchange rate did. **Exposure** splits it by sector, currency and country, counting a fund in every sector it holds |
 | `BRIEF` | Your daily brief, from `npm run brief` on this PC: the latest, or an earlier day, with `THS` and `DCA` beside each symbol. A brief written in the cloud is in the Claude app instead |
 | `WEI` | World indices |
 | `SECT` | Sector heatmap |

@@ -1,6 +1,6 @@
 // Finds the Yahoo symbol for each position in a broker's file. Server code only.
 import { ApiError } from "./api";
-import { atMost } from "./atMost";
+import { AT_ONCE, atMost } from "./atMost";
 import { isSymbol } from "./commands";
 import { isCurrency, rateFor, unitOf } from "./portfolio";
 import { doubt, type ImportRow, type Listing } from "./portfolioImport";
@@ -37,9 +37,6 @@ function toListing({ symbol, name, exchange, currency, price }: Quote, rates: Re
   const rate = rateFor(currency, into, rates);
   return [{ symbol, name, exchange, currency, ...(rate !== undefined && { price: price * rate }) }];
 }
-
-/** How many ISINs are looked up at once. */
-const AT_ONCE = 4;
 
 /**
  * A listing for each row, in their order. The ticker on its exchange comes first, then what Yahoo finds for the ISIN,

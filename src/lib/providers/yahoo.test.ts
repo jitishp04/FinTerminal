@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { clearCache } from "../cache";
-import { chart, earningsDates, history, isinSymbols, memberEarnings, movers, news, options, profile, quote, screen, sessionStart, weekly } from "./yahoo";
+import { chart, earningsDates, history, isinSymbols, makeup, memberEarnings, movers, news, options, profile, quote, screen, sessionStart, weekly } from "./yahoo";
 
 const yahoo = vi.hoisted(() => ({ quote: vi.fn(), chart: vi.fn(), quoteSummary: vi.fn(), screener: vi.fn(), options: vi.fn(), search: vi.fn() }));
 
@@ -58,6 +58,28 @@ describe("isinSymbols", () => {
     yahoo.search.mockResolvedValue({ quotes: [{ symbol: "KO" }, { name: "Coca-Cola, a company page" }, { symbol: "CCC3.DE" }] });
     expect(await isinSymbols("US1912161007")).toEqual(["KO", "CCC3.DE"]);
     expect(yahoo.search).toHaveBeenCalledWith("US1912161007", expect.objectContaining({ newsCount: 0 }), { validateResult: false });
+  });
+});
+
+describe("makeup", () => {
+  it("gives a company its sector and country", async () => {
+    yahoo.quoteSummary.mockResolvedValue({ price: { quoteType: "EQUITY" }, assetProfile: { sector: "Technology", country: "United States" } });
+    expect(await makeup("AAPL")).toEqual({ symbol: "AAPL", fund: false, country: "United States", parts: { Technology: 1 } });
+  });
+
+  it("spreads a fund over its shares' sectors, its bonds and its cash", async () => {
+    yahoo.quoteSummary.mockResolvedValue({
+      price: { quoteType: "ETF" },
+      topHoldings: { stockPosition: 0.6, bondPosition: 0.3, cashPosition: 0.1, sectorWeightings: [{ realestate: 0.25 }, { technology: 0.75 }, { energy: 0 }] },
+    });
+    expect(await makeup("MIX")).toEqual({ symbol: "MIX", fund: true, parts: { "Real Estate": 0.15, Technology: expect.closeTo(0.45), Bonds: 0.3, Cash: 0.1 } });
+  });
+
+  it("has no parts for a gold fund, or for a listing Yahoo says nothing about", async () => {
+    yahoo.quoteSummary.mockResolvedValueOnce({ price: { quoteType: "ETF" }, topHoldings: { stockPosition: 0, bondPosition: 0, cashPosition: 0, sectorWeightings: [] } });
+    expect(await makeup("GLD")).toEqual({ symbol: "GLD", fund: true, parts: {} });
+    yahoo.quoteSummary.mockResolvedValueOnce({ price: { quoteType: "EQUITY" } });
+    expect(await makeup("ODD.ST")).toEqual({ symbol: "ODD.ST", fund: false, parts: {} });
   });
 });
 

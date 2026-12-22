@@ -215,6 +215,8 @@ describe("editing", () => {
   it("changes a holding in its place, its symbol too", () => {
     const edited = putHolding(held, { symbol: "KO", shares: "12", cost: "", paid: "" }, "KO");
     expect(edited.ok && edited.portfolio.holdings).toEqual([{ symbol: "KO", shares: 12 }, { symbol: "PEP", shares: 5 }]);
+    const targeted = putHolding({ ...held, holdings: held.holdings.map((each) => ({ ...each, target: 0.1 })) }, { symbol: "KOF", shares: "12", cost: "", paid: "" }, "KO");
+    expect(targeted.ok && targeted.portfolio.holdings[0]).toEqual({ symbol: "KOF", shares: 12, target: 0.1 });
     const renamed = putHolding(held, { symbol: "KOF", shares: "12", cost: "", paid: "" }, "KO");
     expect(renamed.ok && renamed.portfolio.holdings.map(({ symbol }) => symbol)).toEqual(["KOF", "PEP"]);
   });

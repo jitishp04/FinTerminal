@@ -7,7 +7,8 @@ import { localDate } from "./changes";
 import { isSymbol } from "./commands";
 import { dataDir, writeData } from "./dataDir";
 import { isLocalOrigin } from "./mcp";
-import { type Cash, EMPTY_PORTFOLIO, type Holding, isCurrency, type Portfolio } from "./portfolio";
+import { type Cash, EMPTY_PORTFOLIO, type Holding, isCurrency, type Portfolio, type Rules } from "./portfolio";
+import { tooMuch } from "./targets";
 import { MAX_QUOTE_SYMBOLS } from "./types";
 
 const FOLDER = "portfolio";
@@ -15,6 +16,7 @@ const DAY_FILE = /^\d{4}-\d{2}-\d{2}\.json$/;
 
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
 const isAmount = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value) && value > 0;
+const isShare = (value: unknown): value is number => typeof value === "number" && value >= 0 && value <= 1;
 const bad = (message: string) => new ApiError(400, message);
 
 function checkHolding(value: unknown): Holding {
@@ -32,6 +34,7 @@ function checkHolding(value: unknown): Holding {
   if (own !== undefined && !(isObject(own) && isAmount(own.price) && typeof own.currency === "string" && isCurrency(own.currency) && typeof own.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(own.date))) {
     throw bad(`${symbol}'s own price must be a price above 0, a currency and a date, or left out.`);
   }
+  if (value.target !== undefined && !isShare(value.target)) throw bad(`${symbol}'s target must be from 0 to 1, or left out: 0.1 is 10%.`);
   return {
     symbol,
     shares: value.shares,
@@ -39,7 +42,17 @@ function checkHolding(value: unknown): Holding {
     ...(paid !== undefined && { paid: { currency: paid.currency as string, cost: paid.cost as number } }),
     ...(isin !== undefined && { isin }),
     ...(own !== undefined && { own: { ...(typeof own.name === "string" && { name: own.name }), price: own.price as number, currency: own.currency as string, date: own.date as string } }),
+    ...(value.target !== undefined && { target: value.target }),
   };
+}
+
+function checkRules(value: unknown): Rules {
+  const limits = (given: unknown, isName: (name: string) => boolean) => {
+    if (!isObject(given) || !Object.entries(given).every(([name, limit]) => isName(name) && isShare(limit))) throw bad('Limits must be from 0 to 1 by name, e.g. { "Technology": 0.35 }.');
+    return given as Record<string, number>;
+  };
+  if (!isObject(value) || !isShare(value.margin)) throw bad('The rules must be { "margin": 0.02, "sectors": {}, "currencies": {} }.');
+  return { margin: value.margin, sectors: limits(value.sectors, (name) => /^[A-Za-z ]{1,40}$/.test(name)), currencies: limits(value.currencies, isCurrency) };
 }
 
 function checkCash(value: unknown): Cash {
@@ -61,7 +74,9 @@ export function checkPortfolio(value: unknown): Portfolio {
   const twice = repeated(holdings.map(({ symbol }) => symbol)) ?? repeated(cash.map(({ currency }) => currency));
   if (twice) throw bad(`${twice} is in the portfolio twice.`);
   if (holdings.length > MAX_QUOTE_SYMBOLS) throw bad(`A portfolio holds at most ${MAX_QUOTE_SYMBOLS} symbols.`);
-  return { base: value.base, holdings, cash };
+  const over = tooMuch(holdings);
+  if (over) throw bad(over);
+  return { base: value.base, holdings, cash, ...(value.rules !== undefined && { rules: checkRules(value.rules) }) };
 }
 
 /** The portfolio as last saved, or an empty one. A file that can't be read is an error: an older one would pass for today's. */

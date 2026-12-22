@@ -150,8 +150,10 @@ export function planImport(portfolio: Portfolio, file: ImportFile, choices: Read
   const changes = file.rows.flatMap((row): ImportChange[] => {
     const choice = choices.get(row.isin);
     if (!choice) return [];
-    const holding = holdingFor(row, choice, file.currency, date);
-    const before = heldAs(portfolio.holdings, row.isin, holding.symbol);
+    const read = holdingFor(row, choice, file.currency, date);
+    const before = heldAs(portfolio.holdings, row.isin, read.symbol);
+    // Your target isn't in the file, so it stays.
+    const holding = before?.target === undefined ? read : { ...read, target: before.target };
     return [{ row, holding, ...(before && { before }), kind: !before ? "new" : sameHolding(before, holding) ? "same" : "changed" }];
   });
   const bySymbol = new Map<string, ImportRow>();

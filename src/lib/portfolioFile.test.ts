@@ -92,6 +92,17 @@ describe("checkPortfolio", () => {
     for (const [value, message] of wrong) expect(() => checkPortfolio(value), message).toThrow(message);
   });
 
+  it("keeps targets and limits, and refuses ones that can't be", () => {
+    const aim = (...targets: unknown[]) => ({ ...EMPTY, holdings: targets.map((target, i) => ({ symbol: `A${i}`, shares: 1, target })) });
+    const rules = { margin: 0.02, sectors: { Technology: 0.35 }, currencies: { USD: 0.6 } };
+    expect(checkPortfolio({ ...aim(0.7, 0.3, 0), rules })).toEqual({ ...aim(0.7, 0.3, 0), rules });
+    expect(() => checkPortfolio(aim(0.7, 0.31))).toThrow("Your targets add up to 101%. They can be at most 100%.");
+    for (const target of [-0.1, 1.1, "10%", null]) expect(() => checkPortfolio(aim(target))).toThrow("A0's target must be from 0 to 1");
+    for (const wrong of [{}, { ...rules, margin: 2 }, { ...rules, sectors: { Technology: 35 } }, { ...rules, sectors: { "<b>": 0.1 } }, { ...rules, currencies: { dollars: 0.1 } }, { margin: 0.02, sectors: {} }]) {
+      expect(() => checkPortfolio({ ...EMPTY, rules: wrong })).toThrow(/^(The rules|Limits) must be/);
+    }
+  });
+
   it("keeps only what a portfolio has", () => {
     expect(checkPortfolio({ ...EMPTY, note: "x", holdings: [{ symbol: "ko", shares: 1, account: "123" }] })).toEqual({ ...EMPTY, holdings: [{ symbol: "KO", shares: 1 }] });
   });

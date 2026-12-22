@@ -124,6 +124,15 @@ describe("planImport", () => {
     expect(plan(before, { keepGone: true }).portfolio.holdings).toEqual([{ symbol: "PEP", shares: 3 }, ...IMPORTED]);
   });
 
+  it("keeps your targets and limits, which aren't in the file", () => {
+    const rules = { margin: 0.01, sectors: { Energy: 0.1 }, currencies: {} };
+    const before: Portfolio = { base: "SEK", holdings: [{ ...IMPORTED[0], target: 0.4 }, { symbol: "VOLV-B.ST", shares: 1, target: 0.2 }], cash, rules };
+    const { changes, portfolio } = plan(before);
+    expect(changes.map(({ kind }) => kind)).toEqual(["same", "changed", "new"]);
+    expect(portfolio.holdings.map(({ target }) => target)).toEqual([0.4, 0.2, undefined]);
+    expect(portfolio.rules).toEqual(rules);
+  });
+
   it("knows a holding by its ISIN, so another choice of symbol replaces it", () => {
     const { changes, gone, portfolio } = plan({ base: "SEK", holdings: IMPORTED, cash }, { choices: new Map(CHOICES).set("SE0000115446", listing("VOLVF", "USD", 345)) });
     expect(changes[1].kind).toBe("changed");

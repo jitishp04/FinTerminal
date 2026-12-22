@@ -15,6 +15,18 @@ export interface Holding {
   isin?: string;
   /** The price you gave for one Yahoo has none for, and the day you gave it. A price from Yahoo comes before it. */
   own?: { name?: string; price: number; currency: string; date: string };
+  /** The share of the portfolio you want it to be: 0.1 is 10%. */
+  target?: number;
+}
+
+/** What you'll allow, as shares of the portfolio: 0.35 is 35%. */
+export interface Rules {
+  /** How far from its target a holding may be before it's marked. */
+  margin: number;
+  /** The most a sector may be, by Yahoo's name for it. */
+  sectors: Record<string, number>;
+  /** The most may trade in a currency. */
+  currencies: Record<string, number>;
 }
 
 export interface Cash {
@@ -30,6 +42,7 @@ export interface Portfolio {
   holdings: Holding[];
   /** Each currency once. */
   cash: Cash[];
+  rules?: Rules;
 }
 
 export const EMPTY_PORTFOLIO: Portfolio = { base: "SEK", holdings: [], cash: [] };
@@ -237,7 +250,7 @@ export function putHolding(portfolio: Portfolio, typed: { symbol: string; shares
   const price = typed.price.trim() ? readAmount(typed.price, "the price") : undefined;
   if (price && !price.ok) return price;
   const own = price && (old?.own?.price === price.value ? old.own : { ...old?.own, price: price.value, currency: old?.own?.currency ?? portfolio.base, date: today });
-  const holding: Holding = { symbol, shares: shares.value, ...(cost && { cost: cost.value }), ...(paid && { paid }), ...(old?.isin && { isin: old.isin }), ...(own && { own }) };
+  const holding: Holding = { symbol, shares: shares.value, ...(cost && { cost: cost.value }), ...(paid && { paid }), ...(old?.isin && { isin: old.isin }), ...(own && { own }), ...(old?.target !== undefined && { target: old.target }) };
   return { ok: true, portfolio: { ...portfolio, holdings: put(holdings, holding, holdings.findIndex((each) => each.symbol === editing)) } };
 }
 

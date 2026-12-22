@@ -9,6 +9,15 @@ import { useProfile } from "./useProfile";
 
 /** DES: what the company or fund is, and its key stats. */
 export function CompanyOverview({ symbol }: { symbol: string }) {
+  return (
+    <div className="flex flex-col gap-2">
+      <QuoteLine symbol={symbol} />
+      <About symbol={symbol} />
+    </div>
+  );
+}
+
+export function About({ symbol }: { symbol: string }) {
   const profile = useProfile(symbol);
 
   if (profile.isPending) return <p className="text-muted">Loading overview…</p>;
@@ -28,7 +37,6 @@ export function CompanyOverview({ symbol }: { symbol: string }) {
 
   return (
     <div className="@container flex flex-col gap-2">
-      <QuoteLine symbol={symbol} />
       <p className="text-muted">
         {facts.join(" · ")}
         {site && (

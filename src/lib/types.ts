@@ -128,6 +128,15 @@ export interface News {
   notes: string[];
 }
 
+/** When a company reports next. */
+export interface NextReport {
+  symbol: string;
+  /** Epoch seconds. */
+  time: number;
+  /** Yahoo's guess, rather than the company's date. */
+  estimate: boolean;
+}
+
 /** One common-stock transaction from a Form 4. */
 export interface InsiderTrade {
   /** As filed, usually last name first. A joint filing's owners are joined with "and". */

@@ -33,9 +33,8 @@ function ruleFor(week: ThesisWeek | undefined): string | undefined {
   return rules.length > 0 ? rules.join(" ") : undefined;
 }
 
-/** THS: the weekly trend, strength against the market, Bollinger Bands, RSI and buy signals. */
-export function ThesisCheck({ symbol }: { symbol: string }) {
-  const [hovered, setHovered] = useState<number>();
+/** A symbol's weeks, and what the indicators say about each. */
+export function useThesis(symbol: string) {
   const thesis = useQuery({
     queryKey: ["thesis", symbol],
     queryFn: () => fetchApi<Thesis>(`/api/thesis?symbol=${encodeURIComponent(symbol)}`),
@@ -43,13 +42,20 @@ export function ThesisCheck({ symbol }: { symbol: string }) {
     // Fresh until the next poll, so switching windows doesn't refetch it.
     staleTime: REFRESH,
   });
+  const weeks = useMemo(() => (thesis.data ? readWeeks(thesis.data) : []), [thesis.data]);
+  return { thesis, weeks };
+}
+
+/** THS: the weekly trend, strength against the market, Bollinger Bands, RSI and buy signals. */
+export function ThesisCheck({ symbol }: { symbol: string }) {
+  const [hovered, setHovered] = useState<number>();
+  const { thesis, weeks } = useThesis(symbol);
   const mood = useQuery({
     queryKey: ["mood"],
     queryFn: () => fetchApi<Mood>("/api/mood"),
     refetchInterval: pollEvery(MOOD_REFRESH),
     staleTime: MOOD_REFRESH,
   });
-  const weeks = useMemo(() => (thesis.data ? readWeeks(thesis.data) : []), [thesis.data]);
   const rule = ruleFor(weeks.find((week) => week.bar.time === hovered));
 
   return (

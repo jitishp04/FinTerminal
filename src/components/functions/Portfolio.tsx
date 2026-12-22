@@ -1,15 +1,14 @@
 "use client";
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { localDate } from "@/lib/changes";
 import { type Command, tickerCommand } from "@/lib/commands";
-import { fetchApi } from "@/lib/fetchApi";
-import { formatChange, formatFraction, formatInteger, formatPercent, formatPrice } from "@/lib/format";
+import { formatFraction, formatInteger, formatPercent, formatPrice } from "@/lib/format";
 import { PORTFOLIO_TABS } from "@/lib/pages";
-import { BASES, type Edited, type Gain, type Portfolio as Positions, putCash, putHolding, rateSymbols, removeCash, removeHolding, type ValuedPortfolio, valuePortfolio, type Worth } from "@/lib/portfolio";
+import { BASES, type Edited, type Gain, type Portfolio as Positions, putCash, putHolding, removeCash, removeHolding, type ValuedPortfolio, type Worth } from "@/lib/portfolio";
 import type { TypedRules } from "@/lib/targets";
 import { CommandLink } from "../PageLink";
+import { Move, toneOf } from "./Move";
 import { PortfolioExposure } from "./PortfolioExposure";
 import { ImportButton, type PickedFile, PortfolioImport } from "./PortfolioImport";
 import { BUTTON, FIELD, formatShares, holdingLabel } from "./portfolioLook";
@@ -17,22 +16,11 @@ import { PortfolioMoney } from "./PortfolioMoney";
 import { PortfolioReturn } from "./PortfolioReturn";
 import { PortfolioRisk } from "./PortfolioRisk";
 import { PortfolioTargets } from "./PortfolioTargets";
-import { QUOTE_TABLE, QuotesError, useQuotes } from "./quotes";
+import { QUOTE_TABLE, QuotesError } from "./quotes";
+import { usePortfolio, useValued } from "./usePortfolio";
 
-const PORTFOLIO = ["portfolio"];
 const NEW_HOLDING = { symbol: "", shares: "", cost: "", paid: "", price: "" };
 const NEW_CASH = { currency: "", amount: "" };
-
-/** The portfolio the server keeps, shared by every PORT panel. A change shows once it's saved. */
-function usePortfolio() {
-  const queryClient = useQueryClient();
-  const { data, error } = useQuery({ queryKey: PORTFOLIO, queryFn: () => fetchApi<Positions>("/api/portfolio") });
-  const save = useMutation({
-    mutationFn: (portfolio: Positions) => fetchApi<Positions>("/api/portfolio", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify(portfolio) }),
-    onSuccess: (saved) => queryClient.setQueryData(PORTFOLIO, saved),
-  });
-  return { portfolio: data, error, save };
-}
 
 /** What you own, valued in one currency on live prices. `view` is the tab: "RISK", or none for the holdings. */
 export function Portfolio({ view, onOpen }: { view?: string; onOpen: (command: Command) => void }) {
@@ -60,13 +48,7 @@ function PortfolioPanel({ view, portfolio, save, onOpen }: PanelProps & { view?:
   const { base } = portfolio;
   const [typedRules, setTypedRules] = useState<TypedRules | null>(null);
   const [money, setMoney] = useState("");
-  const symbols = portfolio.holdings.map(({ symbol }) => symbol);
-  const prices = useQuotes(symbols);
-  const pairs = rateSymbols(portfolio, prices.quotes);
-  const rates = useQuotes(pairs);
-  // With nothing to ask for, there's nothing to wait for.
-  const loading = (symbols.length > 0 && prices.loading) || (pairs.length > 0 && rates.loading);
-  const valued = valuePortfolio(portfolio, prices.quotes, rates.quotes, new Date(Math.max(prices.updatedAt, rates.updatedAt)));
+  const { valued, loading, error, hasData } = useValued(portfolio);
   const leftOut = [...valued.holdings.map(({ symbol, missing }) => ({ name: symbol, missing })), ...valued.cash.map(({ currency, missing }) => ({ name: `${currency} cash`, missing }))].filter(({ missing }) => missing);
   const empty = valued.holdings.length === 0 && valued.cash.length === 0;
   const names = new Map(valued.holdings.map(({ symbol, quote, own }) => [symbol, holdingLabel(symbol, quote?.name ?? own?.name)]));
@@ -101,7 +83,7 @@ function PortfolioPanel({ view, portfolio, save, onOpen }: PanelProps & { view?:
       </div>
       {!loading && valued.gain && <GainParts {...valued.gain} />}
 
-      <QuotesError error={prices.error ?? rates.error} hasData={prices.hasData} />
+      <QuotesError error={error} hasData={hasData} />
       {!loading && leftOut.length > 0 && (
         <p role="status" className="text-warn">
           Not in the total: {leftOut.map(({ name, missing }) => `${name} (${missing})`).join(", ")}.
@@ -411,18 +393,6 @@ function Holdings({ portfolio, valued, loading, save, label, onOpen }: HoldingsP
 
 /** "KO (in SEK), PEP (in USD and SEK)": the holdings missing an average cost, and in which currencies. */
 const costsNeeded = (holdings: { symbol: string; needs?: string }[]) => holdings.map(({ symbol, needs }) => `${symbol} (in ${needs})`).join(", ");
-
-const toneOf = (amount: number) => (amount > 0 ? "text-up" : amount < 0 ? "text-down" : "text-muted");
-
-function Move({ amount }: { amount: number }) {
-  const rounded = Math.round(amount);
-  return (
-    <span className={toneOf(rounded)}>
-      {rounded > 0 ? "▲ " : rounded < 0 ? "▼ " : ""}
-      {formatChange(rounded, 0)}
-    </span>
-  );
-}
 
 /** The Value, Weight and Today cells of a row. */
 function WorthCells({ worth: { value, weight, today, missing }, loading }: { worth: Worth; loading: boolean }) {

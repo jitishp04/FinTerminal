@@ -197,6 +197,42 @@ function moodRow(mood: Mood | undefined): SummaryRow {
   return { label, value: `${mood.score.toFixed(0)} ${name}${count}`, title: `${scores}.${notes}`, ...(tone && { tone }) };
 }
 
+/** A line of a stock's "In short": a verdict, and why. */
+export interface ShortLine extends SummaryRow {
+  why: string;
+}
+
+/** The latest week's trend and strength against the market, in the table's words, each with why. The market itself has only a trend. */
+export function trendLines(symbol: string, thesis: Thesis, read: ThesisWeek[]): ShortLine[] {
+  const { weeks, benchmark } = thesis;
+  const last = read.length - 1;
+  const latest = read[last];
+  const { trend, rising, strength } = latest;
+  const side = (value: number) => (Math.round(value) === 0 ? "Level with" : `${Math.abs(value).toFixed(0)}% ${value > 0 ? "above" : "below"}`);
+  const line: ShortLine = {
+    ...trendRow(latest),
+    why:
+      trend === undefined || rising === undefined
+        ? `It takes ${TREND_WEEKS + SLOPE_WEEKS} weeks of prices.`
+        : `${side(gain(latest.bar.close, trend)!)} its 40-week average, which is ${rising ? "rising" : "falling"}.`,
+  };
+  if (symbol === benchmark.symbol) return [line];
+
+  const market = closesOn(weeks, benchmark.weeks);
+  const [yearReturn, marketReturn] = [gain(latest.bar.close, weeks[last - STRENGTH_WEEKS]?.close), gain(market[last], market[last - STRENGTH_WEEKS])];
+  return [
+    line,
+    {
+      ...strengthRow(latest),
+      label: "Against the market",
+      why:
+        strength === undefined
+          ? "It takes a year of prices."
+          : `${side(strength)} its 52-week average against the ${benchmark.name}. Over 12 months it's ${percent(yearReturn)}, the ${benchmark.name} ${percent(marketReturn)}.`,
+    },
+  ];
+}
+
 /** The indicator's table, for the latest week of `read`. */
 export function summaryRows(thesis: Thesis, read: ThesisWeek[], mood: Mood | undefined): SummaryRow[] {
   const { weeks, benchmark } = thesis;

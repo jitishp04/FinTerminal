@@ -100,8 +100,8 @@ describe("commandTitle", () => {
 });
 
 describe("tickerCommand", () => {
-  it("opens a clicked ticker's thesis check, which parses back to the same command", () => {
-    expect(tickerCommand("AAPL")).toEqual({ fn: "THS", symbol: "AAPL", args: [] });
+  it("opens a clicked ticker's page, which parses back to the same command", () => {
+    expect(tickerCommand("AAPL")).toEqual({ fn: "GP", symbol: "AAPL", args: [] });
     for (const symbol of ["AAPL", "BRK-B", "^GSPC", "EURUSD=X", "BTC-USD"]) {
       expect(ok(formatCommand(tickerCommand(symbol)))).toEqual(tickerCommand(symbol));
     }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { benchmarkFor, dipped, readWeeks, summaryRows, toWeeks } from "./thesis";
+import { benchmarkFor, dipped, readWeeks, summaryRows, toWeeks, trendLines } from "./thesis";
 import type { Bar, Mood, Thesis } from "./types";
 
 const DAY = 86_400;
@@ -454,5 +454,50 @@ describe("summaryRows", () => {
     it("says n/a with no reports", () => {
       expect(rows(thesis(weeksOf(closes), flat))["Earnings weeks vs mkt"].value).toBe("n/a");
     });
+  });
+});
+
+describe("trendLines", () => {
+  const lines = (weeks: Bar[], market?: Thesis["benchmark"]["weeks"], symbol = "TEST") => {
+    const subject = thesis(weeks, market);
+    return trendLines(symbol, subject, readWeeks(subject));
+  };
+
+  it.each([
+    ["an uptrend", weeksOf(climb(60))],
+    ["a downtrend", weeksOf(climb(60).reverse())],
+    ["a mixed one", [...falling, bar(60, 103)]],
+    ["too little history", weeksOf(climb(30))],
+  ])("gives %s in the table's words", (_, weeks) => {
+    const subject = thesis(weeks);
+    const table = summaryRows(subject, readWeeks(subject), undefined);
+    const [trend, strength] = lines(weeks);
+    expect(trend).toMatchObject(table.find(({ label }) => label === "Trend")!);
+    const { value, tone } = table.find(({ label }) => label === "Rel. strength")!;
+    expect([strength.value, strength.tone]).toEqual([value, tone]);
+  });
+
+  it("says why", () => {
+    const closes = [...Array(61).fill(100), 130];
+    const market = closes.map((_, i) => ({ time: MONDAY + i * WEEK, close: i === 61 ? 110 : 100 }));
+    const [trend, strength] = lines(weeksOf(closes), market);
+    expect(trend.why).toBe("29% above its 40-week average, which is rising.");
+    expect(strength.why).toBe("18% above its 52-week average against the S&P. Over 12 months it's +30%, the S&P +10%.");
+  });
+
+  it("doesn't call less than half a percent above or below", () => {
+    const [trend, strength] = lines(weeksOf([...Array(61).fill(100), 100.2]));
+    expect(trend.why).toMatch(/^Level with its 40-week average/);
+    expect(strength.why).toMatch(/^Level with its 52-week average against the S&P\./);
+  });
+
+  it("says what it waits for", () => {
+    const [trend, strength] = lines(weeksOf(climb(30)));
+    expect(trend.why).toBe("It takes 44 weeks of prices.");
+    expect(strength.why).toBe("It takes a year of prices.");
+  });
+
+  it("doesn't set the market against itself", () => {
+    expect(lines(weeksOf(climb(60)), undefined, "^GSPC").map(({ label }) => label)).toEqual(["Trend"]);
   });
 });

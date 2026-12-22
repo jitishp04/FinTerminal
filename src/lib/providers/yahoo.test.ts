@@ -593,6 +593,17 @@ describe("profile", () => {
     });
   });
 
+  it("takes a mutual fund, whose brokers Yahoo names in a way the library's schema rejects", async () => {
+    yahoo.quoteSummary.mockResolvedValue({ price: { symbol: "VFIAX", quoteType: "MUTUALFUND" }, fundProfile: { brokerages: ["A broker"] } });
+    expect(await profile("VFIAX")).toMatchObject({ type: "MUTUALFUND" });
+    expect(yahoo.quoteSummary).toHaveBeenLastCalledWith("VFIAX", expect.anything(), { validateResult: false });
+  });
+
+  it("has no P/E where Yahoo writes that as Infinity", async () => {
+    yahoo.quoteSummary.mockResolvedValue({ price: { symbol: "NONE" }, summaryDetail: { trailingPE: "Infinity", forwardPE: 12 } });
+    expect(await profile("NONE")).toMatchObject({ peRatio: undefined, forwardPE: 12 });
+  });
+
   it("answers an unknown symbol with a 404", async () => {
     yahoo.quoteSummary.mockRejectedValue(new Error("Quote not found for symbol: ZZZZ"));
     await expect(profile("ZZZZ")).rejects.toMatchObject({ status: 404 });

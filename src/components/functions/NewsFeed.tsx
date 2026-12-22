@@ -5,7 +5,7 @@ import { useState } from "react";
 import { fetchApi, pollEvery } from "@/lib/fetchApi";
 import { formatUpdated } from "@/lib/format";
 import { TOPICS, type Topic } from "@/lib/news";
-import type { News } from "@/lib/types";
+import type { News, NewsItem } from "@/lib/types";
 import { QuoteLine } from "./QuoteLine";
 import { SourceError } from "./SourceError";
 import { Toggle } from "./Toggle";
@@ -13,10 +13,9 @@ import { Toggle } from "./Toggle";
 // The server holds each feed for 4 minutes.
 const REFRESH = 5 * 60_000;
 
-/** N: headlines on a topic, or about one symbol, newest first. Each opens its article in a new tab. */
-export function NewsFeed({ symbol }: { symbol?: string }) {
-  const [topic, setTopic] = useState<Topic>("markets");
-  const news = useQuery({
+/** Headlines on a topic, or about one symbol. */
+export function useNews({ symbol, topic }: { symbol?: string; topic?: Topic }) {
+  return useQuery({
     queryKey: ["news", symbol ?? topic],
     queryFn: () =>
       fetchApi<News>(symbol ? `/api/news?symbol=${encodeURIComponent(symbol)}` : `/api/news?topic=${topic}`),
@@ -24,6 +23,12 @@ export function NewsFeed({ symbol }: { symbol?: string }) {
     // Fresh until the next poll, so switching windows doesn't refetch it.
     staleTime: REFRESH,
   });
+}
+
+/** N: headlines on a topic, or about one symbol, newest first. Each opens its article in a new tab. */
+export function NewsFeed({ symbol }: { symbol?: string }) {
+  const [topic, setTopic] = useState<Topic>("markets");
+  const news = useNews({ symbol, topic });
 
   return (
     <div className="flex h-full flex-col gap-1.5">
@@ -50,7 +55,6 @@ export function NewsFeed({ symbol }: { symbol?: string }) {
 }
 
 function Headlines({ news: { items, notes }, empty }: { news: News; empty: string }) {
-  const now = new Date();
   return (
     <>
       {notes.map((note) => (
@@ -67,18 +71,8 @@ function Headlines({ news: { items, notes }, empty }: { news: News; empty: strin
       ) : (
         // Keeps a usable height in a short panel, which then scrolls to it.
         <ul className="min-h-40 flex-1 overflow-auto">
-          {items.map(({ title, url, time, source, summary }) => (
-            <li key={url} className="border-b border-border py-1 last:border-b-0">
-              <a href={url} target="_blank" rel="noreferrer" className="block hover:underline">
-                {title}
-              </a>
-              <p className="flex gap-2 text-xs text-muted">
-                <span className="shrink-0">
-                  {source} · {formatUpdated(time, now)}
-                </span>
-                {summary && <span className="min-w-0 truncate">{summary}</span>}
-              </p>
-            </li>
+          {items.map((item) => (
+            <Headline key={item.url} item={item} />
           ))}
         </ul>
       )}
@@ -87,5 +81,21 @@ function Headlines({ news: { items, notes }, empty }: { news: News; empty: strin
         article in a new tab.
       </p>
     </>
+  );
+}
+
+export function Headline({ item: { title, url, time, source, summary } }: { item: NewsItem }) {
+  return (
+    <li className="border-b border-border py-1 last:border-b-0">
+      <a href={url} target="_blank" rel="noreferrer" className="block hover:underline">
+        {title}
+      </a>
+      <p className="flex gap-2 text-xs text-muted">
+        <span className="shrink-0">
+          {source} · {formatUpdated(time, new Date())}
+        </span>
+        {summary && <span className="min-w-0 truncate">{summary}</span>}
+      </p>
+    </li>
   );
 }

@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { type ReactNode, useMemo, useState } from "react";
 import {
   backtest,
+  comparedSince,
   DCA_TYPES,
   GRADE_AFTER,
   gradeMonths,
@@ -37,15 +38,19 @@ const money = (value: number) => formatPrice(value, 2);
 const monthName = new Intl.DateTimeFormat("en-US", { month: "short", year: "numeric", timeZone: "UTC" });
 const dayName = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
 
-/** DCA: this month's buy zone, a multiple of your normal amount, and how following the zones did against plain monthly DCA. */
-export function DcaOptimizer({ symbol }: { symbol: string }) {
-  const history = useQuery({
+/** Every daily close of a symbol. */
+export const useHistory = (symbol: string) =>
+  useQuery({
     queryKey: ["history", symbol],
     queryFn: () => fetchApi<History>(`/api/history?symbol=${encodeURIComponent(symbol)}`),
     // Asked again only after a failure.
     refetchInterval: pollEvery(false),
     staleTime: FRESH,
   });
+
+/** DCA: this month's buy zone, a multiple of your normal amount, and how following the zones did against plain monthly DCA. */
+export function DcaOptimizer({ symbol }: { symbol: string }) {
+  const history = useHistory(symbol);
 
   let body: ReactNode;
   if (history.isPending) {
@@ -98,7 +103,7 @@ function Optimizer({ history }: { history: History }) {
     [history, verdicts, baseline, withDividends],
   );
   const latest = verdicts[verdicts.length - 1];
-  const since = verdicts.find((verdict) => verdict.premium !== undefined)?.month.slice(0, 4);
+  const since = comparedSince(verdicts);
   const pointed = verdicts.find((verdict) => verdict.month === hovered);
 
   return (

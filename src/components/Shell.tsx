@@ -1,18 +1,27 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef } from "react";
 import { type Command, formatCommand } from "@/lib/commands";
 import type { LayoutId } from "@/lib/layouts";
 import { commandAt, pageTitle, pathOf, placeOf } from "@/lib/pages";
 import { FunctionView } from "./FunctionView";
+import { NamedAbove } from "./functions/QuoteLine";
 import { Menu } from "./Menu";
 import { go, useScroll } from "./navigate";
-import { CommandLink, PageLink } from "./PageLink";
+import { PageLink } from "./PageLink";
+import { PageTabs } from "./PageTabs";
 import { PanelBoundary } from "./PanelBoundary";
 import { useLayout, useWindowChanges } from "./settings";
+import { StockHeading } from "./StockHeading";
 import { Terminal } from "./Terminal";
 import { TopBar } from "./TopBar";
+
+const StockOverview = dynamic(() => import("./functions/StockOverview").then((m) => m.StockOverview), {
+  ssr: false,
+  loading: () => <p className="text-muted">Loading…</p>,
+});
 
 const open = (command: Command) => go(pathOf(command));
 
@@ -55,33 +64,24 @@ function PageFrame({ path, layout }: { path: string; layout: LayoutId }) {
           )}
         </TopBar>
         <div className="flex flex-col gap-1 border-b border-border px-3 pt-2 pb-1">
-          <h1 ref={heading} tabIndex={-1} className="text-base font-semibold outline-none">
-            {title}
-          </h1>
-          {tabs.length > 0 && (
-            <nav aria-label={command?.symbol ?? place?.page.title}>
-              <ul className="-mx-1.5 flex flex-wrap gap-0.5">
-                {tabs.map((tab) => (
-                  <li key={tab.slug}>
-                    <CommandLink
-                      command={{ fn: tab.fn, symbol: command?.symbol, args: [] }}
-                      onOpen={open}
-                      aria-current={tab === place?.tab ? "page" : undefined}
-                      className={`block rounded-sm px-1.5 py-0.5 focus-visible:outline focus-visible:outline-accent ${tab === place?.tab ? "bg-selected text-on-selected" : "text-muted hover:bg-hover hover:text-foreground"}`}
-                    >
-                      {tab.title}
-                    </CommandLink>
-                  </li>
-                ))}
-              </ul>
-            </nav>
+          {command?.symbol ? (
+            <StockHeading ref={heading} symbol={command.symbol} open={placeOf(command).tab} onOpen={open} />
+          ) : (
+            <>
+              <h1 ref={heading} tabIndex={-1} className="text-base font-semibold outline-none">
+                {title}
+              </h1>
+              {place && tabs.length > 0 && <PageTabs label={place.page.title} tabs={tabs} open={place.tab} onOpen={open} />}
+            </>
           )}
         </div>
         {/* relative: a screen reader's label far down a list would otherwise make the whole page scroll. */}
         <main ref={main} className="relative min-h-0 flex-1 overflow-auto p-3">
           {command ? (
             <PanelBoundary command={formatCommand(command)}>
-              <FunctionView command={command} onOpen={open} />
+              <NamedAbove value={command.symbol !== undefined}>
+                {command.fn === "GP" && command.symbol ? <StockOverview symbol={command.symbol} onOpen={open} /> : <FunctionView command={command} onOpen={open} />}
+              </NamedAbove>
             </PanelBoundary>
           ) : (
             <p>

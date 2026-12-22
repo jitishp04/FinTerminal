@@ -6,6 +6,8 @@ export interface Tab {
   slug: string;
   title: string;
   fn: string;
+  /** Functions with no tab of their own, which this one shows too. */
+  also?: string[];
   arg?: string;
   /** For search, where the function's own line is about another tab. */
   description?: string;
@@ -74,7 +76,7 @@ export const STOCK: Page = {
   slug: "stock",
   title: "Stock",
   tabs: [
-    { slug: "", title: "Overview", fn: "GP" },
+    { slug: "", title: "Overview", fn: "GP", also: ["DES"], description: "Its price, trend and buy zone, what you own of it, and its news" },
     { slug: "trend", title: "Trend", fn: "THS" },
     { slug: "financials", title: "Financials", fn: "FA" },
     { slug: "buy-zone", title: "Buy zone", fn: "DCA" },
@@ -83,7 +85,6 @@ export const STOCK: Page = {
     { slug: "insiders", title: "Insiders", fn: "INS" },
     { slug: "options", title: "Options", fn: "OMON" },
     { slug: "news", title: "News", fn: "N", description: "The latest headlines about it" },
-    { slug: "about", title: "About", fn: "DES" },
   ],
 };
 
@@ -103,7 +104,7 @@ const SERIES = "series";
 /** The page and tab a command is on. A FRED series is on the tab that lists them. */
 export function placeOf({ fn, symbol, args }: Command): { page: Page; tab: Tab } {
   const places = (symbol === undefined ? PAGES : [STOCK]).flatMap((page) => page.tabs.map((tab) => ({ page, tab })));
-  const place = places.find(({ tab }) => tab.fn === fn && tab.arg === args[0]) ?? places.find(({ tab }) => tab.fn === fn);
+  const place = places.find(({ tab }) => tab.fn === fn && tab.arg === args[0]) ?? places.find(({ tab }) => tab.fn === fn || tab.also?.includes(fn));
   if (!place) throw new Error(`No page for ${fn}`);
   return place;
 }

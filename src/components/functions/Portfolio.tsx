@@ -8,7 +8,7 @@ import { fetchApi } from "@/lib/fetchApi";
 import { formatChange, formatFraction, formatInteger, formatPercent, formatPrice } from "@/lib/format";
 import { BASES, type Edited, type Gain, type Portfolio as Positions, putCash, putHolding, rateSymbols, removeCash, removeHolding, valuePortfolio, type Worth } from "@/lib/portfolio";
 import { ImportButton, type PickedFile, PortfolioImport } from "./PortfolioImport";
-import { BUTTON, FIELD, formatShares } from "./portfolioLook";
+import { BUTTON, FIELD, formatShares, holdingLabel } from "./portfolioLook";
 import { QUOTE_TABLE, QuotesError, useQuotes } from "./quotes";
 
 const PORTFOLIO = ["portfolio"];
@@ -198,8 +198,12 @@ function PortfolioTable({ portfolio, save, onOpen }: PortfolioTableProps) {
               <tr key={each.symbol} onClick={() => onOpen(tickerCommand(each.symbol))} className="cursor-pointer hover:bg-border">
                 <td className="text-left">
                   {/* Tells screen readers the row opens something; the click bubbles up to the row. */}
-                  <button type="button" title={each.quote?.name ?? each.own?.name} className="font-semibold text-amber focus-visible:outline focus-visible:outline-amber">
-                    {each.symbol}
+                  <button
+                    type="button"
+                    title={[each.symbol, each.quote?.name ?? each.own?.name].filter(Boolean).join(": ")}
+                    className="max-w-24 truncate align-bottom font-semibold text-amber focus-visible:outline focus-visible:outline-amber @2xl:max-w-32 @7xl:max-w-64"
+                  >
+                    {holdingLabel(each.symbol, each.quote?.name ?? each.own?.name)}
                   </button>
                 </td>
                 <td>{formatShares(each.shares)}</td>
@@ -309,6 +313,16 @@ function PortfolioTable({ portfolio, save, onOpen }: PortfolioTableProps) {
                 <p key={symbol}>
                   Yahoo has no price for {own.name ?? symbol}, so it counts at yours: {formatPrice(own.price)} {own.currency} on {own.date}. Edit it to give a newer one.
                 </p>
+              ),
+            )}
+          {!loading &&
+            holdings.flatMap(({ symbol, quote }) =>
+              quote?.type === "MUTUALFUND" && quote.time !== undefined && localDate(new Date(quote.time * 1000)) !== localDate(new Date()) ? (
+                <p key={symbol}>
+                  {quote.name} is at its price of {localDate(new Date(quote.time * 1000))}: a fund has one price a day, and Yahoo can be some days behind.
+                </p>
+              ) : (
+                []
               ),
             )}
           <p>Today counts moves in share prices and exchange rates since yesterday. A market that hasn&apos;t opened yet today counts as no move.</p>

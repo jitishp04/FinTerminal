@@ -236,6 +236,15 @@ export const FUNCTIONS: FunctionDef[] = [
     example: "CURV",
   },
   {
+    code: "SET",
+    title: "Settings",
+    description: "The layout and the look: dark, light, one page or four panels",
+    keywords: ["settings", "preferences", "design", "layout", "pages", "desk", "panels", "look", "theme", "colors", "colours", "dark", "light", "white and blue", "black and orange"],
+    group: "System",
+    symbol: "none",
+    example: "SET",
+  },
+  {
     code: "HELP",
     title: "All functions",
     description: "Everything you can open, with examples",

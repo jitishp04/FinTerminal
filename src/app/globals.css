@@ -136,6 +136,11 @@
   }
 }
 
+/* The server always draws Pages. With another layout chosen, that stays hidden until React has drawn the right one. */
+[data-layout="desk"] [data-frame="pages"] {
+  visibility: hidden;
+}
+
 body {
   background: var(--background);
   color: var(--foreground);

@@ -123,7 +123,8 @@ export function Watchlist({ onOpen }: { onOpen: (command: Command) => void }) {
               <th scope="col" className="hidden @md:table-cell">
                 Volume
               </th>
-              <th scope="col">
+              {/* On a phone there's no room for it: the row opens the stock, which has both. */}
+              <th scope="col" className="hidden @sm:table-cell">
                 <span className="sr-only">Open in</span>
               </th>
               <th scope="col">
@@ -179,7 +180,7 @@ function Row({ symbol, quote, loading, missing, onOpen, onRemove }: RowProps) {
       </td>
       <QuoteCells quote={quote} loading={loading} missing={missing} />
       <td className="hidden @md:table-cell">{quote?.volume ? formatCompact(quote.volume) : "—"}</td>
-      <td className="w-px">
+      <td className="hidden w-px @sm:table-cell">
         <OpenButtons symbol={symbol} onOpen={onOpen} />
       </td>
       <td className="w-px">

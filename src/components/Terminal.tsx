@@ -5,13 +5,11 @@ import { formatCommand, type Command } from "@/lib/commands";
 import { goBack, openIn, PANEL_COUNT, parseLayout, serializeLayout, type Layout } from "@/lib/layout";
 import { pathOf } from "@/lib/pages";
 import { getLayoutSnapshot, getServerLayoutSnapshot, saveLayout, subscribeLayout } from "@/lib/layoutStore";
-import { CommandBar } from "./CommandBar";
 import { FunctionView } from "./FunctionView";
 import { go } from "./navigate";
-import { PageLink } from "./PageLink";
 import { Panel } from "./Panel";
 import { PanelBoundary } from "./PanelBoundary";
-import { StatusBar } from "./StatusBar";
+import { TopBar } from "./TopBar";
 
 /** The Desk layout: four panels. */
 export function Terminal() {
@@ -39,7 +37,7 @@ export function Terminal() {
   }
 
   const onKeyDown = useEffectEvent((e: KeyboardEvent) => {
-    // Esc restores a maximized panel, unless the command bar already used it to clear itself.
+    // Esc restores a maximized panel, unless search already used it to close.
     if (e.key === "Escape" && !e.defaultPrevented && maximized !== null) {
       setMaximized(null);
       return;
@@ -54,7 +52,7 @@ export function Terminal() {
     }
     // Tab / Shift+Tab cycle the focused panel, except inside other form fields.
     if (e.key !== "Tab") return;
-    if ((e.target as HTMLElement).closest("input:not([data-command-bar]), textarea, select, [contenteditable]")) return;
+    if ((e.target as HTMLElement).closest("input:not([data-search-input]), textarea, select, [contenteditable]")) return;
     e.preventDefault();
     focus((layout.focused + (e.shiftKey ? PANEL_COUNT - 1 : 1)) % PANEL_COUNT);
   });
@@ -69,17 +67,9 @@ export function Terminal() {
 
   return (
     <div className="flex h-dvh flex-col">
-      <header className="flex items-center gap-4 border-b border-border bg-panel px-3 py-1.5">
+      <TopBar panel={layout.focused} current={layout.panels[layout.focused]} onRun={(command) => open(layout.focused, command)} menu={false}>
         <h1 className="shrink-0 font-semibold">FinTerminal</h1>
-        <CommandBar
-          panel={layout.focused}
-          current={layout.panels[layout.focused]}
-          onRun={(command) => open(layout.focused, command)}
-        />
-        <PageLink href="/settings" className="ml-auto shrink-0 rounded-sm px-1.5 py-0.5 text-muted hover:bg-hover hover:text-foreground">
-          Settings
-        </PageLink>
-      </header>
+      </TopBar>
       <main
         className={`grid min-h-0 flex-1 gap-px bg-border [--row:2px] ${maximized === null ? "grid-cols-1 grid-rows-4 md:grid-cols-2 md:grid-rows-2" : "grid-cols-1 grid-rows-1"}`}
       >
@@ -102,7 +92,6 @@ export function Terminal() {
           </Panel>
         ))}
       </main>
-      <StatusBar panels />
     </div>
   );
 }

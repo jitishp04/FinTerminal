@@ -176,9 +176,8 @@ function director(page, fast) {
       marks.push({ name, from, to: Date.now() / 1000 });
     },
     async run(command) {
-      const bar = page.locator("[data-command-bar]");
-      await bar.focus();
-      await bar.pressSequentially(command, { delay: fast ? 0 : 110 });
+      await page.keyboard.press("Control+k");
+      await page.locator("[data-search-input]").pressSequentially(command, { delay: fast ? 0 : 110 });
       await pause(600);
       await page.keyboard.press("Enter");
       await settle();
@@ -235,7 +234,7 @@ async function newPage(browser) {
   await context.addInitScript(() => localStorage.setItem("finterminal.frame.v1", "desk"));
   const page = await context.newPage();
   await page.goto(APP);
-  await page.locator("[data-command-bar]").waitFor();
+  await page.locator("[data-search]").waitFor();
   return page;
 }
 

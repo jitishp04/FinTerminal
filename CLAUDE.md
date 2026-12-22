@@ -37,6 +37,7 @@ src/lib/layouts.ts               the layouts (Pages, Desk), saved in the browser
 src/app/api/*/route.ts           server routes; the only place that calls data providers
 src/lib/providers/*.ts           one adapter per source → normalized types in src/lib/types.ts
 src/lib/cache.ts                 in-memory TTL cache + in-flight dedupe
+src/lib/suggest.ts               what search offers for a text: codes, pages by name, and companies, yours first (pure). components/Search.tsx asks /api/search for them (myCompanies.ts, and Yahoo's search by name). components/TopBar.tsx has the market's hours and any source that's down
 src/lib/commands.ts              parses "AAPL GP" → { symbol, fn, args }: what a page or a panel shows
 src/lib/mcp.ts, mcpTools.ts      the MCP server at /api/mcp (Streamable HTTP, stateless, tools only) and its read-only tools
 src/lib/load.ts                  THS's, VAL's and PORT's data loading, shared by their routes and the MCP tools

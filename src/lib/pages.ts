@@ -7,6 +7,8 @@ export interface Tab {
   title: string;
   fn: string;
   arg?: string;
+  /** For search, where the function's own line is about another tab. */
+  description?: string;
 }
 
 export interface Page {
@@ -20,11 +22,11 @@ const PORTFOLIO: Page = {
   title: "Portfolio",
   tabs: [
     { slug: "", title: "Holdings", fn: "PORT" },
-    { slug: "exposure", title: "Exposure", fn: "PORT", arg: "EXPOSURE" },
-    { slug: "risk", title: "Risk", fn: "PORT", arg: "RISK" },
-    { slug: "targets", title: "Targets", fn: "PORT", arg: "TARGETS" },
-    { slug: "new-money", title: "New money", fn: "PORT", arg: "MONEY" },
-    { slug: "return", title: "Return", fn: "PORT", arg: "RETURN" },
+    { slug: "exposure", title: "Exposure", fn: "PORT", arg: "EXPOSURE", description: "What you own by sector, currency and country" },
+    { slug: "risk", title: "Risk", fn: "PORT", arg: "RISK", description: "How much it moves, its worst fall, and what moves together" },
+    { slug: "targets", title: "Targets", fn: "PORT", arg: "TARGETS", description: "How far each holding is from the share you want it to be" },
+    { slug: "new-money", title: "New money", fn: "PORT", arg: "MONEY", description: "This month's amount, split by your own targets and limits" },
+    { slug: "return", title: "Return", fn: "PORT", arg: "RETURN", description: "How it has done beside the S&P 500 and OMXS30" },
   ],
 };
 
@@ -68,7 +70,7 @@ export const MENU: Page[] = [
 ];
 
 /** One symbol's page, at /stock/<symbol>. */
-const STOCK: Page = {
+export const STOCK: Page = {
   slug: "stock",
   title: "Stock",
   tabs: [
@@ -80,7 +82,7 @@ const STOCK: Page = {
     { slug: "filings", title: "Filings", fn: "CF" },
     { slug: "insiders", title: "Insiders", fn: "INS" },
     { slug: "options", title: "Options", fn: "OMON" },
-    { slug: "news", title: "News", fn: "N" },
+    { slug: "news", title: "News", fn: "N", description: "The latest headlines about it" },
     { slug: "about", title: "About", fn: "DES" },
   ],
 };
@@ -89,7 +91,8 @@ export const HELP: Page = { slug: "help", title: "All functions", tabs: [{ slug:
 
 export const SETTINGS: Page = { slug: "settings", title: "Settings", tabs: [{ slug: "", title: "Settings", fn: "SET" }] };
 
-const PAGES = [...MENU, SETTINGS, HELP];
+/** Every page but the stock's. */
+export const PAGES = [...MENU, SETTINGS, HELP];
 
 /** What "/" opens. */
 const FRONT: Command = { fn: "PORT", args: [] };

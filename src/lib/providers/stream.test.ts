@@ -270,7 +270,7 @@ describe("failures", () => {
     expect(health().find(({ id }) => id === "finnhub")).toMatchObject({ state: "ok" });
   });
 
-  it("counts each sign of life as the source answering, so the status bar's time follows the feed", async () => {
+  it("counts each sign of life as the source answering, so the top bar's time follows the feed", async () => {
     const hub = setup();
     hub.watch(["AAPL"], watcher());
     latest().open();

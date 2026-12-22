@@ -120,7 +120,7 @@ export const FUNCTIONS: FunctionDef[] = [
   {
     code: "BRIEF",
     title: "Daily brief",
-    description: "Claude's brief of your watchlist: the THS and DCA table, and what changed since the last day",
+    description: "Claude's brief of your watchlist: each stock's trend and buy zone, and what changed since the last day",
     keywords: ["brief", "daily brief", "report", "summary", "morning", "changes", "claude"],
     group: "Market",
     symbol: "none",

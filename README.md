@@ -4,7 +4,7 @@ A Bloomberg-style market terminal that runs on your own PC, built only on free d
 
 https://github.com/user-attachments/assets/ecdd9a44-452f-4aa7-a6f5-3d40d39833e3
 
-**The terminal:** 25 functions from one command bar, covering US stocks and ETFs, world indices, FX, crypto, commodities, SEC fundamentals and filings, and US macro and rates. Charts, a thesis check, a DCA optimizer, DCF valuation, options, screens and live prices. [Using it](#using-it).
+**The terminal:** 25 functions from one search, covering US stocks and ETFs, world indices, FX, crypto, commodities, SEC fundamentals and filings, and US macro and rates. Charts, a thesis check, a DCA optimizer, DCF valuation, options, screens and live prices. [Using it](#using-it).
 
 **With Claude:**
 - **An MCP server.** Claude Code uses FinTerminal's data as seven read-only tools. The app itself never calls a model. [Using it with Claude](#using-it-with-claude).
@@ -79,7 +79,7 @@ The running server picks up a new key by itself. Reload the page afterwards.
 
 The menu on the left has your portfolio, watchlist, markets, the economy, stock screens and news. A stock has one page, with a tab for each thing below. Every page has its own address, so your browser's Back works, and you can bookmark a page or open it in another tab or window. **Settings**, at the bottom of the menu, has the layout and the look: one page at a time or four panels at once (**Desk**), in dark, light, white and blue, or black and orange.
 
-Type anywhere to search, then press Enter to open the result. You can type a command such as `AAPL GP`, or plain words such as `aapl chart` or `yield curve`.
+To search, press Ctrl K or just start typing, then press Enter to open the first result. Type a company's name or ticker, a page, or both: `coca-cola`, `yield curve`, `coca-cola buy zone`. Your own stocks come first, then what Yahoo finds, with the exchange each is listed on. The commands below work there too, such as `AAPL GP`.
 
 | Command | What it shows |
 |---|---|
@@ -94,7 +94,7 @@ Type anywhere to search, then press Enter to open the result. You can type a com
 | `<SYM> OMON` | Options chain: calls and puts by strike for one expiration, around the price |
 | `W` | Your watchlist |
 | `PORT` | Your portfolio: import your broker's file or type in what you own, and see each holding's value, weight and today's change in one currency, live. With what you paid, it shows your gains too, split into what the share did and what the exchange rate did. **Exposure** splits it by sector, currency and country, counting a fund in every sector it holds. **Risk** shows how much it could fall, going by the past five years with today's weights: its worst fall, how much it swings, roughly what a 20% fall in the S&P 500 would do, and which holdings move together. **Targets** takes the share you want each holding to be and the most you want in a sector or currency, and shows what's off. **New money** splits an amount you type over the holdings below their target, more to those in a DCA buy zone, by rules it shows you: the result of your own settings, not advice. **Return** charts how it has done since the first day you saved, beside the S&P 500 and OMXS30, without counting what you put in or take out |
-| `BRIEF` | Your daily brief, from `npm run brief` on this PC: the latest, or an earlier day, with `THS` and `DCA` beside each symbol. A brief written in the cloud is in the Claude app instead |
+| `BRIEF` | Your daily brief, from `npm run brief` on this PC: the latest, or an earlier day, with buttons for each stock's trend and buy zone. A brief written in the cloud is in the Claude app instead |
 | `WEI` | World indices |
 | `SECT` | Sector heatmap |
 | `ROT` | Sector rotation: trend and momentum against SPY |
@@ -112,31 +112,31 @@ Type anywhere to search, then press Enter to open the result. You can type a com
 | `SET` | Settings: the layout and the look |
 | `HELP` | Everything, with examples |
 
-In the four panels of **Desk**:
+In the four panels of **Desk**, a result opens in the panel you last used, and search says which that is:
 
 | Key | Action |
 |---|---|
 | Tab | Next panel |
 | Backspace, or ← in a panel's title | Back to what the panel showed before |
-| Esc | Clear the search, or restore a maximized panel |
+| Esc | Close the search, or restore a maximized panel |
 | Double-click a panel's title | Maximize it |
 
 Clicking a ticker in a list opens its thesis check (`THS`). Each panel remembers its last 20 views for Back.
 
-Your settings, and each panel's history, are saved in the browser. Your watchlist is saved on the PC, in `~/.finterminal/watchlist.json`, so every browser on it shows the same list. What you enter in `PORT` is saved there too, in `portfolio/`, one file for each day you changed it. It leaves the PC in two ways only: the data sources are asked for those symbols' prices, and if you've added FinTerminal to Claude, `portfolio_report` gives Claude your holdings and their weights when you ask about them. Amounts of money, share counts and costs go to Claude only when a question needs them. Each day's table from `watchlist_report` goes beside it, in `briefs/`, one file a day, and your companies' SEC filings in `filings/`, ready to search. To keep it somewhere else, set `FINTERMINAL_DATA` to a folder in `.env.local`. The first time, the list your browser kept moves there.
+Your settings, and each panel's history, are saved in the browser. Your watchlist is saved on the PC, in `~/.finterminal/watchlist.json`, so every browser on it shows the same list. What you enter in `PORT` is saved there too, in `portfolio/`, one file for each day you changed it. It leaves the PC in two ways only: the data sources are asked for those symbols' prices, and, if you've added FinTerminal to Claude, `portfolio_report` gives Claude your holdings and their weights when you ask about them. Amounts of money, share counts and costs go to Claude only when a question needs them. Each day's table from `watchlist_report` goes beside it, in `briefs/`, one file a day, and your companies' SEC filings in `filings/`, ready to search. To keep it somewhere else, set `FINTERMINAL_DATA` to a folder in `.env.local`. The first time, the list your browser kept moves there.
 
-### The status bar
+### The top bar
 
-On a wide enough window, each source has a dot and the time it last answered.
+At the top right is whether the US market is open and when that changes, in your time, with the exchange's holidays counted in. When a data source fails, it says which instead. Click it for the rest: the time here and in New York, how many prices on screen are live, and each source.
 
-| Dot | Meaning |
+| Source | Meaning |
 |---|---|
-| Green | Working |
-| Red, `DOWN` | Its last request failed. Panels using it say so and keep retrying. |
-| Grey | Nothing has asked it yet since the server started. |
-| Hollow, `NO KEY` | It needs a setting in `.env.local` |
+| Working | With the time it last answered |
+| Not responding | Its last request failed. Pages using it say so and keep retrying. |
+| Not used yet | Nothing has asked it since the server started. |
+| Needs a setting | It needs a key in `.env.local` |
 
-`LIVE 4` means four symbols on screen stream live, their prices moving with each trade, at most once a second. US stocks and funds stream from Finnhub during the regular session, 09:30 to 16:00 New York time. `CRYPTO`'s coins stream from Coinbase around the clock, with no key. Other quotes refresh every 10 to 15 seconds.
+Live prices move with each trade, at most once a second. US stocks and funds stream from Finnhub during the regular session, 09:30 to 16:00 New York time. `CRYPTO`'s coins stream from Coinbase around the clock, with no key. Other quotes refresh every 10 to 15 seconds.
 
 ## Using it with Claude
 
@@ -305,9 +305,9 @@ Panels show the message in the first column. Fuller errors appear in the termina
 | `SEC_USER_AGENT isn't set.` | Add your name and email, as above. |
 | `SEC EDGAR isn't responding`, and the terminal says `The SEC answered 403` | The SEC refused the request. Check that `SEC_USER_AGENT` isn't blank. The other cause is too many requests, and the SEC's page for that is titled "Request Rate Threshold Exceeded": wait a few minutes before trying again. |
 | `Yahoo Finance isn't responding`, and the terminal mentions a crumb, such as `Failed to get crumb` | The session the app keeps with Yahoo failed. Restart `npm run dev`, or `npm run service restart`. If the status in the message is 429, Yahoo is limiting your connection, so wait a while first. If `Could not find crumb` persists, Yahoo may have changed something: run `npm install yahoo-finance2@latest`. With a Finnhub key, US stock quotes keep working in the meantime. |
-| Finnhub shows `DOWN`, there's no `LIVE` in the status bar, and the terminal says `Finnhub's stream failed before it opened` | The live stream can't reach Finnhub. It retries by itself, waiting longer each time, up to a minute, and meanwhile prices refresh every 10 seconds. Check `FINNHUB_API_KEY`, and that your network lets through `ws.finnhub.io`. |
+| The top bar says `Finnhub isn't responding`, and the terminal says `Finnhub's stream failed before it opened` | The live stream can't reach Finnhub. It retries by itself, waiting longer each time, up to a minute, and meanwhile prices refresh every 10 seconds. Check `FINNHUB_API_KEY`, and that your network lets through `ws.finnhub.io`. |
 | `THS` shows Market mood with `(4/7)` or fewer | Each input needs its source. Five have one, so `(5/7)` is the most it shows: there's no free history of NYSE highs and lows or of up and down volume. Fewer means a source is failing, or `FRED_API_KEY` is missing. Point at the score to see which inputs it used. |
-| Coinbase shows `DOWN`, and the terminal says `Coinbase's stream failed before it opened` | The live crypto stream can't reach Coinbase. It retries the same way, and crypto prices refresh every 10 seconds meanwhile. Check that your network lets through `ws-feed.exchange.coinbase.com`. |
+| The top bar says `Coinbase isn't responding`, and the terminal says `Coinbase's stream failed before it opened` | The live crypto stream can't reach Coinbase. It retries the same way, and crypto prices refresh every 10 seconds meanwhile. Check that your network lets through `ws-feed.exchange.coinbase.com`. |
 | `npm run brief` says `Claude Code isn't signed in.` | Run `claude` in your terminal and sign in with `/login`. The brief uses your subscription. |
 | A scheduled brief didn't appear | `~/.finterminal/brief.log` has a line for each run. No line for that day means the task didn't start: check "FinTerminal brief" in Task Scheduler, and that you were signed in to Windows. |
 | A cloud brief didn't come | Open the task at [claude.ai/code](https://claude.ai/code). Each run is a session: its last message is the brief, or the error that stopped it. |

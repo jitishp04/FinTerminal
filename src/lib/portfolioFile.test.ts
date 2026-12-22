@@ -19,7 +19,7 @@ afterEach(async () => {
 });
 
 // Made-up holdings.
-const MINE: Portfolio = { base: "SEK", holdings: [{ symbol: "KO", shares: 10, cost: 60.5 }, { symbol: "VOLV-B.ST", shares: 2.5 }], cash: [{ currency: "SEK", amount: 1000 }] };
+const MINE: Portfolio = { base: "SEK", holdings: [{ symbol: "KO", shares: 10, cost: 60.5, paid: { currency: "SEK", cost: 550 } }, { symbol: "VOLV-B.ST", shares: 2.5 }], cash: [{ currency: "SEK", amount: 1000 }] };
 const EMPTY: Portfolio = { base: "SEK", holdings: [], cash: [] };
 
 const HOST = "localhost:3000";
@@ -79,6 +79,8 @@ describe("checkPortfolio", () => {
       [holding({ symbol: "KO", shares: "10" }), "KO's shares must be a number above 0."],
       [holding({ symbol: "KO", shares: -1 }), "KO's shares must be a number above 0."],
       [holding({ symbol: "KO", shares: 1, cost: 0 }), "KO's cost must be a number above 0, or left out."],
+      [holding({ symbol: "KO", shares: 1, paid: 550 }), "KO's paid must be a currency and a cost above 0"],
+      [holding({ symbol: "KO", shares: 1, paid: { currency: "SEK", cost: 0 } }), "KO's paid must be a currency and a cost above 0"],
       [cash({ currency: "kronor", amount: 1 }), "Cash needs a currency's three letters"],
       [cash({ currency: "SEK", amount: 0 }), "The amount of SEK must be a number above 0."],
       [{ ...EMPTY, holdings: [{ symbol: "KO", shares: 1 }, { symbol: "ko", shares: 2 }] }, "KO is in the portfolio twice."],

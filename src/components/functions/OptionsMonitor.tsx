@@ -13,7 +13,7 @@ import { Toggle } from "./Toggle";
 // The server keeps a chain for 50 s.
 const REFRESH = 60_000;
 
-const FIELD = "rounded-sm border border-border bg-panel px-1.5 py-0.5 focus:border-amber focus:outline-none";
+const FIELD = "rounded-sm border border-border bg-panel px-1.5 py-0.5 focus:border-accent focus:outline-none";
 
 type Side = "call" | "put";
 
@@ -144,7 +144,7 @@ function Chain({ chain, allStrikes, side, loading }: { chain: OptionChain; allSt
     // Keeps a usable height in a short panel, which then scrolls to it.
     <div ref={box} aria-busy={loading} className={`min-h-40 flex-1 overflow-auto ${loading ? "opacity-60" : ""}`}>
       {/* Tighter cells in a phone-width panel, so every column fits. */}
-      <table className="w-full text-right whitespace-nowrap tabular-nums [&_td]:px-1 [&_td]:py-0.5 [&_th]:px-1 [&_th]:py-0.5 [&_th]:font-normal @max-md:[&_td]:px-0.5! @max-md:[&_th]:px-0.5!">
+      <table className="w-full text-right whitespace-nowrap tabular-nums [&_td]:px-1 [&_td]:py-(--row) [&_th]:px-1 [&_th]:py-(--row) [&_th]:font-normal @max-md:[&_td]:px-0.5! @max-md:[&_th]:px-0.5!">
         <thead className="sticky top-0 bg-background text-xs text-muted">
           {/* One cell a column, not a span: a span counts the columns a narrow panel hides. */}
           <tr className="tracking-wider uppercase">
@@ -197,7 +197,7 @@ interface RowProps {
 
 function Row({ row: { strike, call, put }, price, only, line }: RowProps) {
   const cells = (cellSide: Side, contract: OptionContract | undefined, columns: typeof COLUMNS) => {
-    const shade = contract && inTheMoney(cellSide, strike, price) ? "bg-amber/10" : "";
+    const shade = contract && inTheMoney(cellSide, strike, price) ? "bg-link/10" : "";
     return columns.map(({ label, show, cell, tone }) => (
       <td key={label} className={`${show} ${only(cellSide)} ${shade} ${contract && tone ? tone(contract) : contract ? "" : "text-muted"}`}>
         {contract ? cell(contract) : ""}
@@ -207,7 +207,7 @@ function Row({ row: { strike, call, put }, price, only, line }: RowProps) {
   return (
     <>
       {line && <PriceLine price={price} ref={line} />}
-      <tr className="hover:bg-border">
+      <tr className="hover:bg-hover">
         {cells("call", call, CALL_COLUMNS)}
         <th scope="row" className="bg-panel text-center! font-semibold!">
           {formatPrice(strike, 2)}
@@ -222,7 +222,7 @@ function Row({ row: { strike, call, put }, price, only, line }: RowProps) {
 function PriceLine({ price, ref }: { price: number; ref: Ref<HTMLTableRowElement> }) {
   return (
     <tr ref={ref}>
-      <td colSpan={2 * COLUMNS.length + 1} className="border-y border-amber/60 py-0! text-center! text-xs text-amber">
+      <td colSpan={2 * COLUMNS.length + 1} className="border-y border-foreground/60 py-0! text-center! text-xs">
         {formatPrice(price, 2)}
       </td>
     </tr>

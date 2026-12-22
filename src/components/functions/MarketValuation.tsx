@@ -153,7 +153,7 @@ function Head({ columns, titles = {} }: { columns: string[]; titles?: Record<str
 
 function Name({ index }: { index: IndexValuation }) {
   return (
-    <th scope="row" className="text-left font-semibold text-amber">
+    <th scope="row" className="text-left font-semibold">
       {index.name}
       <span className="block text-xs font-normal text-muted @md:ml-2 @md:inline">
         {index.level === undefined ? "" : formatPrice(index.level, 2)}

@@ -52,7 +52,7 @@ export function MacroDashboard({ onOpen }: { onOpen: (command: Command) => void 
             <tr
               key={indicator.id}
               onClick={() => onOpen({ fn: "ECO", args: [indicator.id] })}
-              className="cursor-pointer hover:bg-border"
+              className="cursor-pointer hover:bg-hover"
             >
               {/* In a narrow panel, the name is what gives way. */}
               <td className="w-full max-w-0 text-left">
@@ -61,7 +61,7 @@ export function MacroDashboard({ onOpen }: { onOpen: (command: Command) => void 
                   command={{ fn: "ECO", args: [indicator.id] }}
                   onOpen={onOpen}
                   title={indicator.id}
-                  className="block max-w-full truncate font-semibold text-amber focus-visible:outline focus-visible:outline-amber"
+                  className="block max-w-full truncate font-semibold focus-visible:outline focus-visible:outline-accent"
                 >
                   {indicator.label}
                 </CommandLink>

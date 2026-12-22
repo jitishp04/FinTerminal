@@ -98,7 +98,7 @@ function Statement({ financials, tab }: { financials: Financials; tab: Statement
     <>
       {/* Keeps a usable height in a short panel, which then scrolls to it. */}
       <div className="min-h-40 flex-1 overflow-auto">
-        <table className="w-full text-right whitespace-nowrap [&_td]:px-1.5 [&_td]:py-0.5 [&_th]:px-1.5 [&_th]:py-0.5">
+        <table className="w-full text-right whitespace-nowrap [&_td]:px-1.5 [&_td]:py-(--row) [&_th]:px-1.5 [&_th]:py-(--row)">
           <thead className="sticky top-0 bg-background text-xs text-muted">
             <tr className="border-b border-border">
               <th scope="col" className="sticky left-0 bg-background text-left font-normal">

@@ -103,7 +103,7 @@ function PortfolioPanel({ view, portfolio, save, onOpen }: PanelProps & { view?:
 
       <QuotesError error={prices.error ?? rates.error} hasData={prices.hasData} />
       {!loading && leftOut.length > 0 && (
-        <p role="status" className="text-amber">
+        <p role="status" className="text-warn">
           Not in the total: {leftOut.map(({ name, missing }) => `${name} (${missing})`).join(", ")}.
         </p>
       )}
@@ -120,7 +120,7 @@ function PortfolioPanel({ view, portfolio, save, onOpen }: PanelProps & { view?:
               command={{ fn, args: arg ? [arg] : [] }}
               onOpen={onOpen}
               aria-current={arg === view ? "page" : undefined}
-              className={`rounded-sm px-1.5 py-0.5 ${arg === view ? "bg-border text-amber" : "text-muted hover:bg-border hover:text-foreground"}`}
+              className={`rounded-sm px-1.5 py-0.5 ${arg === view ? "bg-selected text-on-selected" : "text-muted hover:bg-hover hover:text-foreground"}`}
             >
               {title}
             </CommandLink>
@@ -214,7 +214,7 @@ function Holdings({ portfolio, valued, loading, save, label, onOpen }: HoldingsP
       {!loading &&
         holdings.flatMap(({ symbol, oddRate }) =>
           oddRate ? (
-            <p key={symbol} role="status" className="text-amber">
+            <p key={symbol} role="status" className="text-warn">
               Check {symbol}&apos;s average costs: they make {oddRate.pair} {formatPrice(oddRate.bought, 2)} when you bought, and it&apos;s {formatPrice(oddRate.now, 2)} now.
             </p>
           ) : (
@@ -264,14 +264,14 @@ function Holdings({ portfolio, valued, loading, save, label, onOpen }: HoldingsP
           </thead>
           <tbody>
             {holdings.map((each) => (
-              <tr key={each.symbol} onClick={() => onOpen(tickerCommand(each.symbol))} className="cursor-pointer hover:bg-border">
+              <tr key={each.symbol} onClick={() => onOpen(tickerCommand(each.symbol))} className="cursor-pointer hover:bg-hover">
                 <td className="text-left">
                   {/* A link, so it can open in a new tab too; the rest of the row opens it as well. */}
                   <CommandLink
                     command={tickerCommand(each.symbol)}
                     onOpen={onOpen}
                     title={[each.symbol, each.quote?.name ?? each.own?.name].filter(Boolean).join(": ")}
-                    className="max-w-24 truncate align-bottom font-semibold text-amber focus-visible:outline focus-visible:outline-amber @2xl:max-w-32 @7xl:max-w-64"
+                    className="max-w-24 truncate align-bottom font-semibold focus-visible:outline focus-visible:outline-accent @2xl:max-w-32 @7xl:max-w-64"
                   >
                     {label(each.symbol)}
                   </CommandLink>
@@ -327,7 +327,7 @@ function Holdings({ portfolio, valued, loading, save, label, onOpen }: HoldingsP
       {undo && (
         <p role="status">
           {undo.done}.
-          <button type="button" disabled={save.isPending} onClick={() => change(undo.before, () => {})} className={`${BUTTON} ml-1 text-amber`}>
+          <button type="button" disabled={save.isPending} onClick={() => change(undo.before, () => {})} className={`${BUTTON} ml-1 text-link!`}>
             Undo
           </button>
         </p>
@@ -484,7 +484,7 @@ function RowButtons({ name, onEdit, onRemove }: { name: string; onEdit: () => vo
           onEdit();
         }}
         aria-label={`Edit ${name}`}
-        className="rounded-sm border border-border px-1 text-xs text-muted hover:border-amber hover:text-amber focus-visible:outline focus-visible:outline-amber"
+        className="rounded-sm border border-border px-1 text-xs text-muted hover:border-accent hover:text-foreground focus-visible:outline focus-visible:outline-accent"
       >
         Edit
       </button>
@@ -496,7 +496,7 @@ function RowButtons({ name, onEdit, onRemove }: { name: string; onEdit: () => vo
         }}
         aria-label={`Remove ${name}`}
         title={`Remove ${name}`}
-        className="rounded-sm px-1 text-muted hover:bg-border hover:text-down"
+        className="rounded-sm px-1 text-muted hover:bg-hover hover:text-down"
       >
         ×
       </button>

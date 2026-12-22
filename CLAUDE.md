@@ -32,6 +32,7 @@ Next.js 16 (App Router, `cacheComponents` on) + TypeScript + Tailwind v4 · TanS
 src/app/[[...path]]/page.tsx     every address that isn't /api. It draws nothing: the shell in layout.tsx reads the address and shows the page
 src/components/Shell.tsx         the menu, search, a page's heading and tabs, and the page; or at /desk, the four panels (Terminal.tsx)
 src/lib/pages.ts                 the menu, each page's tabs, and an address for every command ("KO DCA" is /stock/KO/buy-zone) and back
+src/lib/looks.ts                 the four looks, saved in the browser and set before the first paint. Their values are in globals.css, named by job (`accent`, `selected`, `warn`, `up`): never write a colour in a component
 src/app/api/*/route.ts           server routes; the only place that calls data providers
 src/lib/providers/*.ts           one adapter per source → normalized types in src/lib/types.ts
 src/lib/cache.ts                 in-memory TTL cache + in-flight dedupe

@@ -38,8 +38,8 @@ describe("moodBand", () => {
   it.each([
     [0, "Extreme fear", "down"],
     [24.9, "Extreme fear", "down"],
-    [25, "Fear", "amber"],
-    [44.9, "Fear", "amber"],
+    [25, "Fear", "warn"],
+    [44.9, "Fear", "warn"],
     [45, "Neutral", undefined],
     [55, "Neutral", undefined],
     [55.1, "Greed", "up"],

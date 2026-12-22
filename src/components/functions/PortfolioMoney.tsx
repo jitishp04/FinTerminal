@@ -64,12 +64,12 @@ export function PortfolioMoney({ portfolio, valued, label, typed, onType }: Mone
         )
       )}
       {failed.length > 0 && (
-        <p role="status" className="text-amber">
+        <p role="status" className="text-warn">
           Yahoo didn&apos;t answer for {failed.map(label).join(", ")}, so {failed.length === 1 ? "its" : "their"} zone or sector isn&apos;t counted. Reload to try again.
         </p>
       )}
       {split && amount?.ok && !error && !waiting && (
-        <table className="w-full text-right [&_td]:py-0.5 [&_td]:pl-2 [&_td:first-child]:pl-0 [&_th]:py-0.5 [&_th]:pl-2 [&_th]:font-normal [&_th:first-child]:pl-0">
+        <table className="w-full text-right [&_td]:py-(--row) [&_td]:pl-2 [&_td:first-child]:pl-0 [&_th]:py-(--row) [&_th]:pl-2 [&_th]:font-normal [&_th:first-child]:pl-0">
           <thead className="text-xs text-muted">
             <tr className="border-b border-border">
               <th scope="col" className="text-left">
@@ -93,7 +93,7 @@ export function PortfolioMoney({ portfolio, valued, label, typed, onType }: Mone
           </thead>
           <tbody>
             {split.lines.map((line) => (
-              <tr key={line.symbol} className="align-baseline hover:bg-border">
+              <tr key={line.symbol} className="align-baseline hover:bg-hover">
                 <td title={line.symbol} className="max-w-24 truncate text-left @2xl:max-w-40">
                   {label(line.symbol)}
                 </td>

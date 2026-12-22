@@ -57,7 +57,7 @@ export function Brief({ onOpen }: { onOpen: (command: Command) => void }) {
           <select
             value={data.date}
             onChange={(e) => setPicked(e.target.value === data.dates[0] ? null : e.target.value)}
-            className="rounded-sm border border-border bg-panel px-1 py-0.5 text-foreground focus:border-amber focus:outline-none"
+            className="rounded-sm border border-border bg-panel px-1 py-0.5 text-foreground focus:border-accent focus:outline-none"
           >
             {data.dates.map((date) => (
               <option key={date} value={date}>
@@ -93,14 +93,14 @@ const textOf = (node?: TreeNode): string => node?.value ?? node?.children?.map(t
 /** The brief's Markdown in the terminal's look, under the panel's own heading, with THS and DCA beside each symbol in the table. */
 function markdownComponents(symbols: Set<string>, onOpen: (command: Command) => void): Components {
   return {
-    h1: ({ children }) => <h3 className="font-semibold text-amber">{children}</h3>,
+    h1: ({ children }) => <h3 className="font-semibold">{children}</h3>,
     h2: ({ children }) => <h4 className="mt-3 mb-1 text-xs tracking-wider text-muted uppercase">{children}</h4>,
     h3: ({ children }) => <h5 className="mt-2 mb-1 font-semibold">{children}</h5>,
     p: ({ children }) => <p className="my-1">{children}</p>,
     ul: ({ children }) => <ul className="my-1 list-disc space-y-0.5 pl-4">{children}</ul>,
     ol: ({ children }) => <ol className="my-1 list-decimal space-y-0.5 pl-5">{children}</ol>,
     a: ({ href, children }) => (
-      <a href={href} target="_blank" rel="noreferrer" className="wrap-anywhere text-amber underline hover:text-foreground">
+      <a href={href} target="_blank" rel="noreferrer" className="wrap-anywhere text-link underline hover:text-foreground">
         {children}
       </a>
     ),
@@ -113,7 +113,7 @@ function markdownComponents(symbols: Set<string>, onOpen: (command: Command) => 
     // DCA's zone, where a symbol it can't check says why at length.
     table: ({ children }) => (
       <div className="my-2 overflow-x-auto">
-        <table className="w-full whitespace-nowrap [&_td]:px-1 [&_td]:py-0.5 [&_td:last-child]:min-w-40 [&_td:last-child]:whitespace-normal [&_th]:px-1 [&_th]:py-0.5 [&_th]:text-left [&_th]:font-normal">
+        <table className="w-full whitespace-nowrap [&_td]:px-1 [&_td]:py-(--row) [&_td:last-child]:min-w-40 [&_td:last-child]:whitespace-normal [&_th]:px-1 [&_th]:py-(--row) [&_th]:text-left [&_th]:font-normal">
           {children}
         </table>
       </div>
@@ -127,7 +127,7 @@ function markdownComponents(symbols: Set<string>, onOpen: (command: Command) => 
         <td>
           {symbols.has(symbol) ? (
             <span className="flex items-center gap-1.5 whitespace-nowrap">
-              <span className="font-semibold text-amber">{symbol}</span>
+              <span className="font-semibold">{symbol}</span>
               <OpenButtons symbol={symbol} onOpen={onOpen} />
             </span>
           ) : (

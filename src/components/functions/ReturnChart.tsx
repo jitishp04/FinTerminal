@@ -15,7 +15,7 @@ export interface ReturnLine {
 export const LINE_LOOKS = [
   { color: "--foreground", dashed: false },
   { color: "--link", dashed: false },
-  { color: "--amber", dashed: true },
+  { color: "--orange", dashed: true },
 ];
 
 /** Returns over the same dates, in percent. Fills its parent. */

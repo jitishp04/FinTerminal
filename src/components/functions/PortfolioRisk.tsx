@@ -48,12 +48,12 @@ export function PortfolioRisk({ valued, base, label }: { valued: ValuedPortfolio
   return (
     <div className="flex flex-col gap-3">
       {data.failed.length > 0 && (
-        <p role="status" className="text-amber">
+        <p role="status" className="text-warn">
           Yahoo didn&apos;t answer for {data.failed.map(name).join(", ")}, so {data.failed.length === 1 ? "it isn't" : "they aren't"} counted here.
         </p>
       )}
       {Object.entries(data.jumped).map(([symbol, date]) => (
-        <p key={symbol} role="status" className="text-amber">
+        <p key={symbol} role="status" className="text-warn">
           Yahoo&apos;s price for {name(symbol)} jumps more than fivefold on {formatDay(date)}. That&apos;s probably a mistake in it, so it counts as no move.
         </p>
       ))}
@@ -76,7 +76,7 @@ function Figures({ risk, failed, total, base, name }: { risk: Risk; failed: stri
         {market.volatility !== undefined && <Figure name={`The S&P 500 in ${base}, over the same time`} value={`±${rough(market.volatility)}`} note={market.worst && `and a worst fall of ${rough(-market.worst.size)}`} />}
       </dl>
       {leftOut.length > 0 && (
-        <p role="status" className="text-amber">
+        <p role="status" className="text-warn">
           {young.length > 0 && `Left out, with under a year of prices: ${young.map(({ symbol, weight }) => `${name(symbol)} (${formatFraction(weight)})`).join(", ")}. `}
           The figures are about the other {formatFraction(covered)} of the portfolio.
         </p>
@@ -84,7 +84,7 @@ function Figures({ risk, failed, total, base, name }: { risk: Risk; failed: stri
       <div className="grid gap-x-6 gap-y-3 @3xl:grid-cols-2">
         <table className="w-full self-start">
           <thead className="text-xs text-muted">
-            <tr className="border-b border-border text-right [&>th]:py-0.5 [&>th]:pl-2 [&>th]:font-normal">
+            <tr className="border-b border-border text-right [&>th]:py-(--row) [&>th]:pl-2 [&>th]:font-normal">
               <th scope="col" className="!pl-0 text-left">
                 Holding
               </th>
@@ -95,7 +95,7 @@ function Figures({ risk, failed, total, base, name }: { risk: Risk; failed: stri
           </thead>
           <tbody>
             {holdings.map(({ symbol, weight, volatility: swing, beta, weeks }) => (
-              <tr key={symbol} title={`Has moved ${beta.toFixed(2)}% for each 1% the S&P 500 did, over ${weeks} weeks`} className="text-right hover:bg-border [&>td]:py-0.5 [&>td]:pl-2">
+              <tr key={symbol} title={`Has moved ${beta.toFixed(2)}% for each 1% the S&P 500 did, over ${weeks} weeks`} className="text-right hover:bg-hover [&>td]:py-(--row) [&>td]:pl-2">
                 <td className="max-w-32 truncate !pl-0 text-left @7xl:max-w-64">{name(symbol)}</td>
                 <td>{formatFraction(weight)}</td>
                 <td>±{rough(swing)}</td>
@@ -107,7 +107,7 @@ function Figures({ risk, failed, total, base, name }: { risk: Risk; failed: stri
         {pairs.length > 0 && (
           <table className="w-full self-start">
             <thead className="text-xs text-muted">
-              <tr className="border-b border-border text-right [&>th]:py-0.5 [&>th]:font-normal">
+              <tr className="border-b border-border text-right [&>th]:py-(--row) [&>th]:font-normal">
                 <th scope="col" className="text-left">
                   {pairs.length > PAIRS ? `The ${PAIRS} most alike` : "Most alike first"}
                 </th>
@@ -116,7 +116,7 @@ function Figures({ risk, failed, total, base, name }: { risk: Risk; failed: stri
             </thead>
             <tbody>
               {pairs.slice(0, PAIRS).map(({ a, b, correlation }) => (
-                <tr key={`${a} ${b}`} className="text-right hover:bg-border [&>td]:py-0.5">
+                <tr key={`${a} ${b}`} className="text-right hover:bg-hover [&>td]:py-(--row)">
                   <td className="text-left">
                     {name(a)} and {name(b)}
                   </td>

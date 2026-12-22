@@ -49,7 +49,7 @@ export function YieldCurveChart({ curve }: { curve: YieldCurve }) {
       lineStyle: LineStyle.Dotted,
     });
     const monthAgo = chart.addSeries(LineSeries, {
-      color: cssColor("--amber"),
+      color: cssColor("--orange"),
       lineWidth: 1,
       lineStyle: LineStyle.Dashed,
     });

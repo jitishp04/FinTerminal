@@ -47,7 +47,7 @@ export function QuoteMonitor({ groups, onOpen }: QuoteMonitorProps) {
                 <tr
                   key={symbol}
                   onClick={() => onOpen(tickerCommand(symbol))}
-                  className="cursor-pointer hover:bg-border"
+                  className="cursor-pointer hover:bg-hover"
                 >
                   {/* In a narrow panel, the name is what gives way. */}
                   <td className="w-full max-w-0 text-left @md:w-auto @md:max-w-none">
@@ -56,7 +56,7 @@ export function QuoteMonitor({ groups, onOpen }: QuoteMonitorProps) {
                       command={tickerCommand(symbol)}
                       onOpen={onOpen}
                       title={symbol}
-                      className="block max-w-full truncate font-semibold text-amber focus-visible:outline focus-visible:outline-amber"
+                      className="block max-w-full truncate font-semibold focus-visible:outline focus-visible:outline-accent"
                     >
                       {name}
                       {unit && <span className="ml-1.5 text-xs font-normal text-muted">{unit}</span>}

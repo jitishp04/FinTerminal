@@ -6,6 +6,7 @@ import { fetchApi, pollEvery } from "@/lib/fetchApi";
 import { readWeeks, type SignalLabel, summaryRows, type SummaryRow, type ThesisWeek } from "@/lib/thesis";
 import type { Mood, Thesis } from "@/lib/types";
 import { QuoteLine } from "./QuoteLine";
+import { Redrawn } from "./Redrawn";
 import { SourceError } from "./SourceError";
 import { ThesisChart } from "./ThesisChart";
 
@@ -23,7 +24,7 @@ const RULES: Record<SignalLabel, string> = { BUY: BUY_RULE, VOL: VOL_RULE, "BUY+
 const MOMENTUM_RULE =
   "Strong momentum: the week closed above the upper band with RSI at 70 or higher. Followed by better than average returns in the test, so it is not a reason on its own to trim.";
 
-const TONES = { up: "text-up", down: "text-down", amber: "text-amber" };
+const TONES = { up: "text-up", down: "text-down", warn: "text-warn" };
 
 /** What the signals on a week mean, if it has any. */
 function ruleFor(week: ThesisWeek | undefined): string | undefined {
@@ -72,7 +73,9 @@ export function ThesisCheck({ symbol }: { symbol: string }) {
             <Summary rows={summaryRows(thesis.data, weeks, mood.data ?? (mood.isError ? NO_MOOD : undefined))} />
             {/* Keeps a usable size in a short panel, which then scrolls to it. */}
             <div className="relative min-h-44 min-w-0 flex-1">
-              <ThesisChart weeks={weeks} label={`${symbol} weekly chart`} onHover={setHovered} />
+              <Redrawn>
+                <ThesisChart weeks={weeks} label={`${symbol} weekly chart`} onHover={setHovered} />
+              </Redrawn>
               {rule && (
                 <p className="pointer-events-none absolute top-1 right-16 left-1 z-10 rounded-sm bg-panel/90 px-1.5 py-0.5 text-xs">{rule}</p>
               )}

@@ -23,13 +23,14 @@ import type { History } from "@/lib/types";
 import { DcaChart, ZoneName } from "./DcaChart";
 import { QUOTE_TABLE } from "./quotes";
 import { QuoteLine } from "./QuoteLine";
+import { Redrawn } from "./Redrawn";
 import { SourceError } from "./SourceError";
 import { Toggle } from "./Toggle";
 
 // The server holds a history for 4 hours; it changes once a day.
 const FRESH = 4 * 60 * 60_000;
 const ZONE_ORDER: ZoneId[] = ["4X", "3X", "2X", "1X", "LIGHT_TRIM", "STRONG_TRIM"];
-const FIELD = "rounded-sm border border-border bg-panel px-1.5 py-0.5 focus:border-amber focus:outline-none";
+const FIELD = "rounded-sm border border-border bg-panel px-1.5 py-0.5 focus:border-accent focus:outline-none";
 
 const share = (fraction: number) => `${formatPrice(100 * fraction, 0)}%`;
 const money = (value: number) => formatPrice(value, 2);
@@ -135,7 +136,9 @@ function Optimizer({ history }: { history: History }) {
 
       {/* Keeps a usable size in a short panel, which then scrolls to it. */}
       <div className="relative min-h-48 flex-1">
-        <DcaChart verdicts={verdicts} label={`${history.symbol} month-end closes with each month's zone`} onHover={setHovered} />
+        <Redrawn>
+          <DcaChart verdicts={verdicts} label={`${history.symbol} month-end closes with each month's zone`} onHover={setHovered} />
+        </Redrawn>
         {pointed && (
           <p className="pointer-events-none absolute top-1 right-16 left-1 z-10 rounded-sm bg-panel/90 px-1.5 py-0.5 text-xs">
             {monthName.format(new Date(pointed.date))}: {pointed.graded ? ZONES[pointed.zone].label : "not graded yet"}, {share(pointed.drawdown)} below its 52-week high
@@ -181,7 +184,7 @@ function Verdict({ verdict, since, baseline, currency }: { verdict: MonthVerdict
         )}
       </p>
       <p className="text-muted">{reason}</p>
-      {falling && <p className="text-amber">Still falling: below a falling 10-month average.</p>}
+      {falling && <p className="text-warn">Still falling: below a falling 10-month average.</p>}
     </section>
   );
 }

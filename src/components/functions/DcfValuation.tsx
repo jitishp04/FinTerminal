@@ -25,7 +25,7 @@ import { MacroError } from "./MacroError";
 // The price moves; the filings and the Treasury yield barely do.
 const REFRESH = 10 * 60_000;
 const BINS = 40;
-const FIELD = "w-16 rounded-sm border border-border bg-panel px-1 py-0.5 text-right focus:border-amber focus:outline-none";
+const FIELD = "w-16 rounded-sm border border-border bg-panel px-1 py-0.5 text-right focus:border-accent focus:outline-none";
 
 const dollars = (value: number) => `${value < 0 ? "-" : ""}$${formatPrice(Math.abs(value), 2)}`;
 const millions = (value: number) => `${value < 0 ? "-" : ""}$${formatInteger(Math.abs(value) / 1e6)}M`;
@@ -251,13 +251,13 @@ function Histogram({ values, price, base }: { values: number[]; price: number; b
             <rect key={i} x={i + 0.08} width={0.84} y={100 - (100 * count) / tallest} height={(100 * count) / tallest} fill="var(--link)" fillOpacity={0.7} />
           ))}
           <Marker at={(at(base) * BINS) / 100} color="var(--foreground)" dashed />
-          {priceAt >= 0 && priceAt <= 100 && <Marker at={(priceAt * BINS) / 100} color="var(--amber)" />}
+          {priceAt >= 0 && priceAt <= 100 && <Marker at={(priceAt * BINS) / 100} color="var(--orange)" />}
         </svg>
       </div>
       <figcaption className="flex justify-between gap-2 text-xs text-muted">
         <span>{dollars(from)}</span>
         <span className="text-center">
-          <span className="text-amber">│</span> price {dollars(price)}
+          <span className="text-orange">│</span> price {dollars(price)}
           {priceAt > 100 ? ", above every run shown" : priceAt < 0 ? ", below every run shown" : ""} · ┆ base case · middle 98% of
           runs
         </span>

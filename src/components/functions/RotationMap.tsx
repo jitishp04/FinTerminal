@@ -7,7 +7,7 @@ import { type Box, placeLabels, reach, ticks } from "@/lib/rotationMap";
 
 export const QUADRANT_COLORS: Record<Quadrant, string> = {
   Leading: "var(--up)",
-  Weakening: "var(--amber)",
+  Weakening: "var(--warn)",
   Lagging: "var(--down)",
   Improving: "var(--link)",
 };

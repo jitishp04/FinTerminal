@@ -82,9 +82,9 @@ export function Watchlist({ onOpen }: { onOpen: (command: Command) => void }) {
           placeholder="Add a symbol, e.g. TSLA"
           autoComplete="off"
           spellCheck={false}
-          className="w-52 min-w-0 rounded-sm border border-border bg-panel px-1.5 py-0.5 placeholder:text-muted focus:border-amber focus:outline-none"
+          className="w-52 min-w-0 rounded-sm border border-border bg-panel px-1.5 py-0.5 placeholder:text-muted focus:border-accent focus:outline-none"
         />
-        <button type="submit" className="rounded-sm px-1.5 py-0.5 text-muted hover:bg-border hover:text-foreground">
+        <button type="submit" className="rounded-sm px-1.5 py-0.5 text-muted hover:bg-hover hover:text-foreground">
           Add
         </button>
         {(addError ?? saveError) && (
@@ -165,14 +165,14 @@ interface RowProps {
 
 function Row({ symbol, quote, loading, missing, onOpen, onRemove }: RowProps) {
   return (
-    <tr onClick={() => onOpen(tickerCommand(symbol))} className="cursor-pointer hover:bg-border">
+    <tr onClick={() => onOpen(tickerCommand(symbol))} className="cursor-pointer hover:bg-hover">
       <td className="text-left">
         {/* A link, so it can open in a new tab too; the rest of the row opens it as well. */}
         <CommandLink
           command={tickerCommand(symbol)}
           onOpen={onOpen}
           title={quote?.name}
-          className="font-semibold text-amber focus-visible:outline focus-visible:outline-amber"
+          className="font-semibold focus-visible:outline focus-visible:outline-accent"
         >
           {symbol}
         </CommandLink>
@@ -191,7 +191,7 @@ function Row({ symbol, quote, loading, missing, onOpen, onRemove }: RowProps) {
           }}
           aria-label={`Remove ${symbol}`}
           title={`Remove ${symbol}`}
-          className="rounded-sm px-1 text-muted hover:bg-border hover:text-down"
+          className="rounded-sm px-1 text-muted hover:bg-hover hover:text-down"
         >
           ×
         </button>

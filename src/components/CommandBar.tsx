@@ -96,7 +96,7 @@ export function CommandBar({ panel, current, onRun }: CommandBarProps) {
 
   return (
     <div className="relative max-w-4xl min-w-0 flex-1">
-      <div className="flex items-center gap-2 rounded-sm border border-border bg-background px-2 py-1 focus-within:border-amber">
+      <div className="flex items-center gap-2 rounded-sm border border-border bg-background px-2 py-1 focus-within:border-accent">
         <svg aria-hidden viewBox="0 0 16 16" className="size-3.5 shrink-0 text-muted" fill="none" stroke="currentColor" strokeWidth="1.5">
           <circle cx="7" cy="7" r="4.5" />
           <path d="m10.5 10.5 4 4" />
@@ -141,14 +141,14 @@ export function CommandBar({ panel, current, onRun }: CommandBarProps) {
             setActive(0);
           }}
           aria-label="Browse all functions"
-          className="shrink-0 rounded-sm px-1 text-xs text-muted hover:bg-border hover:text-foreground"
+          className="shrink-0 rounded-sm px-1 text-xs text-muted hover:bg-hover hover:text-foreground"
         >
           Browse ▾
         </button>
       </div>
 
       {open && (
-        <div className="absolute inset-x-0 top-full z-20 mt-1 rounded-sm border border-border bg-panel shadow-lg shadow-black">
+        <div className="absolute inset-x-0 top-full z-20 mt-1 rounded-sm border border-border bg-panel shadow-lg shadow-black/25">
           <ul id={listId} role="listbox" aria-label="Suggestions" className="max-h-[60vh] overflow-y-auto py-1">
             {options.map((option, i) => (
               <Fragment key={`${option.section}-${formatCommand(option.command)}`}>
@@ -164,9 +164,9 @@ export function CommandBar({ panel, current, onRun }: CommandBarProps) {
                   onMouseDown={(e) => e.preventDefault()}
                   onMouseMove={() => setActive(i)}
                   onClick={() => execute(option.command)}
-                  className={`flex cursor-pointer items-baseline gap-3 px-3 py-1 ${i === activeIndex ? "bg-border" : ""}`}
+                  className={`flex cursor-pointer items-baseline gap-3 px-3 py-1 ${i === activeIndex ? "bg-selected" : ""}`}
                 >
-                  <span className="w-12 shrink-0 font-semibold text-amber">{option.command.fn}</span>
+                  <span className="w-12 shrink-0 font-semibold">{option.command.fn}</span>
                   <span className="shrink-0">{commandTitle(option.command)}</span>
                   <span className="min-w-0 truncate text-muted">{FUNCTION_BY_CODE.get(option.command.fn)?.description}</span>
                   {i === activeIndex && <span className="ml-auto shrink-0 text-xs text-muted">Enter ↵</span>}

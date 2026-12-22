@@ -24,7 +24,7 @@ import { SourceError } from "./SourceError";
 // The server keeps a screen for 4 minutes.
 const REFRESH = 5 * 60_000;
 
-const FIELD = "rounded-sm border border-border bg-panel px-1.5 py-0.5 focus:border-amber focus:outline-none";
+const FIELD = "rounded-sm border border-border bg-panel px-1.5 py-0.5 focus:border-accent focus:outline-none";
 
 /** The columns, with the panel width each needs. */
 const COLUMNS: { key: SortKey; label: string; title: string; show: string; align?: "left" }[] = [
@@ -164,7 +164,7 @@ function Header({ column, sort, onSort }: { column: (typeof COLUMNS)[number]; so
       colSpan={column.key === "range" ? 3 : undefined}
       className={`${column.show} ${column.align === "left" ? "text-left" : ""} ${column.key === "range" ? "text-center!" : ""}`}
     >
-      <button type="button" onClick={onSort} className={`hover:text-foreground ${sorted ? "text-amber" : ""}`}>
+      <button type="button" onClick={onSort} className={`hover:text-foreground ${sorted ? "text-foreground" : ""}`}>
         {column.label}
         {sorted && (sorted.descending ? " ▼" : " ▲")}
       </button>
@@ -177,10 +177,10 @@ function Row({ row, onOpen }: { row: ScreenRow; onOpen: (command: Command) => vo
   const tone = !changePercent ? "text-muted" : changePercent > 0 ? "text-up" : "text-down";
   const position = rangePosition(row);
   return (
-    <tr onClick={() => onOpen(tickerCommand(symbol))} className="cursor-pointer hover:bg-border">
+    <tr onClick={() => onOpen(tickerCommand(symbol))} className="cursor-pointer hover:bg-hover">
       <td className="text-left">
         {/* A link, so it can open in a new tab too; the rest of the row opens it as well. */}
-        <CommandLink command={tickerCommand(symbol)} onOpen={onOpen} title={name} className="font-semibold text-amber focus-visible:outline focus-visible:outline-amber">
+        <CommandLink command={tickerCommand(symbol)} onOpen={onOpen} title={name} className="font-semibold focus-visible:outline focus-visible:outline-accent">
           {symbol}
         </CommandLink>
       </td>
@@ -198,7 +198,7 @@ function Row({ row, onOpen }: { row: ScreenRow; onOpen: (command: Command) => vo
         ) : (
           // The dot is where the price sits between the low and the high.
           <span aria-hidden className="relative block h-1 w-16 rounded-full bg-border">
-            <span className="absolute -top-0.5 size-2 -translate-x-1/2 rounded-full bg-amber" style={{ left: `${position * 100}%` }} />
+            <span className="absolute -top-0.5 size-2 -translate-x-1/2 rounded-full bg-foreground" style={{ left: `${position * 100}%` }} />
           </span>
         )}
       </td>

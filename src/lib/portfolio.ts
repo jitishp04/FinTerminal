@@ -7,8 +7,10 @@ import { MAX_QUOTE_SYMBOLS, type Quote } from "./types";
 export interface Holding {
   symbol: string;
   shares: number;
-  /** The average price paid for a share, in the currency the share is quoted in. */
+  /** The average price paid for a share, in the currency the share is quoted in: pence, for London. */
   cost?: number;
+  /** The same in the base currency it was typed under. With `cost`, it gives the exchange rate you bought at. */
+  paid?: { currency: string; cost: number };
 }
 
 export interface Cash {
@@ -59,21 +61,68 @@ export interface Worth {
   missing?: string;
 }
 
+/** What a holding has gained since it was bought, in the base currency. Dividends aren't in it. */
+export interface Gain {
+  /** What the shares held cost. */
+  spent: number;
+  total: number;
+  /** `total` in percent of `spent`. */
+  percent: number;
+  /** What the share did: the gain, had the exchange rate stood still. Undefined when the costs known can't tell. */
+  price?: number;
+  /** What the exchange rate did: the rest. */
+  rate?: number;
+}
+
+export interface Gained {
+  gain?: Gain;
+  /** The currencies its average cost is missing in, e.g. "USD and SEK": for the gain, or with one, for its split. */
+  needs?: string;
+  /** The rate the two costs give, when it's so far from today's that one of them is probably mistyped. */
+  oddRate?: { pair: string; bought: number; now: number };
+}
+
 export interface ValuedPortfolio {
   /** In the portfolio's order. */
-  holdings: (Holding & Worth & { quote?: Quote })[];
+  holdings: (Holding & Worth & Gained & { quote?: Quote })[];
   cash: (Cash & Worth)[];
   /** What has a value, added up. */
   total: number;
   today: number;
   /** `today` in percent of yesterday's total; undefined when that was nothing. */
   todayPercent?: number;
+  /** The holdings' gains added up, and what's in neither `price` nor `rate` as `unsplit`. Undefined when none has one. */
+  gain?: { total: number; percent: number; price: number; rate: number; unsplit: number };
 }
 
 /** A price as it stands, and before today: the same, when it last moved on an earlier day, as New York's does until it opens. */
 function prices({ price, previousClose, time }: Quote, now: Date) {
   const movedToday = time !== undefined && localDate(new Date(time * 1000)) === localDate(now);
   return { price, before: movedToday ? (previousClose ?? price) : price };
+}
+
+/** Bought at under half or over twice today's rate: likelier a cost in the wrong currency, or for all the shares, than a real rate. */
+const ODD = 2;
+
+/** The gain on a holding worth `value` in `base`, from whichever average costs are known. */
+function gainOf({ shares, cost, paid }: Holding, quote: Quote, value: number, base: string): Gained {
+  const quoted = quote.currency!;
+  const { currency, size } = unitOf(quoted);
+  const inBase = currency === base;
+  const each = inBase && cost !== undefined ? cost * size : paid?.currency === base ? paid.cost : undefined;
+  const costNeeded = cost === undefined ? quoted : undefined;
+  if (each === undefined) return { needs: inBase ? quoted : [costNeeded, base].filter(Boolean).join(" and ") };
+
+  const spent = shares * each;
+  const total = value - spent;
+  const gain: Gain = { spent, total, percent: (100 * total) / spent };
+  if (inBase) return { gain: { ...gain, price: total, rate: 0 } };
+  if (cost === undefined) return { gain, needs: quoted };
+  const price = spent * (quote.price / cost - 1);
+  const bought = each / (cost * size);
+  const now = value / (shares * quote.price * size);
+  const odd = bought > ODD * now || bought < now / ODD;
+  return { gain: { ...gain, price, rate: total - price }, ...(odd && { oddRate: { pair: `${currency}/${base}`, bought, now } }) };
 }
 
 /** Values everything in the base currency. `now` tells today's moves from the last session's. */
@@ -90,19 +139,24 @@ export function valuePortfolio(portfolio: Portfolio, quotes: ReadonlyMap<string,
     return { value, today: value - before * rate.before };
   }
 
-  const holdings = portfolio.holdings.map((holding) => {
+  const holdings = portfolio.holdings.map((holding): ValuedPortfolio["holdings"][number] => {
     const quote = quotes.get(holding.symbol);
     if (!quote) return { ...holding, missing: "no price" };
     if (!quote.currency) return { ...holding, quote, missing: "no currency for its price" };
     const { currency, size } = unitOf(quote.currency);
     const { price, before } = prices(quote, now);
-    return { ...holding, quote, ...worth(currency, holding.shares * price * size, holding.shares * before * size) };
+    const valued = worth(currency, holding.shares * price * size, holding.shares * before * size);
+    return { ...holding, quote, ...valued, ...(valued.value !== undefined && gainOf(holding, quote, valued.value, base)) };
   });
   const cash = portfolio.cash.map((each) => ({ ...each, ...worth(each.currency, each.amount, each.amount) }));
 
   const all: Worth[] = [...holdings, ...cash];
   const total = all.reduce((sum, { value = 0 }) => sum + value, 0);
   const today = all.reduce((sum, { today: moved = 0 }) => sum + moved, 0);
+  const gains = holdings.flatMap(({ gain }) => gain ?? []);
+  const add = (of: (gain: Gain) => number) => gains.reduce((sum, gain) => sum + of(gain), 0);
+  const gained = add((gain) => gain.total);
+  const [price, rate] = [add((gain) => gain.price ?? 0), add((gain) => gain.rate ?? 0)];
   const weigh = <T extends Worth>(each: T): T => (each.value === undefined || total === 0 ? each : { ...each, weight: each.value / total });
   return {
     holdings: holdings.map(weigh),
@@ -110,6 +164,9 @@ export function valuePortfolio(portfolio: Portfolio, quotes: ReadonlyMap<string,
     total,
     today,
     ...(total - today > 0 && { todayPercent: (100 * today) / (total - today) }),
+    ...(gains.length > 0 && {
+      gain: { total: gained, percent: (100 * gained) / add((gain) => gain.spent), price, rate, unsplit: add((gain) => (gain.price === undefined ? gain.total : 0)) },
+    }),
   };
 }
 
@@ -132,8 +189,8 @@ export function readAmount(input: string, name: string): { ok: true; value: numb
 /** `list` with `item` in place of the one `editing` names, or at the end. */
 const put = <T>(list: T[], item: T, at: number) => (at < 0 ? [...list, item] : list.with(at, item));
 
-/** Adds a holding from what was typed, or with `editing`, changes that symbol's. */
-export function putHolding(portfolio: Portfolio, typed: { symbol: string; shares: string; cost: string }, editing?: string): Edited {
+/** Adds a holding from what was typed, or with `editing`, changes that symbol's. `paid` is typed in the base currency. */
+export function putHolding(portfolio: Portfolio, typed: { symbol: string; shares: string; cost: string; paid: string }, editing?: string): Edited {
   const symbol = typed.symbol.trim().toUpperCase();
   if (!isSymbol(symbol)) return fail(symbol ? `Invalid symbol: ${symbol}` : "Type a symbol, e.g. TSLA.");
   const { holdings } = portfolio;
@@ -143,7 +200,13 @@ export function putHolding(portfolio: Portfolio, typed: { symbol: string; shares
   if (!shares.ok) return shares;
   const cost = typed.cost.trim() ? readAmount(typed.cost, "the average cost") : undefined;
   if (cost && !cost.ok) return cost;
-  const holding: Holding = { symbol, shares: shares.value, ...(cost && { cost: cost.value }) };
+  const typedPaid = typed.paid.trim() ? readAmount(typed.paid, `the average cost in ${portfolio.base}`) : undefined;
+  if (typedPaid && !typedPaid.ok) return typedPaid;
+  // One saved under another base currency isn't in the form. It still holds while the average cost beside it does.
+  const old = holdings.find((each) => each.symbol === editing);
+  const kept = old?.paid && old.paid.currency !== portfolio.base && old.symbol === symbol && old.cost === cost?.value ? old.paid : undefined;
+  const paid = typedPaid ? { currency: portfolio.base, cost: typedPaid.value } : kept;
+  const holding: Holding = { symbol, shares: shares.value, ...(cost && { cost: cost.value }), ...(paid && { paid }) };
   return { ok: true, portfolio: { ...portfolio, holdings: put(holdings, holding, holdings.findIndex((each) => each.symbol === editing)) } };
 }
 

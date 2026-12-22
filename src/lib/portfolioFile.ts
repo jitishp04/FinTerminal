@@ -23,7 +23,11 @@ function checkHolding(value: unknown): Holding {
   if (!isSymbol(symbol)) throw bad(`Invalid symbol: ${value.symbol}`);
   if (!isAmount(value.shares)) throw bad(`${symbol}'s shares must be a number above 0.`);
   if (value.cost !== undefined && !isAmount(value.cost)) throw bad(`${symbol}'s cost must be a number above 0, or left out.`);
-  return { symbol, shares: value.shares, ...(value.cost !== undefined && { cost: value.cost }) };
+  const { paid } = value;
+  if (paid !== undefined && !(isObject(paid) && typeof paid.currency === "string" && isCurrency(paid.currency) && isAmount(paid.cost))) {
+    throw bad(`${symbol}'s paid must be a currency and a cost above 0, e.g. { "currency": "SEK", "cost": 100 }, or left out.`);
+  }
+  return { symbol, shares: value.shares, ...(value.cost !== undefined && { cost: value.cost }), ...(paid !== undefined && { paid: { currency: paid.currency as string, cost: paid.cost as number } }) };
 }
 
 function checkCash(value: unknown): Cash {

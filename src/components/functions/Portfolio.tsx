@@ -5,13 +5,13 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
 import { type Command, tickerCommand } from "@/lib/commands";
 import { fetchApi } from "@/lib/fetchApi";
 import { formatChange, formatFraction, formatInteger, formatPercent, formatPrice } from "@/lib/format";
-import { BASES, type Edited, type Portfolio as Positions, putCash, putHolding, rateSymbols, removeCash, removeHolding, valuePortfolio, type Worth } from "@/lib/portfolio";
+import { BASES, type Edited, type Gain, type Portfolio as Positions, putCash, putHolding, rateSymbols, removeCash, removeHolding, valuePortfolio, type Worth } from "@/lib/portfolio";
 import { QUOTE_TABLE, QuotesError, useQuotes } from "./quotes";
 
 const PORTFOLIO = ["portfolio"];
 const FIELD = "min-w-0 rounded-sm border border-border bg-panel px-1.5 py-0.5 placeholder:text-muted focus:border-amber focus:outline-none";
 const BUTTON = "rounded-sm px-1.5 py-0.5 text-muted hover:bg-border hover:text-foreground";
-const NEW_HOLDING = { symbol: "", shares: "", cost: "" };
+const NEW_HOLDING = { symbol: "", shares: "", cost: "", paid: "" };
 const NEW_CASH = { currency: "", amount: "" };
 
 /** The portfolio the server keeps, shared by every PORT panel. A change shows once it's saved. */
@@ -57,6 +57,8 @@ function PortfolioTable({ portfolio, save, onOpen }: PortfolioTableProps) {
   const valued = valuePortfolio(portfolio, prices.quotes, rates.quotes, new Date(Math.max(prices.updatedAt, rates.updatedAt)));
   const holdings = valued.holdings.toSorted((a, b) => (b.value ?? -1) - (a.value ?? -1));
   const leftOut = [...valued.holdings.map(({ symbol, missing }) => ({ name: symbol, missing })), ...valued.cash.map(({ currency, missing }) => ({ name: `${currency} cash`, missing }))].filter(({ missing }) => missing);
+  const noGain = holdings.filter(({ needs, gain }) => needs && !gain);
+  const notSplit = holdings.filter(({ needs, gain }) => needs && gain);
   const empty = holdings.length === 0 && valued.cash.length === 0;
 
   // The row being changed, if any: its form says Save rather than Add.
@@ -98,7 +100,15 @@ function PortfolioTable({ portfolio, save, onOpen }: PortfolioTableProps) {
             {valued.todayPercent !== undefined && <span className={toneOf(valued.today)}> ({formatPercent(valued.todayPercent)})</span>}
           </p>
         )}
+        {!loading && valued.gain && (
+          <p>
+            <span className="text-muted">Gain </span>
+            <Move amount={valued.gain.total} />
+            <span className={toneOf(valued.gain.total)}> ({formatPercent(valued.gain.percent)})</span>
+          </p>
+        )}
       </div>
+      {!loading && valued.gain && <GainParts {...valued.gain} />}
 
       <QuotesError error={prices.error ?? rates.error} hasData={prices.hasData} />
       {!loading && leftOut.length > 0 && (
@@ -106,6 +116,17 @@ function PortfolioTable({ portfolio, save, onOpen }: PortfolioTableProps) {
           Not in the total: {leftOut.map(({ name, missing }) => `${name} (${missing})`).join(", ")}.
         </p>
       )}
+
+      {!loading &&
+        holdings.flatMap(({ symbol, oddRate }) =>
+          oddRate ? (
+            <p key={symbol} role="status" className="text-amber">
+              Check {symbol}&apos;s average costs: they make {oddRate.pair} {formatPrice(oddRate.bought, 2)} when you bought, and it&apos;s {formatPrice(oddRate.now, 2)} now.
+            </p>
+          ) : (
+            []
+          ),
+        )}
 
       {empty ? (
         <p role="status" className="text-muted">
@@ -119,7 +140,7 @@ function PortfolioTable({ portfolio, save, onOpen }: PortfolioTableProps) {
                 Holding
               </th>
               <th scope="col">Shares</th>
-              <th scope="col" className="hidden @3xl:table-cell">
+              <th scope="col" className="hidden @5xl:table-cell">
                 Avg cost
               </th>
               <th scope="col" className="hidden @2xl:table-cell">
@@ -128,6 +149,16 @@ function PortfolioTable({ portfolio, save, onOpen }: PortfolioTableProps) {
               <th scope="col">Value</th>
               <th scope="col">Weight</th>
               <th scope="col">Today</th>
+              <th scope="col" className="hidden @2xl:table-cell">
+                Gain
+              </th>
+              <th scope="col">Gain %</th>
+              <th scope="col" className="hidden @4xl:table-cell">
+                From price
+              </th>
+              <th scope="col" className="hidden @4xl:table-cell">
+                From currency
+              </th>
               <th scope="col">
                 <span className="sr-only">Change or remove</span>
               </th>
@@ -143,14 +174,20 @@ function PortfolioTable({ portfolio, save, onOpen }: PortfolioTableProps) {
                   </button>
                 </td>
                 <td>{formatShares(each.shares)}</td>
-                <td className="hidden text-muted @3xl:table-cell">{each.cost === undefined ? "—" : formatPrice(each.cost)}</td>
+                <td className="hidden text-muted @5xl:table-cell">{each.cost === undefined ? "—" : formatPrice(each.cost)}</td>
                 <td className="hidden @2xl:table-cell">
                   {each.quote ? formatPrice(each.quote.price) : "—"} <span className="text-xs text-muted">{each.quote?.currency}</span>
                 </td>
                 <WorthCells worth={each} loading={loading} />
+                <GainCells gain={each.gain} />
                 <RowButtons
                   name={each.symbol}
-                  onEdit={() => setHolding({ typed: { symbol: each.symbol, shares: String(each.shares), cost: each.cost === undefined ? "" : String(each.cost) }, editing: each.symbol })}
+                  onEdit={() =>
+                    setHolding({
+                      typed: { symbol: each.symbol, shares: String(each.shares), cost: String(each.cost ?? ""), paid: each.paid?.currency === base ? String(each.paid.cost) : "" },
+                      editing: each.symbol,
+                    })
+                  }
                   onRemove={() =>
                     change(removeHolding(portfolio, each.symbol), () => {
                       clearHolding();
@@ -164,9 +201,10 @@ function PortfolioTable({ portfolio, save, onOpen }: PortfolioTableProps) {
               <tr key={each.currency}>
                 <td className="text-left">{each.currency} cash</td>
                 <td>{formatPrice(each.amount, 2)}</td>
-                <td className="hidden @3xl:table-cell" />
+                <td className="hidden @5xl:table-cell" />
                 <td className="hidden @2xl:table-cell" />
                 <WorthCells worth={each} loading={loading} />
+                <GainCells />
                 <RowButtons
                   name={`${each.currency} cash`}
                   onEdit={() => setCash({ typed: { currency: each.currency, amount: String(each.amount) }, editing: each.currency })}
@@ -197,9 +235,10 @@ function PortfolioTable({ portfolio, save, onOpen }: PortfolioTableProps) {
             done();
           })
         }>
-        <Field label="Symbol" placeholder="Symbol" width="w-28" value={holding.typed.symbol} onChange={(symbol) => setHolding({ ...holding, typed: { ...holding.typed, symbol } })} />
-        <Field label="Number of shares" placeholder="Shares" width="w-24" value={holding.typed.shares} onChange={(shares) => setHolding({ ...holding, typed: { ...holding.typed, shares } })} />
-        <Field label="Average cost of a share, in its own currency (optional)" placeholder="Avg cost (optional)" width="w-40" value={holding.typed.cost} onChange={(cost) => setHolding({ ...holding, typed: { ...holding.typed, cost } })} />
+        <Field label="Symbol" placeholder="KO" width="w-28" value={holding.typed.symbol} onChange={(symbol) => setHolding({ ...holding, typed: { ...holding.typed, symbol } })} />
+        <Field label="Shares" placeholder="10" width="w-24" value={holding.typed.shares} onChange={(shares) => setHolding({ ...holding, typed: { ...holding.typed, shares } })} />
+        <Field label="Avg cost" placeholder="optional" width="w-24" value={holding.typed.cost} onChange={(cost) => setHolding({ ...holding, typed: { ...holding.typed, cost } })} />
+        <Field label={`Avg cost, ${base}`} placeholder="optional" width="w-28" value={holding.typed.paid} onChange={(paid) => setHolding({ ...holding, typed: { ...holding.typed, paid } })} />
       </EditForm>
       <EditForm label="Cash" editing={cash.editing} busy={save.isPending} onCancel={clearCash} onSubmit={(done) =>
           apply(putCash(portfolio, cash.typed, cash.editing), () => {
@@ -208,7 +247,7 @@ function PortfolioTable({ portfolio, save, onOpen }: PortfolioTableProps) {
           })
         }>
         <Field label="Currency" placeholder="SEK" width="w-28" value={cash.typed.currency} onChange={(currency) => setCash({ ...cash, typed: { ...cash.typed, currency } })} />
-        <Field label="Amount of cash" placeholder="Amount" width="w-24" value={cash.typed.amount} onChange={(amount) => setCash({ ...cash, typed: { ...cash.typed, amount } })} />
+        <Field label="Amount" placeholder="1000" width="w-24" value={cash.typed.amount} onChange={(amount) => setCash({ ...cash, typed: { ...cash.typed, amount } })} />
       </EditForm>
       {problem && (
         <p role="alert" className="text-down">
@@ -216,13 +255,29 @@ function PortfolioTable({ portfolio, save, onOpen }: PortfolioTableProps) {
         </p>
       )}
 
-      {!empty && <p className="text-xs text-muted">Today counts moves in share prices and exchange rates since yesterday. A market that hasn&apos;t opened yet today counts as no move.</p>}
+      {!empty && (
+        <div className="flex flex-col gap-1 text-xs text-muted">
+          {!loading && noGain.length > 0 && (
+            <p>
+              {valued.gain ? "Not in the gain" : "To see gains, edit in an average cost"}: {costsNeeded(noGain)}.
+            </p>
+          )}
+          {!loading && notSplit.length > 0 && <p>To split the gain into price and currency, edit in an average cost: {costsNeeded(notSplit)}.</p>}
+          <p>Today counts moves in share prices and exchange rates since yesterday. A market that hasn&apos;t opened yet today counts as no move.</p>
+          <p>
+            Avg cost is for one share, in the currency it&apos;s quoted in. A foreign share&apos;s cost in {base} as well splits its gain: from price is what it would be had the exchange rate stood still, and from currency is the rest. Dividends aren&apos;t counted.
+          </p>
+        </div>
+      )}
     </div>
   );
 }
 
 const shares = new Intl.NumberFormat("en-US", { maximumFractionDigits: 6 });
 const formatShares = (value: number) => shares.format(value);
+
+/** "KO (in SEK), PEP (in USD and SEK)": the holdings missing an average cost, and in which currencies. */
+const costsNeeded = (holdings: { symbol: string; needs?: string }[]) => holdings.map(({ symbol, needs }) => `${symbol} (in ${needs})`).join(", ");
 
 const toneOf = (amount: number) => (amount > 0 ? "text-up" : amount < 0 ? "text-down" : "text-muted");
 
@@ -252,6 +307,35 @@ function WorthCells({ worth: { value, weight, today, missing }, loading }: { wor
       <td>{formatInteger(value)}</td>
       <td>{weight === undefined ? "—" : formatFraction(weight)}</td>
       <td>{today === undefined ? "—" : <Move amount={today} />}</td>
+    </>
+  );
+}
+
+/** The gain's parts in whole numbers. The last is what the others leave of the rounded total, so they always add up to it. */
+function GainParts({ total, price, unsplit }: { total: number; price: number; unsplit: number }) {
+  const [fromPrice, rest] = [Math.round(price), Math.round(unsplit)];
+  return (
+    <p className="text-xs text-muted">
+      From share prices <Move amount={fromPrice} />, from exchange rates <Move amount={Math.round(total) - fromPrice - rest} />
+      {rest !== 0 && (
+        <>
+          , not split <Move amount={rest} />
+        </>
+      )}
+    </p>
+  );
+}
+
+/** The gain cells of a row, empty for cash. */
+function GainCells({ gain }: { gain?: Gain }) {
+  const none = <span className="text-muted">—</span>;
+  const price = gain?.price === undefined ? undefined : Math.round(gain.price);
+  return (
+    <>
+      <td className="hidden @2xl:table-cell">{gain ? <Move amount={gain.total} /> : none}</td>
+      <td className={gain && toneOf(gain.total)}>{gain ? formatPercent(gain.percent) : none}</td>
+      <td className="hidden @4xl:table-cell">{price === undefined ? none : <Move amount={price} />}</td>
+      <td className="hidden @4xl:table-cell">{gain && price !== undefined ? <Move amount={Math.round(gain.total) - price} /> : none}</td>
     </>
   );
 }
@@ -313,9 +397,9 @@ function EditForm({ label, editing, busy, onSubmit, onCancel, children }: EditFo
         e.preventDefault();
         onSubmit(() => focus(0));
       }}
-      className="flex flex-wrap items-center gap-1.5"
+      className="flex flex-wrap items-end gap-1.5"
     >
-      <span className="w-14 text-muted">{label}</span>
+      <span className="w-14 py-0.5 text-muted">{label}</span>
       {children}
       <button type="submit" disabled={busy} className={BUTTON}>
         {editing ? "Save" : "Add"}
@@ -330,5 +414,10 @@ function EditForm({ label, editing, busy, onSubmit, onCancel, children }: EditFo
 }
 
 function Field({ label, placeholder, width, value, onChange }: { label: string; placeholder: string; width: string; value: string; onChange: (value: string) => void }) {
-  return <input value={value} onChange={(e) => onChange(e.target.value)} aria-label={label} title={label} placeholder={placeholder} autoComplete="off" spellCheck={false} className={`${width} ${FIELD}`} />;
+  return (
+    <label className={`${width} flex flex-col`}>
+      <span className="text-xs text-muted">{label}</span>
+      <input value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} autoComplete="off" spellCheck={false} className={FIELD} />
+    </label>
+  );
 }

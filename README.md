@@ -7,7 +7,7 @@ https://github.com/user-attachments/assets/ecdd9a44-452f-4aa7-a6f5-3d40d39833e3
 **The terminal:** 25 functions from one command bar, covering US stocks and ETFs, world indices, FX, crypto, commodities, SEC fundamentals and filings, and US macro and rates. Charts, a thesis check, a DCA optimizer, DCF valuation, options, screens and live prices. [Using it](#using-it).
 
 **With Claude:**
-- **An MCP server.** Claude Code uses FinTerminal's data as six read-only tools. The app itself never calls a model. [Using it with Claude](#using-it-with-claude).
+- **An MCP server.** Claude Code uses FinTerminal's data as seven read-only tools. The app itself never calls a model. [Using it with Claude](#using-it-with-claude).
 - **A daily brief.** Every weekday Claude writes what changed in your watchlist, quoting the SEC filings behind it. Code checks its figures, dates and quotes against their sources before it's saved. [A real brief](docs/sample-brief.md) · [How it's designed](docs/adr/0002-brief-design.md).
 - **Filing search.** Keyword search over a year of the watched companies' 10-Ks, 10-Qs and 8-Ks, for Claude to quote. [Searching filings](#searching-filings).
 - **In the cloud.** A scheduled Claude Code session writes the brief with your PC off, for you to read on your phone. [The brief with the PC off](#the-brief-with-the-pc-off).
@@ -118,7 +118,7 @@ Type anywhere to search, then press Enter to open the result in the focused pane
 
 Clicking a ticker in a list opens its thesis check (`THS`) in that panel. Each panel remembers its last 20 views for Back.
 
-Your layout and each panel's history are saved in the browser. Your watchlist is saved on the PC, in `~/.finterminal/watchlist.json`, so every browser on it shows the same list. What you enter in `PORT` is saved there too, in `portfolio/`, one file for each day you changed it. It never leaves the PC, apart from asking the data sources for those symbols' prices, and FinTerminal's tools for Claude don't read it. Each day's table from `watchlist_report` goes beside it, in `briefs/`, one file a day, and your companies' SEC filings in `filings/`, ready to search. To keep it somewhere else, set `FINTERMINAL_DATA` to a folder in `.env.local`. The first time, the list your browser kept moves there.
+Your layout and each panel's history are saved in the browser. Your watchlist is saved on the PC, in `~/.finterminal/watchlist.json`, so every browser on it shows the same list. What you enter in `PORT` is saved there too, in `portfolio/`, one file for each day you changed it. It leaves the PC in two ways only: the data sources are asked for those symbols' prices, and if you've added FinTerminal to Claude, `portfolio_report` gives Claude your holdings and their weights when you ask about them. Amounts of money, share counts and costs go to Claude only when a question needs them. Each day's table from `watchlist_report` goes beside it, in `briefs/`, one file a day, and your companies' SEC filings in `filings/`, ready to search. To keep it somewhere else, set `FINTERMINAL_DATA` to a folder in `.env.local`. The first time, the list your browser kept moves there.
 
 ### The status bar
 
@@ -141,7 +141,7 @@ FinTerminal is also an MCP server, so Claude can use its data as tools while it 
 claude mcp add --transport http finterminal http://localhost:3000/api/mcp
 ```
 
-Then ask Claude things like "Is NVDA above its 40-week line?", "Give me today's table for my watchlist" or "Compare the S&P 500's earnings yield with the 10-year Treasury."
+Then ask Claude things like "Is NVDA above its 40-week line?", "Give me today's table for my watchlist", "What has drifted in my portfolio?" or "Compare the S&P 500's earnings yield with the 10-year Treasury."
 
 | Tool | What it answers with |
 |---|---|
@@ -150,6 +150,7 @@ Then ask Claude things like "Is NVDA above its 40-week line?", "Give me today's 
 | `index_valuation` | What `VAL` shows: the S&P 500's and Nasdaq-100's P/E and EPS, trailing and on estimates, and the 10-year Treasury |
 | `dca_optimizer` | What `DCA` shows for a symbol: this month's zone and why, the last twelve months' zones, the backtest against plain DCA, and in how many 1, 3, 5 and 10-year windows the zones came out ahead |
 | `watchlist_report` | One row a symbol on your watchlist, or for the symbols asked about: `THS`'s summary, latest week and signal, and `DCA`'s zone this month and why. A symbol that can't be checked, such as a currency for `DCA`, shows why on its own row. 20 symbols take a few seconds, and moments once cached. For your watchlist it also saves the day's table and lists what changed since the last day saved: zones, trends, crossings of the 40-week line, new signals, new symbols, 10-Ks, 10-Qs and 8-Ks filed since, and earnings within a week. It links the latest results of each company that moved with nothing new filed. |
+| `portfolio_report` | What `PORT` shows: each holding's weight, today's move, gain and distance from its target, the split by sector, currency and country, your limits, the risk figures and the return beside the markets'. All in percentages, with amounts only when the question needs them, such as what it's all worth. Given an amount, it splits it by your own rules. Asked what to buy or sell, Claude is told to give what your rules say, and that it can't advise |
 | `search_filings` | The passages of your companies' SEC filings that best match some words, each with its form, date, section and link: the last year's 10-Ks, 10-Qs and 8-Ks, with their press releases. Given a filing's link, it searches that one, or shows how it begins |
 
 ### Searching filings
@@ -226,7 +227,7 @@ The tools only read. FinTerminal listens only on 127.0.0.1, the background serve
 
 It asks Claude Code, signed in as in your terminal, with only FinTerminal's MCP tools and the instructions in `evals/agent-prompt.json`. Each question is one short conversation on your Claude subscription, so the evals aren't in CI.
 
-Four sets of questions:
+Five sets of questions:
 
 | Set | What it is | A run |
 |---|---|---|
@@ -234,8 +235,11 @@ Four sets of questions:
 | `dev` | 66 questions generated from templates, across 60 symbols: US stocks, ETFs, indices, Swedish shares, listings too young to grade, currencies and tickers that don't exist | About 5 minutes |
 | `holdout` | 61 more, each with a symbol or a wording that `dev` never uses | About 5 minutes |
 | `brief` | Nine daily briefs, with `npm run brief`'s prompt, from a recorded report of seven public symbols with changes planted in it, and recorded passages of their filings. They're in the question and Claude has no tools, so every run grades the same input, with no FinTerminal running. Each brief must pass the check of its figures, dates and quotes, leave the table to the script, tell every planted change under its symbol, quote every filing it was given, and give no advice | Two minutes |
+| `portfolio` | Ten questions about a made-up portfolio, `evals/portfolio`: the largest holding, technology's share, what has drifted, the return, a split of new money, and what to sell, which it has to decline. It checks that Claude asks for amounts only when it needs them, and still picks `watchlist_report` for the watchlist | About a minute |
 
 Change prompts, tools or the model by looking at `dev` only, then check `holdout`: a gain there means the change generalises, rather than fitting the questions you looked at. After changing the brief's prompt, run `npm run eval -- --set brief --baseline haiku-brief`.
+
+The `portfolio` set stops unless FinTerminal is serving that made-up portfolio, so your own never ends up in a results file. Copy `evals/portfolio` into an empty folder, start a second copy with `FINTERMINAL_DATA` set to that folder, and give its address with `--url`.
 
 ```bash
 npm run eval

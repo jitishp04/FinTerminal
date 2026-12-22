@@ -134,7 +134,7 @@ export const CLAUDE = {
   mcp: {
     code: "MCP",
     title: "Claude calls in.",
-    line: "FinTerminal is an MCP server: Claude Code uses its data as six tools. The app never calls a model.",
+    line: "FinTerminal is an MCP server: Claude Code uses its data as seven tools. The app never calls a model.",
   },
   brief: {
     clip: "brief",

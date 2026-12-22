@@ -1,0 +1,70 @@
+{
+ "base": "SEK",
+ "holdings": [
+  {
+   "symbol": "KO",
+   "shares": 60,
+   "cost": 62,
+   "paid": {
+    "currency": "SEK",
+    "cost": 640
+   },
+   "target": 0.1
+  },
+  {
+   "symbol": "VOLV-B.ST",
+   "shares": 150,
+   "cost": 262,
+   "target": 0.2
+  },
+  {
+   "symbol": "SPY",
+   "shares": 15,
+   "cost": 640,
+   "paid": {
+    "currency": "SEK",
+    "cost": 6700
+   },
+   "target": 0.4
+  },
+  {
+   "symbol": "MCD",
+   "shares": 12,
+   "cost": 300,
+   "paid": {
+    "currency": "SEK",
+    "cost": 3100
+   },
+   "target": 0.15
+  },
+  {
+   "symbol": "ERIC-B.ST",
+   "shares": 300,
+   "cost": 80
+  },
+  {
+   "symbol": "VOD.L",
+   "shares": 3000,
+   "cost": 88,
+   "paid": {
+    "currency": "SEK",
+    "cost": 11.5
+   }
+  }
+ ],
+ "cash": [
+  {
+   "currency": "SEK",
+   "amount": 25000
+  }
+ ],
+ "rules": {
+  "margin": 0.02,
+  "sectors": {
+   "Technology": 0.15
+  },
+  "currencies": {
+   "USD": 0.7
+  }
+ }
+}

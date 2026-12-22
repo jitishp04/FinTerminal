@@ -12,12 +12,14 @@ vi.mock("./providers/yahoo", () => ({ history: vi.fn(), upcomingEarnings: vi.fn(
 vi.mock("./providers/sec", () => ({ filings: vi.fn() }));
 vi.mock("./filingIndex", async (original) => ({ ...(await original<typeof import("./filingIndex")>()), updateIndex: vi.fn(), searchFilings: vi.fn() }));
 vi.mock("./watchlistFile", () => ({ readWatchlist: vi.fn() }));
+vi.mock("./portfolioReport", () => ({ portfolioReport: vi.fn() }));
 const { quotes } = await import("./providers/quotes");
 const { loadThesis, loadValuation } = await import("./load");
 const { history, upcomingEarnings } = await import("./providers/yahoo");
 const { filings } = await import("./providers/sec");
 const { searchFilings, updateIndex } = await import("./filingIndex");
 const { readWatchlist } = await import("./watchlistFile");
+const { portfolioReport } = await import("./portfolioReport");
 
 const tool = (name: string) => TOOLS.find((each) => each.name === name)!;
 
@@ -180,6 +182,17 @@ describe("dca_optimizer", () => {
 
   it("is one of the tools", () => {
     expect(TOOLS.map(({ name }) => name)).toContain("dca_optimizer");
+  });
+});
+
+describe("portfolio_report", () => {
+  it("leaves out amounts unless they're asked for, and refuses what isn't an amount", async () => {
+    const run = tool("portfolio_report").run;
+    await run({});
+    expect(portfolioReport).toHaveBeenLastCalledWith({ amounts: undefined, newMoney: undefined });
+    await run({ amounts: true, newMoney: 5000 });
+    expect(portfolioReport).toHaveBeenLastCalledWith({ amounts: true, newMoney: 5000 });
+    for (const args of [{ amounts: "yes" }, { newMoney: 0 }, { newMoney: "5000" }]) await expect(run(args)).rejects.toThrow(/^Give (amounts|newMoney) as/);
   });
 });
 

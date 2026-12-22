@@ -18,12 +18,13 @@
 //   npm run eval -- --set holdout --baseline haiku-holdout
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
-import { parseArgs } from "node:util";
+import { isDeepStrictEqual, parseArgs } from "node:util";
 import { check, describeCheck, loadBaseline, MARGIN } from "./baseline.mjs";
 import { select } from "./cases.mjs";
 import { askClaude, claudeFolder, signedOut } from "./claude.mjs";
 import { gitState, hashOf, toolsHash } from "./experiment.mjs";
 import { grade } from "./grade.mjs";
+import { PORTFOLIO } from "./portfolioCases.mjs";
 
 const { values: options } = parseArgs({
   options: {
@@ -69,6 +70,16 @@ async function mcpTools() {
   }
 }
 
+/** Stops unless the server has the made-up portfolio, so your own never reaches a results file. */
+async function wantMadeUp() {
+  const served = await fetch(new URL("/api/portfolio", options.url)).then((response) => response.json());
+  if (isDeepStrictEqual(served, PORTFOLIO)) return;
+  stop(
+    `The portfolio questions are about a made-up portfolio, and the FinTerminal at ${options.url} has another.`,
+    "Copy evals/portfolio into an empty folder, start FinTerminal with FINTERMINAL_DATA set to that folder, and point here at it with --url.",
+  );
+}
+
 let cases;
 try {
   cases = select(options.set, { only: options.only?.split(",").map((id) => id.trim()), limit: options.limit === undefined ? undefined : Number(options.limit) });
@@ -98,6 +109,7 @@ const describe = ({ commit, dirty, prompt, tools }) =>
   `commit ${commit ?? "unknown"}${dirty ? " (uncommitted changes)" : ""} · prompt ${prompt} · tools ${tools ?? "unknown"}${REPEAT > 1 ? ` · each case asked ${REPEAT} times` : ""}`;
 
 const tools = BRIEF ? [] : await mcpTools();
+if (options.set === "portfolio") await wantMadeUp();
 console.log(`${cases.length} ${options.set} cases (${countBy(cases)}) for Claude (${MODEL}) ${BRIEF ? "with no tools" : `at ${ENDPOINT} (tools: ${tools.map(({ name }) => name).join(", ")})`}`);
 const place = await claudeFolder(BRIEF ? null : ENDPOINT, "finterminal-eval-");
 const today = new Date().toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });

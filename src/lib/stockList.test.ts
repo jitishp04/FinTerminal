@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { STOCK } from "./pages";
-import { parseChoice, pickList, sortStocks, type StockRow, tabFor } from "./stockList";
+import { firstStock, parseChoice, pickList, sortStocks, type StockRow, tabFor } from "./stockList";
 
 const ROWS: StockRow[] = [
   { symbol: "PEP", name: "PepsiCo, Inc.", weight: 0.05, move: -1.2 },
@@ -52,6 +52,27 @@ describe("pickList", () => {
   it("shows the one with something in it", () => {
     expect(pickList("own", "DIS", { own: [], watched: ["KO"] })).toBe("watched");
     expect(pickList("own", "DIS", { own: [], watched: [] })).toBe("own");
+  });
+});
+
+describe("firstStock", () => {
+  const quote = {};
+
+  it("is your largest holding with a price on Yahoo", () => {
+    expect(firstStock([{ symbol: "PEP", value: 10, quote }, { symbol: "FUND", value: 90 }, { symbol: "KO", value: 20, quote }], ["NKE"])).toBe("KO");
+  });
+
+  it("is your largest at your own prices when Yahoo has none of them", () => {
+    expect(firstStock([{ symbol: "A" }, { symbol: "FUND", value: 90 }], ["NKE"])).toBe("FUND");
+  });
+
+  it("is the first you added while Yahoo doesn't answer", () => {
+    expect(firstStock([{ symbol: "PEP" }, { symbol: "KO" }], ["NKE"])).toBe("PEP");
+  });
+
+  it("is the first you watch when you own nothing, and none when that's empty too", () => {
+    expect(firstStock([], ["NKE", "KO"])).toBe("NKE");
+    expect(firstStock([], [])).toBeUndefined();
   });
 });
 

@@ -24,13 +24,15 @@ const LINE = { width: 40, height: 20 };
 export const STOCK_LIST = "your-stocks";
 
 interface StockListProps {
+  /** Its place around the page. */
+  className?: string;
   /** What the page shows. */
   current?: Command;
   onOpen: (command: Command) => void;
 }
 
 /** What you own, or what you watch, beside the page. In a narrow window it's behind a button, and comes over the page. */
-export function StockList({ current, onOpen }: StockListProps) {
+export function StockList({ className = "", current, onOpen }: StockListProps) {
   const { portfolio, error: portfolioError } = usePortfolio();
   const { symbols: watched, error: watchlistError } = useWatchlist();
   const last = parseChoice(useSyncExternalStore(listStore.subscribe, listStore.getSnapshot, listStore.getServerSnapshot));
@@ -52,7 +54,7 @@ export function StockList({ current, onOpen }: StockListProps) {
       popover="auto"
       aria-label="Your stocks"
       onToggle={(e) => e.newState === "open" && panel.current?.querySelector<HTMLElement>("li a[tabindex='0']")?.focus()}
-      className="fixed inset-y-0 left-0 h-dvh max-h-none w-76 max-w-[85vw] flex-col border-r border-border bg-background text-foreground backdrop:bg-background/70 open:flex beside:static beside:flex beside:h-auto beside:shrink-0"
+      className={`fixed inset-y-0 left-0 h-dvh max-h-none w-76 max-w-[85vw] flex-col border-r border-border bg-background text-foreground backdrop:bg-background/70 open:flex beside:static beside:flex beside:h-auto beside:min-h-0 ${className}`}
     >
       <div className="flex min-h-11 shrink-0 items-center justify-between gap-2 border-b border-border px-3 text-xs">
         <div role="group" aria-label="Which stocks" className="-ml-1.5 flex gap-0.5">
@@ -97,7 +99,7 @@ export function StockList({ current, onOpen }: StockListProps) {
   );
 }
 
-interface SharedProps extends StockListProps {
+interface SharedProps extends Omit<StockListProps, "className"> {
   sort: Sort;
   /** After a click on one, not a move with the arrow keys. */
   onPick: () => void;

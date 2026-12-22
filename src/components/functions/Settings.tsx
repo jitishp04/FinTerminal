@@ -103,6 +103,31 @@ function Picture({ layout, look }: { layout: LayoutId; look?: Look }) {
             <Row />
           </span>
         </>
+      ) : layout === "list" ? (
+        <span className="flex flex-1 flex-col">
+          <span className="flex gap-1.5 border-b border-border bg-panel p-1.5">
+            <Bar className="w-1/6 bg-foreground" />
+            <Bar className="w-1/8 bg-muted" />
+            <Bar className="w-1/8 bg-muted" />
+            <Bar className="w-1/8 bg-muted" />
+          </span>
+          <span className="flex flex-1">
+            <span className="flex w-1/3 flex-col gap-1 border-r border-border p-1.5">
+              <Row up />
+              <span className="-mx-0.5 rounded-xs bg-selected p-0.5">
+                <Row />
+              </span>
+              <Row up />
+              <Row up />
+              <Row />
+              <Row up />
+            </span>
+            <span className="flex flex-1 flex-col gap-1.5 p-2">
+              <Bar className="w-1/3 bg-foreground" />
+              <Line />
+            </span>
+          </span>
+        </span>
       ) : (
         <span className="flex flex-1 flex-col">
           <span className="border-b border-border bg-panel p-1.5">

@@ -3,6 +3,7 @@ import { createLocalStore } from "./localStore";
 /** How the window is laid out. Any of them goes with any look. */
 export const LAYOUTS = [
   { id: "pages", title: "Pages", description: "A menu on the left, and one page at a time." },
+  { id: "list", title: "List and detail", description: "Your stocks always on the left, and the menu on top. It starts on your largest holding." },
   { id: "desk", title: "Desk", description: "Four panels at once. Each opens what you like." },
 ] as const;
 

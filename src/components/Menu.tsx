@@ -24,7 +24,7 @@ const ICONS: Record<string, ReactNode> = {
 /** The pages: down the left side, or along the bottom of a phone. `narrow` puts each name under its icon, as there. */
 export function Menu({ current, narrow }: { current?: Page; narrow: boolean }) {
   return (
-    <nav aria-label="Pages" className={`flex shrink-0 flex-col border-t border-border bg-panel md:border-t-0 md:border-r ${narrow ? "md:w-24 md:p-1.5 md:text-center md:text-[0.6875rem]" : "md:w-48 md:p-2"}`}>
+    <nav aria-label="Pages" className={`flex flex-col border-t border-border bg-panel max-md:row-start-3 md:row-span-2 md:row-start-1 md:border-t-0 md:border-r ${narrow ? "md:w-24 md:p-1.5 md:text-center md:text-[0.6875rem]" : "md:w-48 md:p-2"}`}>
       <p className={`hidden pt-1 pb-3 font-semibold md:block ${narrow ? "" : "px-2"}`}>FinTerminal</p>
       <ul className="flex md:flex-col md:gap-0.5">
         {MENU.map((page) => (
@@ -55,5 +55,31 @@ export function Menu({ current, narrow }: { current?: Page; narrow: boolean }) {
         ))}
       </div>
     </nav>
+  );
+}
+
+/** The same pages across the top, by name alone. */
+export function TopMenu({ current }: { current?: Page }) {
+  return (
+    <>
+      <PageLink href="/" className="shrink-0 rounded-sm font-semibold focus-visible:outline focus-visible:outline-accent max-lg:hidden">
+        FinTerminal
+      </PageLink>
+      <nav aria-label="Pages" className="-ml-1.5 shrink-0">
+        <ul className="flex gap-0.5">
+          {MENU.map((page) => (
+            <li key={page.slug}>
+              <PageLink
+                href={`/${page.slug}`}
+                aria-current={page === current ? "page" : undefined}
+                className={`block rounded-sm px-1.5 py-0.5 whitespace-nowrap focus-visible:outline focus-visible:outline-accent ${page === current ? "bg-selected text-on-selected" : "text-muted hover:bg-hover hover:text-foreground"}`}
+              >
+                {page.title}
+              </PageLink>
+            </li>
+          ))}
+        </ul>
+      </nav>
+    </>
   );
 }

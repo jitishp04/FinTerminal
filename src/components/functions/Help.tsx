@@ -1,8 +1,9 @@
 import type { Command } from "@/lib/commands";
 import { FUNCTIONS, GROUPS } from "@/lib/functions";
 import { openFunction } from "@/lib/suggest";
+import { CommandLink } from "../PageLink";
 
-/** Every function, grouped. Clicking one opens it in this panel. */
+/** Every function, grouped. Clicking one opens it here. */
 export function Help({ onOpen }: { onOpen: (command: Command) => void }) {
   return (
     <div className="flex flex-col gap-3">
@@ -15,16 +16,16 @@ export function Help({ onOpen }: { onOpen: (command: Command) => void }) {
           <ul>
             {FUNCTIONS.filter((f) => f.group === group).map((f) => (
               <li key={f.code}>
-                <button
-                  type="button"
-                  onClick={() => onOpen(openFunction(f))}
+                <CommandLink
+                  command={openFunction(f)}
+                  onOpen={onOpen}
                   className="flex w-full items-baseline gap-3 rounded-sm px-1 py-0.5 text-left hover:bg-border focus-visible:bg-border focus-visible:outline focus-visible:outline-amber"
                 >
                   <span className="w-12 shrink-0 font-semibold text-amber">{f.code}</span>
                   <span className="shrink-0">{f.title}</span>
                   <span className="min-w-0 truncate text-muted">{f.description}</span>
                   <span className="ml-auto shrink-0 text-muted">{f.example}</span>
-                </button>
+                </CommandLink>
               </li>
             ))}
           </ul>

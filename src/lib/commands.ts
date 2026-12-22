@@ -16,6 +16,9 @@ const ARG = /^[A-Z0-9_]{1,30}$/;
 export const isSymbol = (token: string) => SYMBOL.test(token);
 export const isArg = (token: string) => ARG.test(token);
 
+/** Whether a function can be given this argument: `ECO UNRATE`, `PORT RISK`. */
+export const takesArg = (fn: FunctionDef, token: string) => fn.arg !== undefined && isArg(token) && (fn.args?.includes(token) ?? true);
+
 const fail = (error: string): ParseResult => ({ ok: false, error });
 
 /** Parses `[SYMBOL] FUNCTION [ARG]`, case-insensitive. */
@@ -53,6 +56,6 @@ function build(def: FunctionDef, symbol: string | undefined, args: string[]): Pa
   if (symbol !== undefined && !SYMBOL.test(symbol)) return fail(`Invalid symbol: ${symbol}`);
   if (args.length > 0 && !def.arg) return fail(`${def.code} takes no arguments`);
   if (args.length > 1) return fail(`${def.code} takes one argument, e.g. ${def.example}`);
-  if (args.length === 1 && !ARG.test(args[0])) return fail(`Invalid argument: ${args[0]}`);
+  if (args.length === 1 && !takesArg(def, args[0])) return fail(def.args ? `${def.code} takes one of ${def.args.join(", ")}` : `Invalid argument: ${args[0]}`);
   return { ok: true, command: symbol === undefined ? { fn: def.code, args } : { fn: def.code, symbol, args } };
 }

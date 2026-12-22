@@ -6,8 +6,10 @@ import { localDate } from "@/lib/changes";
 import { type Command, tickerCommand } from "@/lib/commands";
 import { fetchApi } from "@/lib/fetchApi";
 import { formatChange, formatFraction, formatInteger, formatPercent, formatPrice } from "@/lib/format";
+import { PORTFOLIO_TABS } from "@/lib/pages";
 import { BASES, type Edited, type Gain, type Portfolio as Positions, putCash, putHolding, rateSymbols, removeCash, removeHolding, type ValuedPortfolio, valuePortfolio, type Worth } from "@/lib/portfolio";
 import type { TypedRules } from "@/lib/targets";
+import { CommandLink } from "../PageLink";
 import { PortfolioExposure } from "./PortfolioExposure";
 import { ImportButton, type PickedFile, PortfolioImport } from "./PortfolioImport";
 import { BUTTON, FIELD, formatShares, holdingLabel } from "./portfolioLook";
@@ -16,11 +18,9 @@ import { PortfolioReturn } from "./PortfolioReturn";
 import { PortfolioRisk } from "./PortfolioRisk";
 import { PortfolioTargets } from "./PortfolioTargets";
 import { QUOTE_TABLE, QuotesError, useQuotes } from "./quotes";
-import { Toggle } from "./Toggle";
 
 const PORTFOLIO = ["portfolio"];
 const NEW_HOLDING = { symbol: "", shares: "", cost: "", paid: "", price: "" };
-const VIEWS = ["Holdings", "Exposure", "Risk", "Targets", "New money", "Return"] as const;
 const NEW_CASH = { currency: "", amount: "" };
 
 /** The portfolio the server keeps, shared by every PORT panel. A change shows once it's saved. */
@@ -34,10 +34,10 @@ function usePortfolio() {
   return { portfolio: data, error, save };
 }
 
-/** What you own, valued in one currency on live prices. */
-export function Portfolio({ onOpen }: { onOpen: (command: Command) => void }) {
+/** What you own, valued in one currency on live prices. `view` is the tab: "RISK", or none for the holdings. */
+export function Portfolio({ view, onOpen }: { view?: string; onOpen: (command: Command) => void }) {
   const { portfolio, error, save } = usePortfolio();
-  if (portfolio) return <PortfolioPanel portfolio={portfolio} save={save} onOpen={onOpen} />;
+  if (portfolio) return <PortfolioPanel view={view} portfolio={portfolio} save={save} onOpen={onOpen} />;
   return error ? (
     <p role="alert" className="text-down">
       Couldn&apos;t load your portfolio: {error.message}
@@ -56,9 +56,8 @@ interface PanelProps {
 }
 
 /** The totals, on live prices, over whichever view is open. */
-function PortfolioPanel({ portfolio, save, onOpen }: PanelProps) {
+function PortfolioPanel({ view, portfolio, save, onOpen }: PanelProps & { view?: string }) {
   const { base } = portfolio;
-  const [view, setView] = useState<(typeof VIEWS)[number]>("Holdings");
   const [typedRules, setTypedRules] = useState<TypedRules | null>(null);
   const [money, setMoney] = useState("");
   const symbols = portfolio.holdings.map(({ symbol }) => symbol);
@@ -114,27 +113,33 @@ function PortfolioPanel({ portfolio, save, onOpen }: PanelProps) {
         </p>
       )}
       {!empty && (
-        <div role="group" aria-label="View" className="flex flex-wrap gap-1">
-          {VIEWS.map((each) => (
-            <Toggle key={each} pressed={each === view} onClick={() => setView(each)}>
-              {each}
-            </Toggle>
+        <nav aria-label="Portfolio" className="flex flex-wrap gap-1">
+          {PORTFOLIO_TABS.map(({ title, fn, arg }) => (
+            <CommandLink
+              key={title}
+              command={{ fn, args: arg ? [arg] : [] }}
+              onOpen={onOpen}
+              aria-current={arg === view ? "page" : undefined}
+              className={`rounded-sm px-1.5 py-0.5 ${arg === view ? "bg-border text-amber" : "text-muted hover:bg-border hover:text-foreground"}`}
+            >
+              {title}
+            </CommandLink>
           ))}
-        </div>
+        </nav>
       )}
-      {empty || view === "Holdings" ? (
+      {empty || view === undefined ? (
         <Holdings portfolio={portfolio} valued={valued} loading={loading} save={save} label={label} onOpen={onOpen} />
       ) : loading ? (
         <p role="status" className="text-muted">
           Loading prices…
         </p>
-      ) : view === "Exposure" ? (
+      ) : view === "EXPOSURE" ? (
         <PortfolioExposure valued={valued} label={label} />
-      ) : view === "Risk" ? (
+      ) : view === "RISK" ? (
         <PortfolioRisk valued={valued} base={base} label={label} />
-      ) : view === "Return" ? (
+      ) : view === "RETURN" ? (
         <PortfolioReturn portfolio={portfolio} label={label} />
-      ) : view === "New money" ? (
+      ) : view === "MONEY" ? (
         <PortfolioMoney portfolio={portfolio} valued={valued} label={label} typed={money} onType={setMoney} />
       ) : (
         <PortfolioTargets
@@ -228,7 +233,9 @@ function Holdings({ portfolio, valued, loading, save, label, onOpen }: HoldingsP
               <th scope="col" className="text-left">
                 Holding
               </th>
-              <th scope="col">Shares</th>
+              <th scope="col" className="hidden @lg:table-cell">
+                Shares
+              </th>
               <th scope="col" className="hidden @5xl:table-cell">
                 Avg cost
               </th>
@@ -237,7 +244,9 @@ function Holdings({ portfolio, valued, loading, save, label, onOpen }: HoldingsP
               </th>
               <th scope="col">Value</th>
               <th scope="col">Weight</th>
-              <th scope="col">Today</th>
+              <th scope="col" className="hidden @lg:table-cell">
+                Today
+              </th>
               <th scope="col" className="hidden @2xl:table-cell">
                 Gain
               </th>
@@ -257,16 +266,17 @@ function Holdings({ portfolio, valued, loading, save, label, onOpen }: HoldingsP
             {holdings.map((each) => (
               <tr key={each.symbol} onClick={() => onOpen(tickerCommand(each.symbol))} className="cursor-pointer hover:bg-border">
                 <td className="text-left">
-                  {/* Tells screen readers the row opens something; the click bubbles up to the row. */}
-                  <button
-                    type="button"
+                  {/* A link, so it can open in a new tab too; the rest of the row opens it as well. */}
+                  <CommandLink
+                    command={tickerCommand(each.symbol)}
+                    onOpen={onOpen}
                     title={[each.symbol, each.quote?.name ?? each.own?.name].filter(Boolean).join(": ")}
                     className="max-w-24 truncate align-bottom font-semibold text-amber focus-visible:outline focus-visible:outline-amber @2xl:max-w-32 @7xl:max-w-64"
                   >
                     {label(each.symbol)}
-                  </button>
+                  </CommandLink>
                 </td>
-                <td>{formatShares(each.shares)}</td>
+                <td className="hidden @lg:table-cell">{formatShares(each.shares)}</td>
                 <td className="hidden text-muted @5xl:table-cell">{each.cost === undefined ? "—" : formatPrice(each.cost)}</td>
                 <td className="hidden @2xl:table-cell">
                   {each.quote || each.own ? formatPrice((each.quote ?? each.own!).price) : "—"} <span className="text-xs text-muted">{(each.quote ?? each.own)?.currency}</span>
@@ -293,7 +303,7 @@ function Holdings({ portfolio, valued, loading, save, label, onOpen }: HoldingsP
             {valued.cash.map((each) => (
               <tr key={each.currency}>
                 <td className="text-left">{each.currency} cash</td>
-                <td>{formatPrice(each.amount, 2)}</td>
+                <td className="hidden @lg:table-cell">{formatPrice(each.amount, 2)}</td>
                 <td className="hidden @5xl:table-cell" />
                 <td className="hidden @2xl:table-cell" />
                 <WorthCells worth={each} loading={loading} />
@@ -421,7 +431,7 @@ function WorthCells({ worth: { value, weight, today, missing }, loading }: { wor
       <>
         <td className="text-muted">{loading ? "…" : missing}</td>
         <td className="text-muted">—</td>
-        <td className="text-muted">—</td>
+        <td className="hidden text-muted @lg:table-cell">—</td>
       </>
     );
   }
@@ -429,7 +439,7 @@ function WorthCells({ worth: { value, weight, today, missing }, loading }: { wor
     <>
       <td>{formatInteger(value)}</td>
       <td>{weight === undefined ? "—" : formatFraction(weight)}</td>
-      <td>{today === undefined ? "—" : <Move amount={today} />}</td>
+      <td className="hidden @lg:table-cell">{today === undefined ? "—" : <Move amount={today} />}</td>
     </>
   );
 }

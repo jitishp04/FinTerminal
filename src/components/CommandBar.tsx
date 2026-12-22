@@ -12,10 +12,10 @@ interface Option {
 }
 
 interface CommandBarProps {
-  /** The focused panel, where commands open. */
-  panel: number;
-  /** The focused panel's command, so a bare "DES" can reuse its ticker. */
-  current: Command;
+  /** The focused panel, where commands open. None on a page, which they replace. */
+  panel?: number;
+  /** What the panel or page shows, so a bare "DES" can reuse its ticker. */
+  current?: Command;
   onRun: (command: Command) => void;
 }
 
@@ -45,7 +45,7 @@ export function CommandBar({ panel, current, onRun }: CommandBarProps) {
     ? suggest(value, current).map((command) => ({ command, section: "Suggestions" }))
     : [
         ...recent.map((command) => ({ command, section: "Recent" })),
-        ...FUNCTIONS.map((fn) => ({ command: openFunction(fn, current.symbol), section: fn.group })),
+        ...FUNCTIONS.map((fn) => ({ command: openFunction(fn, current?.symbol), section: fn.group })),
       ];
   const activeIndex = Math.min(active, options.length - 1);
 
@@ -120,14 +120,17 @@ export function CommandBar({ panel, current, onRun }: CommandBarProps) {
           onMouseDown={() => setOpen(true)}
           onBlur={() => setOpen(false)}
           placeholder='Search a ticker or a function, e.g. "AAPL chart", "movers", "yield curve"'
-          autoFocus
+          // On a phone, focus would bring up the keyboard with every page.
+          autoFocus={panel !== undefined}
           autoComplete="off"
           spellCheck={false}
           className="min-w-0 flex-1 bg-transparent text-foreground outline-none placeholder:text-muted"
         />
-        <span className="shrink-0 rounded-sm bg-border px-1.5 text-xs text-muted" title="Results open in the highlighted panel. Tab switches panels.">
-          Panel {panel + 1}
-        </span>
+        {panel !== undefined && (
+          <span className="shrink-0 rounded-sm bg-border px-1.5 text-xs text-muted" title="Results open in the highlighted panel. Tab switches panels.">
+            Panel {panel + 1}
+          </span>
+        )}
         <button
           type="button"
           // Keep focus in the input so the list stays open.
@@ -177,7 +180,7 @@ export function CommandBar({ panel, current, onRun }: CommandBarProps) {
             </p>
           )}
           <p className="border-t border-border px-3 py-1 text-xs text-muted">
-            ↑↓ choose · Enter opens in panel {panel + 1} · Esc closes · Tab switches panel
+            ↑↓ choose · Enter opens{panel !== undefined && ` in panel ${panel + 1}`} · Esc closes{panel !== undefined && " · Tab switches panel"}
           </p>
         </div>
       )}

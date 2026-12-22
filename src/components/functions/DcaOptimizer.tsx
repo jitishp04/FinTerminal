@@ -144,7 +144,7 @@ function Optimizer({ history }: { history: History }) {
         )}
       </div>
 
-      <div className="flex flex-col gap-3 @3xl:flex-row">
+      <div className="flex flex-col gap-3 @4xl:flex-row">
         <Zones stats={stats} />
         {result && <Comparison zoned={result.zoned} plain={result.plain} from={result.from} />}
       </div>
@@ -189,7 +189,7 @@ function Verdict({ verdict, since, baseline, currency }: { verdict: MonthVerdict
 function Zones({ stats }: { stats: ReturnType<typeof zoneStats> }) {
   if (stats.graded === 0) return null;
   return (
-    <section aria-label="Months in each zone" className="flex flex-col gap-0.5 @3xl:w-64">
+    <section aria-label="Months in each zone" className="flex flex-col gap-0.5 @4xl:w-64">
       <h3 className="text-xs tracking-wider text-muted uppercase">Months in each zone</h3>
       <table className={QUOTE_TABLE}>
         <tbody>

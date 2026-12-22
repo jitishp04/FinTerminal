@@ -81,7 +81,7 @@ export function PortfolioTargets({ portfolio, valued, label, typed, onType, busy
           {invalid}
         </p>
       )}
-      <div className="grid gap-x-6 gap-y-3 @3xl:grid-cols-2">
+      <div className="grid gap-x-6 gap-y-3 @4xl:grid-cols-2">
         <table className={TABLE}>
           <Heading first="Holding" box="Target %" off="Gap" amount={`Gap, ${base}`} />
           <tbody>
@@ -172,7 +172,10 @@ function Limits({ title, rows, base, boxes, onType }: { title: string; rows: Lim
       <tbody>
         {rows.map(({ name, weight, limit, over, amount }) => (
           <tr key={name} className="hover:bg-border">
-            <td className="text-left">{name}</td>
+            {/* Takes the spare width, so a long name is what gives way on a phone. */}
+            <td title={name} className="w-full max-w-0 truncate text-left">
+              {name}
+            </td>
             <td>{formatFraction(weight)}</td>
             <td>
               <Percent name={`Limit for ${name}`} value={boxes[name] ?? ""} onChange={(text) => onType({ ...boxes, [name]: text })} />

@@ -3,12 +3,12 @@
 import { Component, type ReactNode } from "react";
 
 interface PanelBoundaryProps {
-  /** The panel's command: opening another one clears the crash. */
+  /** What the page or panel shows: opening something else clears the crash. */
   command: string;
   children: ReactNode;
 }
 
-/** Keeps a crash inside its panel, so the others carry on. */
+/** Keeps a crash inside its page or panel, so the rest carries on. */
 export class PanelBoundary extends Component<PanelBoundaryProps, { crashed: boolean }> {
   state = { crashed: false };
 
@@ -24,7 +24,7 @@ export class PanelBoundary extends Component<PanelBoundaryProps, { crashed: bool
     if (!this.state.crashed) return this.props.children;
     return (
       <p role="alert" className="text-down">
-        This panel hit an error. Open another function here, or reload the page.
+        Something went wrong here. Open something else, or reload the page.
       </p>
     );
   }

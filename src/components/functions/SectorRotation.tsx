@@ -8,6 +8,7 @@ import { formatPercent, formatPrice } from "@/lib/format";
 import { SECTORS } from "@/lib/monitors";
 import { change, MOMENTUM_WEEKS, quadrant, rotation, TREND_WEEKS } from "@/lib/rotation";
 import type { Rotation } from "@/lib/types";
+import { CommandLink } from "../PageLink";
 import { QUOTE_TABLE } from "./quotes";
 import { type MapSector, QUADRANT_COLORS, RotationMap } from "./RotationMap";
 import { SourceError } from "./SourceError";
@@ -113,16 +114,17 @@ export function SectorRotation({ onOpen }: { onOpen: (command: Command) => void 
                     className={`cursor-pointer hover:bg-border ${active === symbol ? "bg-border" : ""}`}
                   >
                     <td className="text-left">
-                      {/* Tells screen readers the row opens something; the click bubbles up to the row. */}
-                      <button
-                        type="button"
+                      {/* A link, so it can open in a new tab too; the rest of the row opens it as well. */}
+                      <CommandLink
+                        command={tickerCommand(symbol)}
+                        onOpen={onOpen}
                         title={name}
                         onFocus={() => setActive(symbol)}
                         onBlur={() => setActive(undefined)}
                         className="font-semibold text-amber focus-visible:outline focus-visible:outline-amber"
                       >
                         {symbol}
-                      </button>
+                      </CommandLink>
                     </td>
                     {/* Takes the spare width, so a long name is what gives way. */}
                     <td className="hidden w-full max-w-0 truncate text-left text-muted @md:table-cell">{name}</td>

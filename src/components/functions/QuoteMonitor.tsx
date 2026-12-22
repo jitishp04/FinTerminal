@@ -4,6 +4,7 @@ import { useMemo } from "react";
 import { type Command, tickerCommand } from "@/lib/commands";
 import { formatUpdated } from "@/lib/format";
 import type { MonitorGroup } from "@/lib/monitors";
+import { CommandLink } from "../PageLink";
 import { QUOTE_TABLE, QuoteCells, QuotesError, useQuotes } from "./quotes";
 
 interface QuoteMonitorProps {
@@ -50,15 +51,16 @@ export function QuoteMonitor({ groups, onOpen }: QuoteMonitorProps) {
                 >
                   {/* In a narrow panel, the name is what gives way. */}
                   <td className="w-full max-w-0 text-left @md:w-auto @md:max-w-none">
-                    {/* Tells screen readers the row opens something; the click bubbles up to the row. */}
-                    <button
-                      type="button"
+                    {/* A link, so it can open in a new tab too; the rest of the row opens it as well. */}
+                    <CommandLink
+                      command={tickerCommand(symbol)}
+                      onOpen={onOpen}
                       title={symbol}
                       className="block max-w-full truncate font-semibold text-amber focus-visible:outline focus-visible:outline-amber"
                     >
                       {name}
                       {unit && <span className="ml-1.5 text-xs font-normal text-muted">{unit}</span>}
-                    </button>
+                    </CommandLink>
                   </td>
                   <QuoteCells quote={quote} loading={loading} decimals={decimals} />
                   <td className="hidden text-muted @md:table-cell">

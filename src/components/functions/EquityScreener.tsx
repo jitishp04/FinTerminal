@@ -17,6 +17,7 @@ import {
   sortRows,
 } from "@/lib/screens";
 import type { Screen, ScreenRow } from "@/lib/types";
+import { CommandLink } from "../PageLink";
 import { QUOTE_TABLE } from "./quotes";
 import { SourceError } from "./SourceError";
 
@@ -132,7 +133,7 @@ export function EquityScreener({ onOpen }: { onOpen: (command: Command) => void 
                 </thead>
                 <tbody>
                   {rows.map((row) => (
-                    <Row key={row.symbol} row={row} onOpen={() => onOpen(tickerCommand(row.symbol))} />
+                    <Row key={row.symbol} row={row} onOpen={onOpen} />
                   ))}
                 </tbody>
               </table>
@@ -171,17 +172,17 @@ function Header({ column, sort, onSort }: { column: (typeof COLUMNS)[number]; so
   );
 }
 
-function Row({ row, onOpen }: { row: ScreenRow; onOpen: () => void }) {
+function Row({ row, onOpen }: { row: ScreenRow; onOpen: (command: Command) => void }) {
   const { symbol, name, price, changePercent, volume, marketCap, peRatio, week52Low, week52High } = row;
   const tone = !changePercent ? "text-muted" : changePercent > 0 ? "text-up" : "text-down";
   const position = rangePosition(row);
   return (
-    <tr onClick={onOpen} className="cursor-pointer hover:bg-border">
+    <tr onClick={() => onOpen(tickerCommand(symbol))} className="cursor-pointer hover:bg-border">
       <td className="text-left">
-        {/* Tells screen readers the row opens something; the click bubbles up to the row. */}
-        <button type="button" title={name} className="font-semibold text-amber focus-visible:outline focus-visible:outline-amber">
+        {/* A link, so it can open in a new tab too; the rest of the row opens it as well. */}
+        <CommandLink command={tickerCommand(symbol)} onOpen={onOpen} title={name} className="font-semibold text-amber focus-visible:outline focus-visible:outline-amber">
           {symbol}
-        </button>
+        </CommandLink>
       </td>
       {/* Takes the spare width, so a long company name is what gives way. */}
       <td className="hidden w-full max-w-0 truncate text-left text-muted @2xl:table-cell">{name}</td>

@@ -8,6 +8,7 @@ import { formatCompact } from "@/lib/format";
 import type { Quote } from "@/lib/types";
 import { addSymbol, browserWatchlist, parseWatchlist, removeSymbol } from "@/lib/watchlist";
 import type { SavedWatchlist } from "@/lib/watchlistFile";
+import { CommandLink } from "../PageLink";
 import { OpenButtons } from "./OpenButtons";
 import { QUOTE_TABLE, QuoteCells, QuotesError, useQuotes } from "./quotes";
 
@@ -166,14 +167,15 @@ function Row({ symbol, quote, loading, missing, onOpen, onRemove }: RowProps) {
   return (
     <tr onClick={() => onOpen(tickerCommand(symbol))} className="cursor-pointer hover:bg-border">
       <td className="text-left">
-        {/* Tells screen readers the row opens something; the click bubbles up to the row. */}
-        <button
-          type="button"
+        {/* A link, so it can open in a new tab too; the rest of the row opens it as well. */}
+        <CommandLink
+          command={tickerCommand(symbol)}
+          onOpen={onOpen}
           title={quote?.name}
           className="font-semibold text-amber focus-visible:outline focus-visible:outline-amber"
         >
           {symbol}
-        </button>
+        </CommandLink>
       </td>
       <QuoteCells quote={quote} loading={loading} missing={missing} />
       <td className="hidden @md:table-cell">{quote?.volume ? formatCompact(quote.volume) : "—"}</td>

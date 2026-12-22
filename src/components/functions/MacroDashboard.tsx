@@ -5,6 +5,7 @@ import type { Command } from "@/lib/commands";
 import { fetchApi, pollEvery } from "@/lib/fetchApi";
 import { formatIndicator, MACRO_REFRESH, sparkPoints } from "@/lib/macro";
 import type { MacroIndicator } from "@/lib/types";
+import { CommandLink } from "../PageLink";
 import { MacroError } from "./MacroError";
 import { QUOTE_TABLE } from "./quotes";
 
@@ -55,14 +56,15 @@ export function MacroDashboard({ onOpen }: { onOpen: (command: Command) => void 
             >
               {/* In a narrow panel, the name is what gives way. */}
               <td className="w-full max-w-0 text-left">
-                {/* Tells screen readers the row opens something; the click bubbles up to the row. */}
-                <button
-                  type="button"
+                {/* A link, so it can open in a new tab too; the rest of the row opens it as well. */}
+                <CommandLink
+                  command={{ fn: "ECO", args: [indicator.id] }}
+                  onOpen={onOpen}
                   title={indicator.id}
                   className="block max-w-full truncate font-semibold text-amber focus-visible:outline focus-visible:outline-amber"
                 >
                   {indicator.label}
-                </button>
+                </CommandLink>
               </td>
               <td>{formatIndicator(indicator.latest, indicator)}</td>
               <td className="text-muted">{formatIndicator(indicator.prior, indicator)}</td>

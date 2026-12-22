@@ -1,7 +1,9 @@
 // What several routes answer with, worked out here so FinTerminal's MCP tools answer from the same place.
+import type { Grade } from "./allocate";
 import { ApiError } from "./api";
 import { AT_ONCE, atMost } from "./atMost";
 import { rateSymbol, unitOf } from "./portfolio";
+import { DCA_TYPES, gradeMonths } from "./dca";
 import * as fred from "./providers/fred";
 import { nasdaq100Members, sp500Members } from "./providers/indexMembers";
 import * as yahoo from "./providers/yahoo";
@@ -21,6 +23,23 @@ export async function loadMakeups(symbols: string[]): Promise<{ makeups: Makeup[
     }),
   );
   return { makeups: makeups.filter((each) => each !== undefined), failed };
+}
+
+/** This month's DCA zone for each symbol, as its DCA panel shows it. One DCA can't grade isn't in `grades`; the ones Yahoo didn't answer for are in `failed`. */
+export async function loadGrades(symbols: string[]): Promise<{ grades: (Grade & { symbol: string })[]; failed: string[] }> {
+  const failed: string[] = [];
+  const grades = await atMost(AT_ONCE, [...new Set(symbols)], async (symbol) => {
+    try {
+      const { type, days } = await yahoo.history(symbol);
+      const latest = DCA_TYPES.has(type) ? gradeMonths(days).at(-1) : undefined;
+      return latest && { symbol, zone: latest.zone, graded: latest.graded };
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 404) return undefined;
+      console.error(error);
+      failed.push(symbol);
+    }
+  });
+  return { grades: grades.filter((each) => each !== undefined), failed };
 }
 
 const SP500 = "^GSPC";

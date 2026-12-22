@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "./api";
-import { loadMakeups, loadPriceWeeks } from "./load";
+import { loadGrades, loadMakeups, loadPriceWeeks } from "./load";
 import * as yahoo from "./providers/yahoo";
 
 vi.mock("./providers/yahoo");
@@ -49,6 +49,19 @@ describe("loadPriceWeeks", () => {
     const { closes, failed } = await load(["SE0001234567", "KO"]);
     expect(failed).toEqual(["KO"]);
     expect([closes["SE0001234567"], closes.KO].map((list) => list.every((each) => each === null))).toEqual([true, true]);
+  });
+});
+
+describe("loadGrades", () => {
+  it("gives each symbol's zone this month, and leaves out what DCA doesn't grade", async () => {
+    // Five years that end in a crash: the deepest drop so far.
+    const days = Array.from({ length: 1826 }, (_, i) => ({ date: new Date(Date.UTC(2021, 11, 20 + i)).toISOString().slice(0, 10), close: i > 1800 ? 50 : 100 + (i % 40), adjClose: 100 }));
+    vi.mocked(yahoo.history).mockImplementation(async (symbol) => {
+      if (symbol === "SE0001234567") throw new ApiError(404, "Unknown symbol");
+      if (symbol === "KO") throw new Error("down");
+      return { symbol, type: symbol === "GC=F" ? "FUTURE" : "EQUITY", days: symbol === "NEW" ? days.slice(-30) : days, dividends: [] };
+    });
+    expect(await loadGrades(["PEP", "NEW", "GC=F", "SE0001234567", "KO"])).toEqual({ grades: [{ symbol: "PEP", zone: "4X", graded: true }, { symbol: "NEW", zone: "1X", graded: false }], failed: ["KO"] });
   });
 });
 

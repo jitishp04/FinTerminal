@@ -18,7 +18,7 @@ import { useEffect, useRef } from "react";
 import { minBarSpacing } from "@/lib/chartData";
 import { priceDecimals } from "@/lib/format";
 import type { ThesisWeek } from "@/lib/thesis";
-import { chartLook, cssColor as color } from "./chartLook";
+import { captionPane, chartLook, cssColor as color } from "./chartLook";
 
 const STRENGTH_PANE = 1;
 const RSI_PANE = 2;
@@ -36,7 +36,7 @@ interface Handles {
   strength: ISeriesApi<"Histogram">;
   rsi: ISeriesApi<"Line">;
   marks: ISeriesMarkersPluginApi<Time>;
-  colors: { up: string; down: string; muted: string; blue: string; yellow: string };
+  colors: { up: string; down: string; muted: string; foreground: string };
 }
 
 const at = (time: number) => time as UTCTimestamp;
@@ -51,10 +51,13 @@ const points = (weeks: ThesisWeek[], value: (week: ThesisWeek) => number | undef
 /** The weekly chart behind THS: price and bands, relative strength, then RSI. Fills its parent. */
 export function ThesisChart({
   weeks,
+  market,
   label,
   onHover,
 }: {
   weeks: ThesisWeek[];
+  /** What its strength is measured against. */
+  market: string;
   label: string;
   /** Called with the week of the mark under the pointer, or undefined when it leaves. */
   onHover: (time: number | undefined) => void;
@@ -65,7 +68,7 @@ export function ThesisChart({
   const viewed = useRef(false);
 
   useEffect(() => {
-    const [up, down, border, muted, blue, violet, yellow] = ["--up", "--down", "--border", "--muted", "--blue", "--violet", "--yellow"].map(color);
+    const [up, down, border, muted, foreground] = ["--up", "--down", "--border", "--muted", "--foreground"].map(color);
     const look = chartLook();
 
     const chart = createChart(container.current!, {
@@ -73,8 +76,7 @@ export function ThesisChart({
       layout: { ...look.layout, panes: { separatorColor: border } },
       autoSize: true,
       // Room for the labels, which would otherwise stretch the scale below zero.
-      rightPriceScale: { borderColor: border, scaleMargins: { top: 0.12, bottom: 0.26 } },
-      timeScale: { borderColor: border, lockVisibleTimeRangeOnResize: true },
+      rightPriceScale: { ...look.rightPriceScale, scaleMargins: { top: 0.12, bottom: 0.26 } },
     });
     const line = { lineWidth: 1, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false } as const;
     const candles = chart.addSeries(CandlestickSeries, {
@@ -86,17 +88,16 @@ export function ThesisChart({
     });
     const strength = chart.addSeries(
       HistogramSeries,
-      { priceFormat: { type: "price", precision: 1, minMove: 0.1 }, priceLineVisible: false, title: "Rel. strength" },
+      { priceFormat: { type: "price", precision: 1, minMove: 0.1 }, priceLineVisible: false },
       STRENGTH_PANE,
     );
     const rsi = chart.addSeries(
       LineSeries,
       {
-        color: yellow,
-        lineWidth: 2,
+        color: foreground,
+        lineWidth: 1,
         priceFormat: { type: "price", precision: 1, minMove: 0.1 },
         priceLineVisible: false,
-        title: "RSI 14",
         autoscaleInfoProvider: () => ({ priceRange: { minValue: 0, maxValue: 100 } }),
       },
       RSI_PANE,
@@ -111,17 +112,21 @@ export function ThesisChart({
     }
     const [pricePane] = chart.panes();
     pricePane.setStretchFactor(PRICE_SHARE);
+    // Room for the captions above the lines.
+    for (const series of [strength, rsi]) series.priceScale().applyOptions({ scaleMargins: { top: 0.24, bottom: 0.08 } });
+    captionPane(chart.panes()[STRENGTH_PANE], `Strength against the ${market}`);
+    captionPane(chart.panes()[RSI_PANE], "RSI, 14 weeks");
 
     handles.current = {
       chart,
       candles,
       trend: chart.addSeries(LineSeries, { ...line, lineWidth: 2 }),
-      upper: chart.addSeries(LineSeries, { ...line, color: `${violet}b3` }),
-      lower: chart.addSeries(LineSeries, { ...line, color: `${violet}b3` }),
+      upper: chart.addSeries(LineSeries, { ...line, color: `${muted}99` }),
+      lower: chart.addSeries(LineSeries, { ...line, color: `${muted}99` }),
       strength,
       rsi,
       marks: createSeriesMarkers(candles, [], { autoScale: false }),
-      colors: { up, down, muted, blue, yellow },
+      colors: { up, down, muted, foreground },
     };
     // A mark's id is its week, and a bar is too thin to point at, so this goes by the mark under the pointer.
     chart.subscribeCrosshairMove(({ hoveredObjectId }) => onHover(typeof hoveredObjectId === "string" ? Number(hoveredObjectId) : undefined));
@@ -131,12 +136,12 @@ export function ThesisChart({
       handles.current = null;
       viewed.current = false;
     };
-  }, [onHover]);
+  }, [market, onHover]);
 
   useEffect(() => {
     const h = handles.current;
     if (!h) return;
-    const { up, down, muted, blue, yellow } = h.colors;
+    const { up, down, muted, foreground } = h.colors;
     const decimals = priceDecimals(weeks.at(-1)?.bar.close ?? 100);
     // The labels' room below the candles can reach under zero, where the axis has nothing to say.
     const formatter = (price: number) => (price < 0 ? "" : price.toFixed(decimals));
@@ -161,7 +166,7 @@ export function ThesisChart({
 
     const marks: SeriesMarker<Time>[] = weeks.flatMap(({ bar, label: signal, momentum }) => [
       ...(momentum
-        ? [{ id: String(bar.time), time: at(bar.time), position: "aboveBar", shape: "circle", size: 0, text: "◆", color: yellow } as const]
+        ? [{ id: String(bar.time), time: at(bar.time), position: "aboveBar", shape: "circle", size: 0, text: "◆", color: foreground } as const]
         : []),
       ...(signal
         ? [
@@ -171,7 +176,7 @@ export function ThesisChart({
               position: "belowBar",
               shape: "arrowUp",
               text: signal,
-              color: signal === "VOL" ? blue : up,
+              color: foreground,
             } as const,
           ]
         : []),

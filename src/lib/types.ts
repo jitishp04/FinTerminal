@@ -391,7 +391,7 @@ export interface DcfInputs {
     value: number;
     operatingCashFlow: number;
     capitalExpenditures: number;
-    /** "the 4 quarters to 2026-09-30", or "FY2026" when a quarter is missing. */
+    /** "the 4 quarters to 30 Sept 2026", or "FY2026" when a quarter is missing. */
     period: string;
   };
   /** The latest balance sheet. A line the company didn't report is 0. */

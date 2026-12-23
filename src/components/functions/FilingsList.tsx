@@ -4,9 +4,11 @@ import { useQuery } from "@tanstack/react-query";
 import { type ReactNode, useState } from "react";
 import { fetchApi } from "@/lib/fetchApi";
 import { filingsUrl, formName, isInsiderForm, type FilingFilter } from "@/lib/filings";
+import { formatDay } from "@/lib/format";
 import type { Filings } from "@/lib/types";
 import { QuoteLine } from "./QuoteLine";
 import { SourceError } from "./SourceError";
+import { NAME, Table } from "./Table";
 import { Toggle } from "./Toggle";
 
 // The server keeps a company's list for an hour.
@@ -23,10 +25,10 @@ export function FilingsList({ symbol, filters, controls }: { symbol: string; fil
   });
 
   return (
-    <div className="flex h-full flex-col gap-1.5">
+    <div className="@container flex flex-col gap-3">
       <QuoteLine symbol={symbol} />
       {controls}
-      <div role="group" aria-label="Form" className="flex flex-wrap items-center gap-0.5 text-xs">
+      <div role="group" aria-label="Form" className="flex flex-wrap items-center gap-0.5">
         {filters.map((option) => (
           <Toggle key={option.label} pressed={option === filter} onClick={() => setFilter(option)}>
             {option.label}
@@ -55,41 +57,28 @@ function FilingsTable({ data: { symbol, filings, filesAsHolder } }: { data: Fili
   }
   return (
     <>
-      {/* Keeps a usable height in a short panel, which then scrolls to it. */}
-      <div className="@container min-h-40 flex-1 overflow-auto">
-        <table className="w-full text-left whitespace-nowrap [&_td]:px-1.5 [&_td]:py-(--row) [&_th]:px-1.5 [&_th]:py-(--row) [&_th]:font-normal">
-          <thead className="sticky top-0 bg-background text-xs text-muted">
-            <tr className="border-b border-border">
-              <th scope="col">Form</th>
-              <th scope="col">Filed</th>
-              <th scope="col">Report date</th>
-              <th scope="col" className="hidden w-full @md:table-cell">
-                Type
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {filings.map(({ form, filed, reportDate, url }) => (
-              <tr key={url}>
-                <td>
-                  <a
-                    href={url}
-                    target="_blank"
-                    rel="noreferrer"
-                    aria-label={`${form}, filed ${filed}, on sec.gov`}
-                    className="block text-link hover:underline"
-                  >
-                    {form}
-                  </a>
-                </td>
-                <td>{filed}</td>
-                <td>{reportDate ?? "—"}</td>
-                <td className="hidden text-muted @md:table-cell">{formName(form)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <Table
+        label="Filings"
+        rows={filings}
+        id={({ url }) => url}
+        columns={[
+          {
+            id: "form",
+            title: "Filing",
+            left: true,
+            className: NAME,
+            value: ({ form }) => formName(form) || form,
+            cell: ({ form, filed, url }) => (
+              <a href={url} target="_blank" rel="noreferrer" aria-label={`${formName(form)} ${form}, filed ${formatDay(filed)}, on sec.gov`} className="block truncate font-semibold hover:underline focus-visible:outline focus-visible:outline-accent">
+                {formName(form) || form}
+                {formName(form) && <span className="ml-2 text-xs font-normal text-muted">{form}</span>}
+              </a>
+            ),
+          },
+          { id: "filed", title: "Filed", value: ({ filed }) => filed, cell: ({ filed }) => formatDay(filed) },
+          { id: "period", title: "About", about: "The day it's about, or the end of its quarter or year", show: "hidden @sm:table-cell", className: "text-muted", value: ({ reportDate }) => reportDate ?? undefined, cell: ({ reportDate }) => (reportDate ? formatDay(reportDate) : "—") },
+        ]}
+      />
       <p className="text-xs text-muted">
         Up to 100, newest first, from the SEC&apos;s recent list, which goes back at least a year. Links open on sec.gov
         in a new tab.

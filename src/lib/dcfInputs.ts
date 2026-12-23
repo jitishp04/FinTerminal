@@ -1,6 +1,6 @@
 // What DCF starts from: trailing free cash flow, net debt and shares from the SEC, price and
 // beta from Yahoo, the 10-year Treasury from FRED. Or why a DCF doesn't fit the symbol.
-import { formatInteger } from "./format";
+import { formatDay, formatInteger } from "./format";
 import { typeLabel } from "./keyStats";
 import type { DcfInputs, DcfUnfit, Financials, Observation, Profile } from "./types";
 
@@ -44,7 +44,7 @@ function trailingFreeCashFlow({ annual, quarterly }: Sources): DcfInputs["freeCa
     const operating = lastFour(line(quarterly, "cashFlow", "operatingCashFlow"));
     const capex = lastFour(line(quarterly, "cashFlow", "capitalExpenditures"));
     if (operating !== null && capex !== null) {
-      return { value: operating - capex, operatingCashFlow: operating, capitalExpenditures: capex, period: `the 4 quarters to ${quarters[0].end}` };
+      return { value: operating - capex, operatingCashFlow: operating, capitalExpenditures: capex, period: `the 4 quarters to ${formatDay(quarters[0].end)}` };
     }
   }
   const operating = line(annual, "cashFlow", "operatingCashFlow")[0] ?? null;

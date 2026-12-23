@@ -31,7 +31,7 @@ export function NewsFeed({ symbol }: { symbol?: string }) {
   const news = useNews({ symbol, topic });
 
   return (
-    <div className="@container flex max-w-3xl flex-col gap-2">
+    <div className="@container flex flex-col gap-2">
       {symbol ? (
         <QuoteLine symbol={symbol} />
       ) : (
@@ -83,29 +83,40 @@ function Headlines({ news: { items, notes }, empty }: { news: News; empty: strin
   );
 }
 
-/** A headline and where it's from, with the start of its summary: two lines of it when `full`. */
+/** A headline and where it's from, with the start of its summary. In a list of its own (`full`), when and where come first, in a column where there's room. */
 export function Headline({ item: { title, url, time, source, summary }, full }: { item: NewsItem; full?: boolean }) {
-  const from = (
-    <span className="shrink-0">
-      {source} · {formatUpdated(time, new Date())}
-    </span>
-  );
-  return (
-    <li className={`border-b border-border last:border-b-0 ${full ? "py-2.5" : "py-1"}`}>
-      <a href={url} target="_blank" rel="noreferrer" className={`block hover:underline ${full ? "text-base font-medium" : ""}`}>
-        {title}
-      </a>
-      {full ? (
-        <>
-          {summary && <p className="mt-0.5 line-clamp-2 text-muted">{summary}</p>}
-          <p className="mt-0.5 text-xs text-muted">{from}</p>
-        </>
-      ) : (
+  const when = formatUpdated(time, new Date());
+  if (!full) {
+    return (
+      <li className="border-b border-line py-1 last:border-b-0">
+        <a href={url} target="_blank" rel="noreferrer" className="block hover:underline">
+          {title}
+        </a>
         <p className="flex gap-2 text-xs text-muted">
-          {from}
+          <span className="shrink-0">
+            {source}, {when}
+          </span>
           {summary && <span className="min-w-0 truncate">{summary}</span>}
         </p>
-      )}
+      </li>
+    );
+  }
+  return (
+    <li className="border-b border-line py-2.5 last:border-b-0 @3xl:grid @3xl:grid-cols-[10rem_minmax(0,1fr)] @3xl:gap-x-5">
+      <div className="min-w-0">
+        <a href={url} target="_blank" rel="noreferrer" className="block font-semibold hover:underline focus-visible:outline focus-visible:outline-accent">
+          {title}
+        </a>
+        {summary && (
+          <p title={summary} className="line-clamp-2 text-muted @3xl:line-clamp-1">
+            {summary}
+          </p>
+        )}
+      </div>
+      <p className="flex gap-2 text-xs text-muted @3xl:order-first @3xl:flex-col @3xl:gap-0">
+        <span className="@3xl:text-sm @3xl:text-foreground">{when}</span>
+        <span className="truncate">{source}</span>
+      </p>
     </li>
   );
 }

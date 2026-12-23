@@ -4,11 +4,11 @@ import { createChart, HistogramSeries, LineSeries, PriceScaleMode, type IChartAp
 import { useEffect, useRef } from "react";
 import { type MonthVerdict, ZONES, type ZoneId } from "@/lib/dca";
 import { minBarSpacing } from "@/lib/chartData";
-import { chartLook, cssColor as color } from "./chartLook";
+import { captionPane, chartLook, cssColor as color } from "./chartLook";
 
 const ZONE_PANE = 1;
 // The price pane's height, against 1 for the zone strip.
-const PRICE_SHARE = 3;
+const PRICE_SHARE = 2.5;
 
 /** Each zone's bar in the strip: buy zones up by their multiple, trims down. */
 const BAR: Record<ZoneId, number> = { "4X": 4, "3X": 3, "2X": 2, "1X": 1, LIGHT_TRIM: -1, STRONG_TRIM: -2 };
@@ -19,8 +19,8 @@ const ZONE_COLORS: Record<ZoneId, [string, string]> = {
   "3X": ["--foreground", "bb"],
   "2X": ["--foreground", "77"],
   "1X": ["--foreground", "33"],
-  LIGHT_TRIM: ["--warn", "cc"],
-  STRONG_TRIM: ["--down", "ff"],
+  LIGHT_TRIM: ["--muted", "88"],
+  STRONG_TRIM: ["--muted", "ff"],
 };
 
 interface Handles {
@@ -56,8 +56,7 @@ export function DcaChart({
       layout: { ...look.layout, panes: { separatorColor: border } },
       autoSize: true,
       // Decades of growth read as a line on a log scale, not a hockey stick.
-      rightPriceScale: { borderColor: border, mode: PriceScaleMode.Logarithmic },
-      timeScale: { borderColor: border, lockVisibleTimeRangeOnResize: true },
+      rightPriceScale: { ...look.rightPriceScale, mode: PriceScaleMode.Logarithmic, tickMarkDensity: 1.6 },
     });
     const price = chart.addSeries(LineSeries, { color: color("--foreground"), lineWidth: 2, priceLineVisible: false });
     const zones = chart.addSeries(
@@ -65,11 +64,13 @@ export function DcaChart({
       {
         priceLineVisible: false,
         lastValueVisible: false,
-        priceFormat: { type: "custom", minMove: 1, formatter: (value: number) => (value > 0 ? `${value}X` : value < 0 ? "Trim" : "") },
+        priceFormat: { type: "custom", minMove: 1, formatter: (value: number) => (value >= 1 ? `${Math.round(value)}X` : value <= -1 ? "Trim" : "") },
       },
       ZONE_PANE,
     );
     chart.panes()[0].setStretchFactor(PRICE_SHARE);
+    zones.priceScale().applyOptions({ scaleMargins: { top: 0.28, bottom: 0.02 } });
+    captionPane(chart.panes()[ZONE_PANE], "Each month's zone: buys above the line, trims below");
     handles.current = {
       chart,
       price,

@@ -22,7 +22,7 @@ import { formatChange, formatDay, formatInteger, formatMonth, formatPercent, for
 import { typeLabel } from "@/lib/keyStats";
 import type { History } from "@/lib/types";
 import { DcaChart, ZoneName } from "./DcaChart";
-import { QUOTE_TABLE } from "./quotes";
+import { FIELD } from "./portfolioLook";
 import { QuoteLine } from "./QuoteLine";
 import { Redrawn } from "./Redrawn";
 import { SourceError } from "./SourceError";
@@ -31,7 +31,7 @@ import { Toggle } from "./Toggle";
 // The server holds a history for 4 hours; it changes once a day.
 const FRESH = 4 * 60 * 60_000;
 const ZONE_ORDER: ZoneId[] = ["4X", "3X", "2X", "1X", "LIGHT_TRIM", "STRONG_TRIM"];
-const FIELD = "rounded-sm border border-border bg-panel px-1.5 py-0.5 focus:border-accent focus:outline-none";
+const FIGURES = "w-full text-right whitespace-nowrap [&_td]:py-(--row) [&_td]:pl-4 [&_th]:py-(--row) [&_th]:font-normal [&_tr]:border-b [&_tr]:border-line [&_thead_tr]:border-border";
 
 const share = (fraction: number) => `${formatPrice(100 * fraction, 0)}%`;
 const money = (value: number) => formatPrice(value, 2);
@@ -76,7 +76,7 @@ export function DcaOptimizer({ symbol }: { symbol: string }) {
     body = <Optimizer history={history.data} />;
   }
   return (
-    <div className="flex h-full flex-col gap-1.5">
+    <div className="flex h-full flex-col gap-3">
       <QuoteLine symbol={symbol} />
       {body}
     </div>
@@ -106,12 +106,12 @@ function Optimizer({ history }: { history: History }) {
   const pointed = verdicts.find((verdict) => verdict.month === hovered);
 
   return (
-    <div className="@container flex min-h-0 flex-1 flex-col gap-2">
+    <div className="@container flex min-h-0 flex-1 flex-col gap-4">
       <Verdict verdict={latest} since={since} baseline={baseline > 0 ? baseline : undefined} currency={history.currency} />
 
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
         <label className="flex items-center gap-1.5">
-          <span className="text-muted">Baseline</span>
+          <span className="text-muted">Your normal amount</span>
           <input
             type="number"
             inputMode="decimal"
@@ -120,7 +120,7 @@ function Optimizer({ history }: { history: History }) {
             value={baselineText}
             onChange={(e) => setBaselineText(e.target.value)}
             aria-invalid={!(baseline > 0)}
-            className={`w-20 ${FIELD}`}
+            className={`w-20 text-right ${FIELD}`}
           />
           <span className="text-muted">{history.currency} a month</span>
         </label>
@@ -133,13 +133,13 @@ function Optimizer({ history }: { history: History }) {
         )}
         {!(baseline > 0) && (
           <span role="alert" className="text-down">
-            Enter a baseline above 0.
+            Enter an amount above 0.
           </span>
         )}
       </div>
 
       {/* Keeps a usable size in a short panel, which then scrolls to it. */}
-      <div className="relative min-h-48 flex-1">
+      <div className="relative min-h-64 flex-1">
         <Redrawn>
           <DcaChart verdicts={verdicts} label={`${history.symbol} month-end closes with each month's zone`} onHover={setHovered} />
         </Redrawn>
@@ -151,13 +151,13 @@ function Optimizer({ history }: { history: History }) {
         )}
       </div>
 
-      <div className="flex flex-col gap-3 @4xl:flex-row">
+      <div className="flex flex-col gap-x-12 gap-y-5 @4xl:flex-row">
         <Zones stats={stats} />
         {result && <Comparison zoned={result.zoned} plain={result.plain} from={result.from} />}
       </div>
       <Windows windows={windows} />
 
-      <p className="text-xs text-muted">
+      <p className="max-w-[100ch] text-xs text-muted">
         Each month is graded at its last close against the stock&apos;s own earlier month-ends, never later ones: 2X, 3X and
         4X when its drawdown from the 52-week high is deeper than 70%, 85% or 95% of them; a trim when its premium over the
         10-month average is higher than 85% or 95%. A month needs {GRADE_AFTER + 10} months of history first. The backtest
@@ -173,21 +173,23 @@ function Verdict({ verdict, since, baseline, currency }: { verdict: MonthVerdict
   const multiple = ZONES[zone].multiple;
   const reason = verdictReason(verdict, since);
   return (
-    <section aria-label="This month's verdict" className="flex flex-col gap-0.5">
-      <p className="flex flex-wrap items-baseline gap-x-3">
-        <ZoneName zone={zone} className="text-base font-semibold" />
-        <span className="text-xs text-muted">as of {formatDay(verdict.date)}, the month so far</span>
+    <section aria-label="This month's verdict" className="flex flex-col gap-1">
+      <p className="flex flex-wrap items-baseline gap-x-4 gap-y-1 text-xl font-semibold tracking-tight">
+        <ZoneName zone={zone} />
         {baseline !== undefined && (
           <span>
             {multiple === 0 ? "Nothing this month" : `${formatPrice(multiple * baseline, 2)} ${currency ?? ""} this month`}
-            <span className="text-muted">
-              {" "}
-              ({multiple} × {formatPrice(baseline, 2)})
-            </span>
+            {multiple > 0 && (
+              <span className="ml-2 text-sm font-normal tracking-normal text-muted">
+                {multiple} × {formatPrice(baseline, 2)}
+              </span>
+            )}
           </span>
         )}
       </p>
-      <p className="text-muted">{reason}</p>
+      <p className="text-muted">
+        {reason} As of {formatDay(verdict.date)}, the month so far.
+      </p>
       {falling && <p className="text-warn">Still falling: below a falling 10-month average.</p>}
     </section>
   );
@@ -196,9 +198,9 @@ function Verdict({ verdict, since, baseline, currency }: { verdict: MonthVerdict
 function Zones({ stats }: { stats: ReturnType<typeof zoneStats> }) {
   if (stats.graded === 0) return null;
   return (
-    <section aria-label="Months in each zone" className="flex flex-col gap-0.5 @4xl:w-64">
-      <h3 className="text-xs tracking-wider text-muted uppercase">Months in each zone</h3>
-      <table className={QUOTE_TABLE}>
+    <section aria-label="Months in each zone" className="flex flex-col gap-1 @4xl:w-80">
+      <h2 className="border-b border-border pb-(--row) font-semibold">Months in each zone</h2>
+      <table className={FIGURES}>
         <tbody>
           {ZONE_ORDER.map((zone) => (
             <tr key={zone}>
@@ -229,7 +231,7 @@ function Comparison({ zoned, plain, from }: { zoned: PlanResult; plain: PlanResu
         <Signed value={plan.value - plan.invested}>
           {formatChange(plan.value - plan.invested, 2)}
           {/* On its own line until the panel is wide: decades of gains make long numbers. */}
-          <span className="block @2xl:inline"> ({formatPercent(100 * (plan.value / plan.invested - 1))})</span>
+          <span className="block @6xl:inline"> ({formatPercent(100 * (plan.value / plan.invested - 1))})</span>
         </Signed>
       ),
     ],
@@ -237,16 +239,17 @@ function Comparison({ zoned, plain, from }: { zoned: PlanResult; plain: PlanResu
     ["Average cost", (plan) => formatPrice(plan.averageCost)],
   ];
   return (
-    <section aria-label="Backtest" className="flex min-w-0 flex-1 flex-col gap-0.5">
-      <h3 className="text-xs tracking-wider text-muted uppercase">Since {formatDay(from)}, the same money</h3>
-      <table className={QUOTE_TABLE}>
-        <thead className="text-xs text-muted">
-          <tr className="border-b border-border">
-            <th scope="col" />
-            <th scope="col" className="whitespace-normal">
+    <section aria-label="Backtest" className="flex min-w-0 flex-1 flex-col gap-1">
+      <table className={FIGURES}>
+        <thead>
+          <tr>
+            <th scope="col" className="text-left font-semibold! whitespace-normal @6xl:whitespace-nowrap">
+              The same money since {formatDay(from)}
+            </th>
+            <th scope="col" className="whitespace-normal text-muted">
               Following the zones
             </th>
-            <th scope="col" className="whitespace-normal">
+            <th scope="col" className="whitespace-normal text-muted">
               Plain monthly
             </th>
           </tr>

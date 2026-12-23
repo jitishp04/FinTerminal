@@ -77,7 +77,7 @@ describe("toDcfInputs", () => {
         value: 59957 * M,
         operatingCashFlow: 195878 * M,
         capitalExpenditures: 135921 * M,
-        period: "the 4 quarters to 2026-09-30",
+        period: "the 4 quarters to 30 Sept 2026",
       },
       balance: {
         date: "2026-09-30",
@@ -117,7 +117,7 @@ describe("toDcfInputs", () => {
     expect(toDcfInputs({ ...source, quarterly: losing })).toEqual({
       symbol: "MSFT",
       reason:
-        "MSFT's free cash flow was -$75,964M over the 4 quarters to 2026-09-30. A DCF grows positive cash flow, so it doesn't fit.",
+        "MSFT's free cash flow was -$75,964M over the 4 quarters to 30 Sept 2026. A DCF grows positive cash flow, so it doesn't fit.",
     });
   });
 

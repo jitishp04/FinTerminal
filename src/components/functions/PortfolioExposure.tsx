@@ -8,6 +8,7 @@ import { formatFraction } from "@/lib/format";
 import type { ValuedPortfolio } from "@/lib/portfolio";
 import type { Makeup } from "@/lib/types";
 import { Table } from "./Table";
+import { Fact } from "./Totals";
 
 /** What each holding is made of. It changes rarely, so it's asked for once a session. */
 export function useMakeups(symbols: string[]) {
@@ -62,21 +63,10 @@ export function PortfolioExposure({ valued, label }: { valued: ValuedPortfolio; 
 function Concentration({ largest, five, equal, label }: NonNullable<Exposure["concentration"]> & { label: (symbol: string) => string }) {
   return (
     <dl className="flex flex-wrap gap-x-6 gap-y-1">
-      <Figure name="Largest holding" value={formatFraction(largest.weight)} note={label(largest.symbol)} />
-      <Figure name="Five largest" value={formatFraction(five)} />
-      <Figure name="As concentrated as" value={equal.toFixed(1)} note="equal holdings, a fund counting as one" />
+      <Fact name="Largest holding" value={formatFraction(largest.weight)} note={label(largest.symbol)} />
+      <Fact name="Five largest" value={formatFraction(five)} />
+      <Fact name="As concentrated as" value={equal.toFixed(1)} note="equal holdings, a fund counting as one" />
     </dl>
-  );
-}
-
-export function Figure({ name, value, note }: { name: string; value: string; note?: string }) {
-  return (
-    <div>
-      <dt className="text-xs text-muted">{name}</dt>
-      <dd>
-        <span className="text-base font-semibold">{value}</span> {note && <span className="text-xs text-muted">{note}</span>}
-      </dd>
-    </div>
   );
 }
 

@@ -10,7 +10,7 @@ export function SourceError({ error, notAvailable }: { error: Error; notAvailabl
     );
   }
   return (
-    <p role="alert" className="text-down">
+    <p role="alert" className="text-warn">
       {error.message}
     </p>
   );

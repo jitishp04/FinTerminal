@@ -28,10 +28,10 @@ const MOVES = 5;
 export function MarketsToday({ onOpen }: { onOpen: OnOpen }) {
   return (
     <div className="@container -m-(--pad)">
-      <div className="p-(--pad)">
+      <div className="border-b border-border p-(--pad) empty:hidden">
         <InShort />
       </div>
-      <div className="grid grid-cols-[minmax(0,1fr)] border-t border-border @4xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+      <div className="grid grid-cols-[minmax(0,1fr)] @4xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <section aria-label="Indices" className="min-w-0 p-(--pad)">
           <PanelBoundary command={PAGE}>
             <QuoteMonitor groups={WORLD_INDICES} onOpen={onOpen} />
@@ -76,7 +76,8 @@ function InShort() {
       </p>
     );
   }
-  return <p className="text-base">{marketsInShort(new Map([...indices.quotes, ...sectors.quotes]), new Date(indices.updatedAt))}</p>;
+  const text = marketsInShort(new Map([...indices.quotes, ...sectors.quotes]), new Date(indices.updatedAt));
+  return text && <p className="text-base">{text}</p>;
 }
 
 function Moves({ type, title, onOpen }: { type: MoverType; title: string; onOpen: OnOpen }) {

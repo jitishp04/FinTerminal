@@ -53,7 +53,7 @@ export function PortfolioTargets({ portfolio, valued, label, names, typed, onTyp
     >
       <Summary holdings={holdings} sectors={loading ? [] : sectors} currencies={currencies} label={label} set={sum > 0 || holdings.some(({ target }) => target !== undefined) || [...sectors, ...currencies].some(({ limit }) => limit !== undefined)} />
       {error && (
-        <p role="alert" className="text-down">
+        <p role="alert" className="text-warn">
           Couldn&apos;t load the sectors, so their limits aren&apos;t checked: {error.message}
         </p>
       )}
@@ -83,7 +83,7 @@ export function PortfolioTargets({ portfolio, valued, label, names, typed, onTyp
         )}
       </div>
       {invalid && (
-        <p role="alert" className="text-down">
+        <p role="alert" className="text-warn">
           {invalid}
         </p>
       )}

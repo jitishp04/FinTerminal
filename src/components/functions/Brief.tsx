@@ -26,7 +26,7 @@ export function Brief({ onOpen }: { onOpen: (command: Command) => void }) {
   });
   if (!data) {
     return error ? (
-      <p role="alert" className="text-down">
+      <p role="alert" className="text-warn">
         Couldn&apos;t load your briefs: {error.message}
       </p>
     ) : (
@@ -70,7 +70,7 @@ export function Brief({ onOpen }: { onOpen: (command: Command) => void }) {
         </label>
         {picked === null && data.date !== today && <p className="text-muted">No brief yet today, so this is the latest.</p>}
         {error && (
-          <p role="alert" className="text-down">
+          <p role="alert" className="text-warn">
             {error.message}
           </p>
         )}

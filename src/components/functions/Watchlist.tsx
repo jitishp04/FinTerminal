@@ -60,7 +60,7 @@ export function Watchlist({ onOpen }: { onOpen: (command: Command) => void }) {
           Add
         </button>
         {(addError ?? saveError) && (
-          <p role="alert" title={saveError?.message} className="text-down">
+          <p role="alert" title={saveError?.message} className="text-warn">
             {addError ?? `Couldn't save: ${saveError?.message}`}
           </p>
         )}
@@ -75,7 +75,7 @@ export function Watchlist({ onOpen }: { onOpen: (command: Command) => void }) {
 
       {!saved ? (
         listError ? (
-          <p role="alert" className="text-down">
+          <p role="alert" className="text-warn">
             Couldn&apos;t load your watchlist: {listError.message}
           </p>
         ) : (
@@ -113,7 +113,7 @@ export function Watchlist({ onOpen }: { onOpen: (command: Command) => void }) {
                   }}
                   aria-label={`Remove ${symbol}`}
                   title={`Remove ${symbol}`}
-                  className="rounded-sm px-1 text-muted hover:bg-hover hover:text-down focus-visible:outline focus-visible:outline-accent"
+                  className="rounded-sm px-1 text-muted hover:bg-hover hover:text-foreground focus-visible:outline focus-visible:outline-accent"
                 >
                   ×
                 </button>

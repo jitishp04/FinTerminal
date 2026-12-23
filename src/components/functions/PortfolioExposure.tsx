@@ -32,7 +32,7 @@ export function PortfolioExposure({ valued, label }: { valued: ValuedPortfolio; 
     <div className="flex flex-col gap-4">
       {concentration && <Concentration {...concentration} label={label} />}
       {error && (
-        <p role="alert" className="text-down">
+        <p role="alert" className="text-warn">
           Couldn&apos;t load the sectors and countries: {error.message}
         </p>
       )}

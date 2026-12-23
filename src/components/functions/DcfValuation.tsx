@@ -119,7 +119,7 @@ function Valuation({ inputs }: { inputs: DcfInputs }) {
             {"values" in result ? (
               <Results inputs={inputs} base={result.base} values={result.values} />
             ) : (
-              <p role="alert" className="text-down">
+              <p role="alert" className="text-warn">
                 {result.problem}
               </p>
             )}

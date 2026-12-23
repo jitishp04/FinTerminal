@@ -100,7 +100,7 @@ function EditForm({ busy, edit, onSave, onClose, onAdded, onRemove, children }: 
     >
       {children}
       {invalid && (
-        <p role="alert" className="col-span-2 text-down">
+        <p role="alert" className="col-span-2 text-warn">
           {invalid}
         </p>
       )}
@@ -112,7 +112,7 @@ function EditForm({ busy, edit, onSave, onClose, onAdded, onRemove, children }: 
           {onAdded ? "Close" : "Cancel"}
         </button>
         {onRemove && (
-          <button type="button" disabled={busy} onClick={onRemove} className={`${BUTTON} ml-auto text-down! hover:underline`}>
+          <button type="button" disabled={busy} onClick={onRemove} className={`${BUTTON} ml-auto`}>
             Remove
           </button>
         )}

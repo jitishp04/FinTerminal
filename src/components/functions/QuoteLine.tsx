@@ -65,7 +65,7 @@ export function Price({ quote, error, className }: { quote: Quote; error: Error 
       )}
       {quote.currency && <span className="text-xs text-muted">{quote.currency}</span>}
       {error && (
-        <span title={error.message} className="text-xs text-down">
+        <span title={error.message} className="text-xs text-warn">
           out of date
         </span>
       )}

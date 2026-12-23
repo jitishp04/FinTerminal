@@ -32,7 +32,7 @@ export function PortfolioRisk({ valued, base, label, names, onOpen }: RiskProps)
   if (held.length === 0) return <p className="text-muted">Cash in {base} alone can&apos;t fall in {base}.</p>;
   if (error) {
     return (
-      <p role="alert" className="text-down">
+      <p role="alert" className="text-warn">
         Couldn&apos;t load five years of prices: {error.message}
       </p>
     );

@@ -73,7 +73,7 @@ export function SectorRotation({ onOpen }: { onOpen: (command: Command) => void 
           {lastWeek && <span className="ml-auto text-muted">Week of {formatDayOfYear(lastWeek)}</span>}
         </div>
         {notSent.length > 0 && (
-          <p role="alert" className="text-down">
+          <p role="alert" className="text-warn">
             Yahoo Finance didn&apos;t send {notSent.join(", ")}. Retrying…
           </p>
         )}

@@ -45,7 +45,7 @@ export function MarketValuation() {
     <div className="@container flex flex-col gap-5">
       {valued.length > 0 && <p className="text-base">{valuationInShort(valued, treasury?.value)}</p>}
       {failed.map(({ name, error }) => (
-        <p key={name} role="alert" className="text-down">
+        <p key={name} role="alert" className="text-warn">
           {name}: {error}
         </p>
       ))}

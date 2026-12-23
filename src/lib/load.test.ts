@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "./api";
-import { loadGrades, loadLines, loadMakeups, loadPerformance, loadPriceWeeks } from "./load";
+import { loadGrades, loadLines, loadMakeups, loadPerformance, loadPriceWeeks, loadTrendChanges } from "./load";
 import * as yahoo from "./providers/yahoo";
 
 vi.mock("./providers/yahoo");
@@ -113,15 +113,29 @@ describe("loadPerformance", () => {
 });
 
 describe("loadGrades", () => {
-  it("gives each symbol's zone this month, and leaves out what DCA doesn't grade", async () => {
-    // Five years that end in a crash: the deepest drop so far.
-    const days = Array.from({ length: 1826 }, (_, i) => ({ date: new Date(Date.UTC(2021, 11, 20 + i)).toISOString().slice(0, 10), close: i > 1800 ? 50 : 100 + (i % 40), adjClose: 100 }));
+  it("gives each symbol's zone this month and the month before's, and leaves out what DCA doesn't grade", async () => {
+    // Five years that end in a crash on 5 December: the deepest drop so far.
+    const days = Array.from({ length: 1826 }, (_, i) => ({ date: new Date(Date.UTC(2021, 11, 20 + i)).toISOString().slice(0, 10), close: i > 1810 ? 50 : 100 + (i % 40), adjClose: 100 }));
     vi.mocked(yahoo.history).mockImplementation(async (symbol) => {
       if (symbol === "SE0001234567") throw new ApiError(404, "Unknown symbol");
       if (symbol === "KO") throw new Error("down");
       return { symbol, type: symbol === "GC=F" ? "FUTURE" : "EQUITY", days: symbol === "NEW" ? days.slice(-30) : days, dividends: [] };
     });
-    expect(await loadGrades(["PEP", "NEW", "GC=F", "SE0001234567", "KO"])).toEqual({ grades: [{ symbol: "PEP", zone: "4X", graded: true }, { symbol: "NEW", zone: "1X", graded: false }], failed: ["KO"] });
+    expect(await loadGrades(["PEP", "NEW", "GC=F", "SE0001234567", "KO"])).toEqual({ grades: [{ symbol: "PEP", zone: "4X", graded: true, before: "2X" }, { symbol: "NEW", zone: "1X", graded: false }], failed: ["KO"] });
+  });
+});
+
+describe("loadTrendChanges", () => {
+  it("names the ones with too few prices, and the ones Yahoo didn't answer for", async () => {
+    vi.mocked(yahoo.chart).mockImplementation(async (symbol) => {
+      if (symbol === "GONE") throw new ApiError(404, "Unknown symbol");
+      if (symbol === "PEP") throw new Error("down");
+      // Flat for 60 weeks, or for one.
+      const bars = Array.from({ length: symbol === "NEW" ? 5 : 420 }, (_, i) => ({ time: Date.UTC(2026, 11, 22 - i, 15) / 1000, open: 1, high: 1, low: 1, close: 1, volume: 0 })).reverse();
+      return { symbol, range: "6M", interval: "1d", timeZone: "UTC", from: 0, bars };
+    });
+    expect(await loadTrendChanges(["KO", "NEW", "GONE", "PEP", "KO"], new Date(Date.UTC(2026, 11, 23)))).toEqual({ changes: [], short: expect.toSatisfy((short: string[]) => short.toSorted().join() === "GONE,NEW"), failed: ["PEP"] });
+    expect(yahoo.chart).toHaveBeenCalledTimes(4);
   });
 });
 

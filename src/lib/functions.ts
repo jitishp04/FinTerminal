@@ -100,7 +100,7 @@ export const FUNCTIONS: FunctionDef[] = [
   {
     code: "HOME",
     title: "Home",
-    description: "Your portfolio today, how it has done, the markets, and reports coming up",
+    description: "Your portfolio today, how it has done, what's worth a look, the markets, and reports coming up",
     keywords: ["home", "start", "front page", "today", "overview", "dashboard", "summary"],
     group: "Market",
     symbol: "none",

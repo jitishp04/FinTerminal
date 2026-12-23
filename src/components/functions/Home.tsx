@@ -8,9 +8,10 @@ import { localDate } from "@/lib/changes";
 import { type Command, tickerCommand } from "@/lib/commands";
 import { fetchApi } from "@/lib/fetchApi";
 import { formatChange, formatInteger, formatPercent, formatPrice, priceDecimals } from "@/lib/format";
-import { briefStart, homeMarkets, isRecentBrief, movedToday, reportsAhead } from "@/lib/home";
+import { briefStart, formatReportDay, homeMarkets, isRecentBrief, movedToday, reportsAhead } from "@/lib/home";
 import { EMPTY_PORTFOLIO, type ValuedPortfolio } from "@/lib/portfolio";
 import { CommandLink } from "../PageLink";
+import { PanelBoundary } from "../PanelBoundary";
 import { HomeChart } from "./HomeChart";
 import { Move, toneOf } from "./Move";
 import { NotInTotal } from "./NotInTotal";
@@ -20,6 +21,7 @@ import { SmallLine, useLines } from "./SmallLine";
 import { SourceError } from "./SourceError";
 import { usePortfolio, useValued } from "./usePortfolio";
 import { useReports } from "./useReports";
+import { WorthALook } from "./WorthALook";
 
 const BriefText = dynamic(() => import("./Brief").then((m) => m.BriefText), { ssr: false });
 
@@ -30,7 +32,7 @@ const PART = "Home";
 
 type OnOpen = (command: Command) => void;
 
-/** The front page: your portfolio and how it has done, the markets, what moved it today, the day's brief and what reports next. Each part stands on its own. */
+/** The front page: your portfolio, what in it is worth a look and how it has done, the markets, what moved it today, the day's brief and what reports next. Each part stands on its own. */
 export function Home({ onOpen }: { onOpen: OnOpen }) {
   const { portfolio, error } = usePortfolio();
   const { base } = portfolio ?? EMPTY_PORTFOLIO;
@@ -41,9 +43,15 @@ export function Home({ onOpen }: { onOpen: OnOpen }) {
   return (
     <div className="@container flex flex-col gap-5">
       {owned ? (
-        <section aria-label="Your portfolio" className="flex flex-col gap-4">
+        <section aria-label="Your portfolio" className="grid gap-x-8 gap-y-4 @4xl:grid-cols-[minmax(0,1fr)_23rem] @4xl:grid-rows-[auto_1fr]">
           <Totals base={base} {...prices} />
-          <HomeChart portfolio={portfolio} valued={valued} loading={loading} onOpen={onOpen} />
+          {/* A crash in one of these leaves the total standing. */}
+          <PanelBoundary command={PART}>
+            <WorthALook portfolio={portfolio} valued={valued} loading={loading} className="@4xl:col-start-2 @4xl:row-span-2 @4xl:row-start-1" onOpen={onOpen} />
+          </PanelBoundary>
+          <PanelBoundary command={PART}>
+            <HomeChart portfolio={portfolio} valued={valued} loading={loading} onOpen={onOpen} />
+          </PanelBoundary>
         </section>
       ) : portfolio ? (
         <NothingYet onOpen={onOpen} />
@@ -172,8 +180,6 @@ function MovedToday({ valued, loading, onOpen }: { valued: ValuedPortfolio; load
   );
 }
 
-const reportDay = new Intl.DateTimeFormat("en-GB", { weekday: "short", day: "numeric", month: "short" });
-
 function ComingUp({ valued, onOpen }: { valued: ValuedPortfolio; onOpen: OnOpen }) {
   const names = new Map(valued.holdings.map(({ symbol, quote, own }) => [symbol, quote?.name ?? own?.name ?? symbol]));
   const { data, error } = useReports(valued.holdings.map(({ symbol }) => symbol));
@@ -191,14 +197,14 @@ function ComingUp({ valued, onOpen }: { valued: ValuedPortfolio; onOpen: OnOpen 
   return (
     <>
       <ul className="border-b border-border">
-        {reports.map(({ symbol, time, estimate }) => (
-          <Row key={symbol}>
-            <CommandLink command={tickerCommand(symbol)} onOpen={onOpen} title={symbol} className="min-w-0 flex-1 truncate hover:underline focus-visible:outline focus-visible:outline-accent">
-              {names.get(symbol)}
+        {reports.map((report) => (
+          <Row key={report.symbol}>
+            <CommandLink command={tickerCommand(report.symbol)} onOpen={onOpen} title={report.symbol} className="min-w-0 flex-1 truncate hover:underline focus-visible:outline focus-visible:outline-accent">
+              {names.get(report.symbol)}
             </CommandLink>
             <span className="shrink-0 text-muted">
-              {estimate && "around "}
-              {reportDay.format(new Date(time * 1000))}
+              {report.estimate && "around "}
+              {formatReportDay(report)}
             </span>
           </Row>
         ))}

@@ -1,5 +1,4 @@
 // What several routes answer with, worked out here so FinTerminal's MCP tools answer from the same place.
-import type { Grade } from "./allocate";
 import { ApiError } from "./api";
 import { AT_ONCE, atMost } from "./atMost";
 import { localDate, weekdayBefore } from "./changes";
@@ -13,6 +12,7 @@ import { closesAt, steady, weekEnds } from "./risk";
 import { benchmarkFor } from "./thesis";
 import type { History, IndexFailure, IndexValuation, Makeup, PriceWeeks, Thesis, Valuation } from "./types";
 import { valueIndex } from "./valuation";
+import { type Grades, trendChanges, type TrendChanges } from "./worthALook";
 
 /** What each symbol is made of. The ones Yahoo didn't answer for are in `failed`; one it doesn't know has no parts. */
 export async function loadMakeups(symbols: string[]): Promise<{ makeups: Makeup[]; failed: string[] }> {
@@ -27,14 +27,14 @@ export async function loadMakeups(symbols: string[]): Promise<{ makeups: Makeup[
   return { makeups: makeups.filter((each) => each !== undefined), failed };
 }
 
-/** This month's DCA zone for each symbol, as its DCA panel shows it. One DCA can't grade isn't in `grades`; the ones Yahoo didn't answer for are in `failed`. */
-export async function loadGrades(symbols: string[]): Promise<{ grades: (Grade & { symbol: string })[]; failed: string[] }> {
+/** This month's DCA zone for each symbol, as its DCA panel shows it, and the month before's where both are graded. One DCA can't grade isn't in `grades`; the ones Yahoo didn't answer for are in `failed`. */
+export async function loadGrades(symbols: string[]): Promise<Grades> {
   const failed: string[] = [];
   const grades = await atMost(AT_ONCE, [...new Set(symbols)], async (symbol) => {
     try {
       const { type, days } = await yahoo.history(symbol);
-      const latest = DCA_TYPES.has(type) ? gradeMonths(days).at(-1) : undefined;
-      return latest && { symbol, zone: latest.zone, graded: latest.graded };
+      const [before, latest] = DCA_TYPES.has(type) ? [undefined, ...gradeMonths(days)].slice(-2) : [];
+      return latest && { symbol, zone: latest.zone, graded: latest.graded, ...(before?.graded && { before: before.zone }) };
     } catch (error) {
       if (error instanceof ApiError && error.status === 404) return undefined;
       console.error(error);
@@ -42,6 +42,28 @@ export async function loadGrades(symbols: string[]): Promise<{ grades: (Grade & 
     }
   });
   return { grades: grades.filter((each) => each !== undefined), failed };
+}
+
+/** Which symbols' trends changed in a week. The ones with too few prices to tell, or none, are in `short`, and those Yahoo didn't answer for in `failed`. */
+export async function loadTrendChanges(symbols: string[], now = new Date()): Promise<TrendChanges> {
+  const failed: string[] = [];
+  const short: string[] = [];
+  const changes = await atMost(AT_ONCE, [...new Set(symbols)], async (symbol) => {
+    try {
+      // The Trend tab reads these same daily bars, from further back.
+      const changed = trendChanges(symbol, await yahoo.chart(symbol, "6M"), now);
+      if (changed) return changed;
+      short.push(symbol);
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 404) short.push(symbol);
+      else {
+        console.error(error);
+        failed.push(symbol);
+      }
+    }
+    return [];
+  });
+  return { changes: changes.flat(), failed, short };
 }
 
 const SP500 = "^GSPC";

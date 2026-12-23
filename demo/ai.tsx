@@ -12,10 +12,10 @@ const WIDTH = 1060;
 /** 0 before frame `from`, rising to 1 at `to`. */
 const progress = (frame: number, from: number, to: number) => interpolate(frame, [from, to], [0, 1], CLAMP);
 
-/** How a visual comes in from its side, turned toward the text, as the app's windows do. */
-const turnIn = (side: 1 | -1, t: number): CSSProperties => ({
+/** How a visual comes in from its side, as the app's windows do. */
+const slideIn = (side: 1 | -1, t: number): CSSProperties => ({
   opacity: t,
-  transform: `translateX(${side * (1 - t) * 300}px) rotateY(${-side * (8 + 22 * (1 - t))}deg)`,
+  transform: `translateX(${side * (1 - t) * 300}px)`,
 });
 
 interface Scene {
@@ -71,7 +71,7 @@ export function McpScene(scene: Scene) {
   return (
     <Scene copy={CLAUDE.mcp} {...scene}>
       {(side, t) => (
-        <Window title={`claude -p · ${model ?? "Claude"} · MCP: finterminal`} width={WIDTH} style={turnIn(side, t)}>
+        <Window title={`claude -p · ${model ?? "Claude"} · MCP: finterminal`} width={WIDTH} style={slideIn(side, t)}>
           <div style={{ padding: "28px 36px", fontFamily: MONO, fontSize: 23, lineHeight: 1.55, whiteSpace: "pre-wrap" }}>
             <div>
               <span style={{ color: COLORS.accent }}>{"> "}</span>
@@ -99,7 +99,7 @@ function CheckRow({ at, text, verdict, ok, quote = false }: { at: number; text: 
   const frame = useCurrentFrame();
   const row = progress(frame, at, at + 8);
   const chip = progress(frame, at + 10, at + 16);
-  const color = ok ? COLORS.accent : COLORS.bad;
+  const color = ok ? COLORS.muted : COLORS.warn;
   return (
     <div
       style={{
@@ -107,10 +107,8 @@ function CheckRow({ at, text, verdict, ok, quote = false }: { at: number; text: 
         alignItems: "center",
         justifyContent: "space-between",
         gap: 24,
-        padding: "16px 20px",
-        borderRadius: 8,
-        border: `1px solid ${ok ? COLORS.border : "#ff7a7066"}`,
-        backgroundColor: ok ? COLORS.panel : "#ff7a7012",
+        padding: "22px 0",
+        borderBottom: `1px solid ${COLORS.border}`,
         opacity: row,
         transform: `translateY(${(1 - row) * 16}px)`,
       }}
@@ -132,8 +130,8 @@ export function CheckScene(scene: Scene) {
   return (
     <Scene copy={CLAUDE.check} {...scene}>
       {(side, t) => (
-        <Window title="scripts/briefCheck.mjs" width={WIDTH} style={turnIn(side, t)}>
-          <div style={{ padding: "32px 34px", display: "flex", flexDirection: "column", gap: 16 }}>
+        <Window title="scripts/briefCheck.mjs" width={WIDTH} style={slideIn(side, t)}>
+          <div style={{ padding: "14px 34px", display: "flex", flexDirection: "column" }}>
             <CheckRow at={8} text="KO · DCA zone changed from Light trim to 1X Add." verdict="both zones in KO's row" ok />
             <CheckRow at={18} text="KO · 8-K, 2026-11-23" verdict="the date EDGAR gives" ok />
             <CheckRow at={28} text="“…will become executive vice president and chief financial officer…”" verdict="word for word in the 8-K" ok quote />
@@ -141,14 +139,14 @@ export function CheckScene(scene: Scene) {
               at={40}
               text={
                 <>
-                  MSFT · 2X Buy, with the close <span style={{ color: fixed ? COLORS.accent : COLORS.bad, fontWeight: 700 }}>{fixed ? "-2%" : "+12%"}</span> from its 40-week
+                  MSFT · 2X Buy, with the close <span style={{ color: fixed ? COLORS.accent : COLORS.warn, fontWeight: 500 }}>{fixed ? "-2%" : "+12%"}</span> from its 40-week
                   line.
                 </>
               }
               verdict={fixed ? "in MSFT's row" : "+12% isn't in MSFT's row"}
               ok={fixed}
             />
-            <div style={{ fontFamily: MONO, fontSize: 18, color: COLORS.muted, textAlign: "right", opacity: resent }}>↻ sent back to Claude, told what was wrong</div>
+            <div style={{ fontFamily: MONO, fontSize: 18, color: COLORS.muted, textAlign: "right", marginTop: 18, opacity: resent }}>↻ sent back to Claude, told what was wrong</div>
           </div>
         </Window>
       )}
@@ -171,14 +169,14 @@ export function excerpt(text: string, words: string[], size = 230): string {
   return `${start > 0 ? "…" : ""}${text.slice(start, end).trim()}${end < text.length ? "…" : ""}`;
 }
 
-/** `text` with each of `words` in the accent colour. */
+/** `text`, muted, with each of `words` in white. */
 function Marked({ text, words }: { text: string; words: string[] }) {
   const pattern = new RegExp(`(${words.map((word) => word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")})`, "gi");
   return (
     <>
       {text.split(pattern).map((part, i) =>
         i % 2 === 1 ? (
-          <span key={i} style={{ color: COLORS.accent, fontWeight: 600 }}>
+          <span key={i} style={{ color: COLORS.accent, fontWeight: 500 }}>
             {part}
           </span>
         ) : (
@@ -199,10 +197,10 @@ export function SearchScene(scene: Scene) {
   return (
     <Scene copy={CLAUDE.search} {...scene}>
       {(side, t) => (
-        <Window title="search_filings" width={WIDTH} style={turnIn(side, t)}>
+        <Window title="search_filings" width={WIDTH} style={slideIn(side, t)}>
           <div style={{ padding: "26px 32px", display: "flex", flexDirection: "column", gap: 14 }}>
             <div style={{ display: "flex", alignItems: "center", gap: 14, fontFamily: MONO, fontSize: 24 }}>
-              <span style={{ flex: 1, padding: "10px 16px", borderRadius: 8, border: `1px solid ${COLORS.accent}66`, backgroundColor: COLORS.raised }}>
+              <span style={{ flex: 1, padding: "10px 16px", borderRadius: 8, border: `1px solid ${COLORS.muted}` }}>
                 <span style={{ color: COLORS.muted }}>query: </span>“{typed}”
               </span>
               {recorded.symbols.map((symbol) => (
@@ -217,19 +215,17 @@ export function SearchScene(scene: Scene) {
                 <div
                   key={i}
                   style={{
-                    padding: "12px 18px",
-                    borderRadius: 8,
-                    border: `1px solid ${COLORS.border}`,
-                    backgroundColor: COLORS.panel,
+                    paddingTop: 14,
+                    borderTop: `1px solid ${COLORS.border}`,
                     opacity: shown,
                     transform: `translateY(${(1 - shown) * 14}px)`,
                   }}
                 >
-                  <div style={{ fontFamily: MONO, fontSize: 16, color: COLORS.accent }}>
+                  <div style={{ fontSize: 18, fontWeight: 500 }}>
                     {passage.symbol} · {passage.form} · filed {passage.filed}
                     {passage.section ? ` · ${passage.section}` : ""}
                   </div>
-                  <div style={{ fontSize: 20, lineHeight: 1.4, color: COLORS.foreground, marginTop: 6 }}>
+                  <div style={{ fontSize: 20, lineHeight: 1.4, color: COLORS.muted, marginTop: 6 }}>
                     <Marked text={excerpt(passage.text, words)} words={words} />
                   </div>
                 </div>
@@ -266,20 +262,20 @@ const arrow = (frame: number, at: number) => (
 export function CloudScene(scene: Scene) {
   const frame = useCurrentFrame();
   const phone = progress(frame, 82, 96);
-  const card: CSSProperties = { borderRadius: 14, border: `1px solid ${COLORS.border}`, backgroundColor: COLORS.panel, boxShadow: "0 30px 80px #000000d9" };
+  const card: CSSProperties = { borderRadius: 10, border: `1px solid ${COLORS.edge}`, backgroundColor: COLORS.panel };
   return (
     <Scene copy={CLAUDE.cloud} {...scene}>
       {(side, t) => (
-        <div style={{ width: WIDTH, display: "flex", alignItems: "center", gap: 22, ...turnIn(side, t) }}>
+        <div style={{ width: WIDTH, display: "flex", alignItems: "center", gap: 22, ...slideIn(side, t) }}>
           <div style={{ ...card, width: 190, padding: "26px 20px", textAlign: "center" }}>
-            <div style={{ fontFamily: MONO, fontSize: 15, letterSpacing: "0.2em", color: COLORS.muted }}>SCHEDULED</div>
-            <div style={{ fontFamily: MONO, fontSize: 58, fontWeight: 600, color: COLORS.accent, marginTop: 8 }}>10:50</div>
+            <div style={{ fontSize: 20, color: COLORS.muted }}>Scheduled</div>
+            <div style={{ fontSize: 58, fontWeight: 500, letterSpacing: "-0.03em", marginTop: 4 }}>10:50</div>
             <div style={{ fontSize: 24, marginTop: 4 }}>Mon–Fri</div>
           </div>
           {arrow(frame, 10)}
           <div style={{ ...card, width: 410, padding: "22px 24px" }}>
-            <div style={{ fontSize: 22, fontWeight: 700 }}>A fresh cloud machine</div>
-            <div style={{ fontFamily: MONO, fontSize: 18, color: COLORS.accent, marginTop: 4 }}>npm run brief:cloud</div>
+            <div style={{ fontSize: 22, fontWeight: 500 }}>A fresh cloud machine</div>
+            <div style={{ fontFamily: MONO, fontSize: 18, color: COLORS.muted, marginTop: 4 }}>npm run brief:cloud</div>
             <div style={{ display: "flex", flexDirection: "column", gap: 12, marginTop: 18 }}>
               {STEPS.map((step, i) => {
                 const done = progress(frame, 18 + i * 12, 22 + i * 12);
@@ -298,17 +294,16 @@ export function CloudScene(scene: Scene) {
               width: 290,
               height: 560,
               borderRadius: 40,
-              border: `3px solid ${COLORS.border}`,
+              border: `3px solid ${COLORS.edge}`,
               backgroundColor: COLORS.background,
               padding: "22px 18px",
-              boxShadow: "0 30px 80px #000000d9, 0 0 60px #7db2ff1f",
               opacity: phone,
               transform: `translateY(${(1 - phone) * 60}px)`,
             }}
           >
             <div style={{ width: 90, height: 6, borderRadius: 3, backgroundColor: COLORS.border, margin: "0 auto 16px" }} />
             <div style={{ fontSize: 13, color: COLORS.muted }}>Claude · FinTerminal daily brief</div>
-            <div style={{ fontSize: 19, fontWeight: 800, marginTop: 10 }}>Brief for {CLOUD_BRIEF.date}</div>
+            <div style={{ fontSize: 19, fontWeight: 500, marginTop: 10 }}>Brief for {CLOUD_BRIEF.date}</div>
             <div style={{ marginTop: 10, fontFamily: MONO, fontSize: 12, border: `1px solid ${COLORS.border}`, borderRadius: 6 }}>
               {[["Symbol", "Close", "DCA zone"], ...CLOUD_BRIEF.rows].map((row, i) => (
                 <div key={row[0]} style={{ display: "grid", gridTemplateColumns: "52px 64px 1fr", padding: "5px 8px", borderTop: i ? `1px solid ${COLORS.border}` : undefined, color: i ? COLORS.foreground : COLORS.muted }}>
@@ -318,8 +313,8 @@ export function CloudScene(scene: Scene) {
                 </div>
               ))}
             </div>
-            <div style={{ fontSize: 15, fontWeight: 700, marginTop: 14 }}>Changes since {CLOUD_BRIEF.since}</div>
-            <div style={{ fontSize: 14, fontWeight: 700, marginTop: 8, color: COLORS.accent }}>{CLOUD_BRIEF.symbol}</div>
+            <div style={{ fontSize: 15, fontWeight: 500, marginTop: 14 }}>Changes since {CLOUD_BRIEF.since}</div>
+            <div style={{ fontSize: 14, fontWeight: 500, marginTop: 8 }}>{CLOUD_BRIEF.symbol}</div>
             {CLOUD_BRIEF.changes.map((change) => (
               <div key={change} style={{ fontSize: 13, lineHeight: 1.45, marginTop: 4 }}>
                 • {change}
@@ -339,10 +334,10 @@ function Score({ value, of, text, at }: { value: number; of: number; text: strin
   const count = Math.round(value * interpolate(frame, [at, at + 24], [0, 1], { ...CLAMP, easing: Easing.out(Easing.cubic) }));
   return (
     <div style={{ display: "flex", alignItems: "baseline", gap: 28, opacity: t, transform: `translateY(${(1 - t) * 20}px)` }}>
-      <span style={{ width: 290, textAlign: "right", fontSize: 96, fontWeight: 800, letterSpacing: "-0.03em", color: COLORS.accent }}>
+      <span style={{ width: 290, textAlign: "right", fontSize: 96, fontWeight: 500, letterSpacing: "-0.035em" }}>
         {count}/{of}
       </span>
-      <span style={{ fontSize: 30, fontWeight: 500, lineHeight: 1.3, maxWidth: 600 }}>{text}</span>
+      <span style={{ fontSize: 30, lineHeight: 1.3, color: COLORS.muted, maxWidth: 600 }}>{text}</span>
     </div>
   );
 }
@@ -352,7 +347,7 @@ export function EvalScene(scene: Scene) {
   return (
     <Scene copy={CLAUDE.evals} {...scene}>
       {(side, t) => (
-        <div style={{ width: WIDTH, display: "flex", flexDirection: "column", gap: 34, ...turnIn(side, t) }}>
+        <div style={{ width: WIDTH, display: "flex", flexDirection: "column", gap: 34, ...slideIn(side, t) }}>
           {CLAUDE.scores.map((score, i) => (
             <Score key={score.text} {...score} at={10 + i * 12} />
           ))}

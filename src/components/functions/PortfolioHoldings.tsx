@@ -149,7 +149,7 @@ export function PortfolioHoldings({ portfolio, valued, loading, save, tabs, onOp
   ];
 
   const saveError = save.error && (
-    <p role="alert" className="text-down">
+    <p role="alert" className="text-warn">
       Couldn&apos;t save: {save.error.message}
     </p>
   );
@@ -186,7 +186,7 @@ export function PortfolioHoldings({ portfolio, valued, loading, save, tabs, onOp
         </div>
       </div>
       {unread && (
-        <p role="alert" className="text-down">
+        <p role="alert" className="text-warn">
           {unread}
         </p>
       )}

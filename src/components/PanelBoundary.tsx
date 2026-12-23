@@ -23,7 +23,7 @@ export class PanelBoundary extends Component<PanelBoundaryProps, { crashed: bool
   render() {
     if (!this.state.crashed) return this.props.children;
     return (
-      <p role="alert" className="text-down">
+      <p role="alert" className="text-warn">
         Something went wrong here. Open something else, or reload the page.
       </p>
     );

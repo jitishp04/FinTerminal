@@ -71,7 +71,7 @@ function Trades({ symbol }: { symbol: string }) {
     <>
       <p className="text-muted">
         {formatInteger(rows.length)} trades in the latest {filings} Form 4 filings{since && `, back to ${formatDay(since)}`}.
-        {skipped > 0 && <span className="text-down"> {skipped === 1 ? "1 filing" : `${skipped} filings`} couldn&apos;t be read.</span>}
+        {skipped > 0 && <span className="text-warn"> {skipped === 1 ? "1 filing" : `${skipped} filings`} couldn&apos;t be read.</span>}
       </p>
       <Table
         label="Insider trades"

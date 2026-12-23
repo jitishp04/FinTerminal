@@ -48,12 +48,12 @@ export function PortfolioMoney({ portfolio, valued, label, names, typed, onType,
         <input value={typed} onChange={(e) => onType(e.target.value)} placeholder="5000" inputMode="decimal" autoComplete="off" className={`${FIELD} w-28 text-right`} />
       </label>
       {amount && !amount.ok && (
-        <p role="alert" className="text-down">
+        <p role="alert" className="text-warn">
           {amount.error}
         </p>
       )}
       {error ? (
-        <p role="alert" className="text-down">
+        <p role="alert" className="text-warn">
           Couldn&apos;t load what the split needs: {error.message}
         </p>
       ) : (

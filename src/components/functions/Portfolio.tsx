@@ -25,7 +25,7 @@ export function Portfolio({ view, onOpen }: { view?: string; onOpen: (command: C
   const { portfolio, error, save } = usePortfolio();
   if (portfolio) return <PortfolioPanel view={view} portfolio={portfolio} save={save} onOpen={onOpen} />;
   return error ? (
-    <p role="alert" className="text-down">
+    <p role="alert" className="text-warn">
       Couldn&apos;t load your portfolio: {error.message}
     </p>
   ) : (
@@ -95,7 +95,7 @@ function PortfolioPanel({ view, portfolio, save, onOpen }: PanelProps) {
         <>
           <div className={TAB_ROW}>{tabs}</div>
           {save.error && (
-            <p role="alert" className="text-down">
+            <p role="alert" className="text-warn">
               Couldn&apos;t save: {save.error.message}
             </p>
           )}

@@ -46,7 +46,7 @@ export function useQuotes(symbols: string[]) {
 export function QuotesError({ error, hasData }: { error: Error | null; hasData: boolean }) {
   if (!error) return null;
   return (
-    <p role="alert" className="text-down">
+    <p role="alert" className="text-warn">
       {hasData ? `Prices may be out of date. ${error.message}` : error.message}
     </p>
   );

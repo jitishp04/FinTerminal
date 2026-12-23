@@ -132,7 +132,7 @@ function Optimizer({ history }: { history: History }) {
           </Toggle>
         )}
         {!(baseline > 0) && (
-          <span role="alert" className="text-down">
+          <span role="alert" className="text-warn">
             Enter an amount above 0.
           </span>
         )}

@@ -80,7 +80,7 @@ export function PortfolioImport({ portfolio, file, busy, onSave, onCancel }: Por
     return (
       <div className="flex flex-col items-start gap-2">
         {error ? (
-          <p role="alert" className="text-down">
+          <p role="alert" className="text-warn">
             Couldn&apos;t match the holdings: {error.message}
           </p>
         ) : (
@@ -131,7 +131,7 @@ export function PortfolioImport({ portfolio, file, busy, onSave, onCancel }: Por
         </p>
       )}
       {!result.ok && (
-        <p role="alert" className="text-down">
+        <p role="alert" className="text-warn">
           {result.error}
         </p>
       )}
@@ -319,7 +319,7 @@ function Chooser({ row, currency, others, onChoose, onKeep }: ChooserProps) {
         </button>
       )}
       {look.error && (
-        <span role="alert" className="text-down">
+        <span role="alert" className="text-warn">
           {look.error.message}
         </span>
       )}

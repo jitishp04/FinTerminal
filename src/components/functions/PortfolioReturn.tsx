@@ -12,7 +12,7 @@ export function PortfolioReturn({ portfolio, label }: { portfolio: Portfolio; la
   const lines = useMemo(() => (data ? [{ name: "Your portfolio", returns: data.portfolio }, ...data.markets] : []), [data]);
   if (error) {
     return (
-      <p role="alert" className="text-down">
+      <p role="alert" className="text-warn">
         Couldn&apos;t work out the return: {error.message}
       </p>
     );

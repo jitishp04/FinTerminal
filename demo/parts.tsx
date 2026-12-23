@@ -12,19 +12,19 @@ import {
   useCurrentFrame,
   useVideoConfig,
 } from "remotion";
-import { COLORS, MONO } from "./theme";
+import { COLORS } from "./theme";
 
 const CLAMP = { extrapolateLeft: "clamp", extrapolateRight: "clamp" } as const;
 
 /** 0 at `delay` frames rising to 1, settling without bounce. */
-export function useRise(delay = 0, damping = 200) {
+export function useRise(delay = 0) {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
-  return spring({ frame: frame - delay, fps, config: { damping } });
+  return spring({ frame: frame - delay, fps, config: { damping: 200 } });
 }
 
-export const headline = (size: number): CSSProperties => ({ fontSize: size, fontWeight: 800, letterSpacing: "-0.03em", lineHeight: 1.08 });
-export const label: CSSProperties = { fontFamily: MONO, fontSize: 24, letterSpacing: "0.2em", textTransform: "uppercase" };
+export const headline = (size: number): CSSProperties => ({ fontSize: size, fontWeight: 500, letterSpacing: "-0.035em", lineHeight: 1.08 });
+export const label: CSSProperties = { fontSize: 26, color: COLORS.muted };
 
 /** Its children rising and fading in, from `delay` frames. */
 export function Rise({ delay = 0, children }: { delay?: number; children: ReactNode }) {
@@ -77,19 +77,17 @@ export function Split({
       <AbsoluteFill style={{ flexDirection: side === 1 ? "row" : "row-reverse", alignItems: "center", padding: "0 100px", gap: 60 }}>
         <div style={{ width: 540, flexShrink: 0 }}>
           <Rise>
-            <span style={{ ...label, fontSize: 22, color: COLORS.accent, border: "1px solid #7db2ff66", backgroundColor: "#7db2ff14", borderRadius: 6, padding: "6px 14px" }}>
-              {code}
-            </span>
+            <span style={label}>{code}</span>
           </Rise>
-          <Words text={title} delay={4} style={{ ...headline(70), marginTop: 30 }} />
-          <Words text={line} delay={12} stagger={1} style={{ fontSize: 30, fontWeight: 500, lineHeight: 1.35, color: COLORS.muted, marginTop: 22 }} />
+          <Words text={title} delay={4} style={{ ...headline(70), marginTop: 18 }} />
+          <Words text={line} delay={12} stagger={1} style={{ fontSize: 30, lineHeight: 1.35, color: COLORS.muted, marginTop: 22 }} />
         </div>
-        <div style={{ perspective: 2200 }}>{children(side, t)}</div>
+        {children(side, t)}
       </AbsoluteFill>
       <AbsoluteFill style={{ justifyContent: "flex-end", alignItems: "center", paddingBottom: 48 }}>
         <div style={{ display: "flex", gap: 10 }}>
           {Array.from({ length: of }, (_, i) => (
-            <span key={i} style={{ width: 36, height: 4, borderRadius: 2, backgroundColor: i === index ? COLORS.accent : COLORS.border }} />
+            <span key={i} style={{ width: 36, height: 2, backgroundColor: i === index ? COLORS.accent : COLORS.border }} />
           ))}
         </div>
       </AbsoluteFill>
@@ -103,43 +101,23 @@ export function Window({ title, width, style, children }: { title: string; width
     <div
       style={{
         width,
-        borderRadius: 14,
+        flexShrink: 0,
+        borderRadius: 10,
         overflow: "hidden",
         border: `1px solid ${COLORS.edge}`,
-        backgroundColor: COLORS.panel,
-        boxShadow: "0 50px 120px #000000d9, 0 0 120px #7db2ff3d",
+        backgroundColor: COLORS.background,
         ...style,
       }}
     >
-      <div style={{ height: 40, display: "flex", alignItems: "center", gap: 8, padding: "0 16px", borderBottom: `1px solid ${COLORS.border}` }}>
+      <div style={{ height: 40, display: "flex", alignItems: "center", gap: 8, padding: "0 16px", backgroundColor: COLORS.panel, borderBottom: `1px solid ${COLORS.border}` }}>
         {[0, 1, 2].map((dot) => (
           <span key={dot} style={{ width: 12, height: 12, borderRadius: 6, backgroundColor: COLORS.border }} />
         ))}
-        <span style={{ margin: "0 auto", padding: "3px 80px", borderRadius: 6, backgroundColor: COLORS.raised, color: COLORS.muted, fontFamily: MONO, fontSize: 15 }}>
-          {title}
-        </span>
+        {/* As wide as the dots, so the title is in the middle. */}
+        <span style={{ margin: "0 auto", paddingRight: 52, color: COLORS.muted, fontSize: 16 }}>{title}</span>
       </div>
       <div style={{ width, height: (width * 9) / 16, overflow: "hidden", position: "relative" }}>{children}</div>
     </div>
-  );
-}
-
-/** The app's background, with a faint grid drifting upward and a slow glow. */
-export function Backdrop() {
-  const frame = useCurrentFrame();
-  const glow = 50 + 18 * Math.sin(frame / 80);
-  return (
-    <AbsoluteFill style={{ backgroundColor: COLORS.background }}>
-      <AbsoluteFill
-        style={{
-          backgroundImage: "linear-gradient(#ffffff0b 1px, transparent 1px), linear-gradient(90deg, #ffffff0b 1px, transparent 1px)",
-          backgroundSize: "80px 80px",
-          backgroundPosition: `0 ${-frame * 0.6}px`,
-          maskImage: "radial-gradient(ellipse at center, black 25%, transparent 75%)",
-        }}
-      />
-      <AbsoluteFill style={{ background: `radial-gradient(circle at ${glow}% 65%, #7db2ff24, transparent 55%)` }} />
-    </AbsoluteFill>
   );
 }
 
@@ -150,12 +128,12 @@ export function FadeOut({ length, frames = 8, children }: { length: number; fram
   return <AbsoluteFill style={{ opacity }}>{children}</AbsoluteFill>;
 }
 
-/** Text that comes in a word at a time, each rising into place. A word written *like this* is in the accent colour. */
+/** Text that comes in a word at a time, each rising into place. With words written *like this*, those are white and the rest is muted. */
 export function Words({ text, delay = 0, stagger = 3, style }: { text: string; delay?: number; stagger?: number; style?: CSSProperties }) {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
   return (
-    <div style={{ display: "flex", flexWrap: "wrap", columnGap: "0.27em", ...style }}>
+    <div style={{ display: "flex", flexWrap: "wrap", columnGap: "0.27em", color: text.includes("*") ? COLORS.muted : undefined, ...style }}>
       {text.split(" ").map((word, i) => {
         const t = spring({ frame: frame - delay - i * stagger, fps, config: { damping: 200 } });
         const marked = word.startsWith("*");
@@ -166,7 +144,6 @@ export function Words({ text, delay = 0, stagger = 3, style }: { text: string; d
               display: "inline-block",
               opacity: t,
               transform: `translateY(${(1 - t) * 0.5}em)`,
-              filter: `blur(${(1 - t) * 10}px)`,
               color: marked ? COLORS.accent : undefined,
             }}
           >
@@ -180,9 +157,9 @@ export function Words({ text, delay = 0, stagger = 3, style }: { text: string; d
 
 /**
  * A clip as a small tile labelled with its name, rising in at `delay` frames and drifting closer: from one `zoom` to the
- * other, about `x`, a fraction of its width, at the top.
+ * other, about its top left, where a page's names are.
  */
-export function Tile({ clip, title, width, length, delay, zoom, x }: { clip: string; title: string; width: number; length: number; delay: number; zoom: [number, number]; x: number }) {
+export function Tile({ clip, title, width, length, delay, zoom }: { clip: string; title: string; width: number; length: number; delay: number; zoom: [number, number] }) {
   const frame = useCurrentFrame();
   const t = useRise(delay);
   const drift = interpolate(frame, [0, length], zoom, CLAMP);
@@ -192,32 +169,28 @@ export function Tile({ clip, title, width, length, delay, zoom, x }: { clip: str
         position: "relative",
         width,
         height: (width * 9) / 16,
-        borderRadius: 10,
+        borderRadius: 8,
         overflow: "hidden",
         border: `1px solid ${COLORS.edge}`,
-        boxShadow: "0 20px 50px #000000cc",
         opacity: t,
-        transform: `scale(${0.85 + 0.15 * t})`,
+        transform: `translateY(${(1 - t) * 24}px)`,
       }}
     >
-      <OffthreadVideo src={staticFile(`clips/${clip}.mp4`)} muted style={{ width: "100%", height: "100%", transform: `scale(${drift})`, transformOrigin: `${x * 100}% 0` }} />
+      <OffthreadVideo src={staticFile(`clips/${clip}.mp4`)} muted style={{ width: "100%", height: "100%", transform: `scale(${drift})`, transformOrigin: "0 0" }} />
       <div
         style={{
           position: "absolute",
-          left: 12,
-          bottom: 12,
-          display: "flex",
-          alignItems: "baseline",
-          gap: 10,
-          padding: "6px 12px",
-          borderRadius: 6,
-          border: `1px solid ${COLORS.border}`,
-          backgroundColor: "#0f1215e6",
+          left: 0,
+          right: 0,
+          bottom: 0,
+          padding: "8px 14px",
+          borderTop: `1px solid ${COLORS.border}`,
+          backgroundColor: COLORS.panel,
           fontSize: 20,
-          fontWeight: 600,
+          fontWeight: 500,
         }}
       >
-        <span>{title}</span>
+        {title}
       </div>
     </div>
   );

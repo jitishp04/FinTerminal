@@ -1,0 +1,154 @@
+import { describe, expect, it } from "vitest";
+import type { Change } from "./changes";
+import { exposure } from "./exposure";
+import { type Portfolio, valuePortfolio } from "./portfolio";
+import { driftOf } from "./targets";
+import type { Makeup, NextReport } from "./types";
+import { type Grades, notChecked, shortList, trendChanges, worthALook } from "./worthALook";
+
+const NOW = new Date(2026, 11, 23, 17);
+
+/** Worth 100 kr each, so what's held of each is its share in percent. GONE has no price. */
+const NAMES: Record<string, string> = { KO: "The Coca-Cola Company", PEP: "PepsiCo, Inc.", "VOLV-B.ST": "AB Volvo (publ)" };
+const quotes = new Map(Object.entries(NAMES).map(([symbol, name]) => [symbol, { symbol, name, type: "EQUITY", currency: "SEK", price: 1, previousClose: 1, time: NOW.getTime() / 1000 }]));
+const value = (holdings: Portfolio["holdings"], cash: Portfolio["cash"] = []) => valuePortfolio({ base: "SEK", holdings, cash }, quotes, new Map(), NOW);
+const HELD = value([{ symbol: "KO", shares: 60, target: 0.5 }, { symbol: "PEP", shares: 25, target: 0.4 }, { symbol: "VOLV-B.ST", shares: 15, target: 0.14 }, { symbol: "GONE", shares: 5, target: 0.1 }]);
+
+const NO_DRIFT = { holdings: [], sectors: [], currencies: [] };
+const look = (given: Partial<Parameters<typeof worthALook>[0]>) => worthALook({ valued: HELD, drift: NO_DRIFT, trends: [], grades: [], reports: [], ...given }, NOW);
+const facts = (given: Parameters<typeof look>[0]) => look(given).map(({ name, fact, tab }) => `${name} | ${fact} | ${tab}`);
+
+describe("worthALook", () => {
+  it("has the sectors, currencies and holdings that are off, the furthest first, as Targets marks them", () => {
+    const makeup = (symbol: string, sector: string): [string, Makeup] => [symbol, { symbol, fund: false, parts: { [sector]: 1 } }];
+    const makeups = new Map([makeup("KO", "Consumer staples"), makeup("PEP", "Consumer staples"), makeup("VOLV-B.ST", "Industrials")]);
+    const drift = driftOf(HELD, exposure(HELD, makeups), { margin: 0.02, sectors: { "Consumer staples": 0.7, Industrials: 0.2 }, currencies: { SEK: 0.5 } });
+    // Volvo is one point over, within the margin, and GONE can't be told.
+    expect(facts({ drift })).toEqual([
+      "SEK | 100.00%, over your limit of 50% | Targets",
+      "Consumer staples | 85.00%, over your limit of 70% | Targets",
+      "PepsiCo, Inc. | 25.00%, below your target of 40% | Targets",
+      "The Coca-Cola Company | 60.00%, above your target of 50% | Targets",
+    ]);
+    expect(look({ drift })[0].command).toEqual({ fn: "PORT", args: ["TARGETS"] });
+  });
+
+  it("has a symbol's trend and its 40-week line in one line, the largest holding first, without the table's advice", () => {
+    const trends: Change[] = [
+      { symbol: "VOLV-B.ST", kind: "trend", from: "Mixed", to: "Downtrend: re-check" },
+      { symbol: "PEP", kind: "line", to: "above" },
+      { symbol: "KO", kind: "trend", from: "Uptrend", to: "Mixed" },
+      { symbol: "KO", kind: "line", to: "below" },
+    ];
+    expect(facts({ trends })).toEqual([
+      "The Coca-Cola Company | From Uptrend to Mixed in a week, and now below its 40-week line | Trend",
+      "PepsiCo, Inc. | Now above its 40-week line, unlike a week ago | Trend",
+      "AB Volvo (publ) | From Mixed to Downtrend in a week | Trend",
+    ]);
+    expect(look({ trends })[0].command).toEqual({ symbol: "KO", fn: "THS", args: [] });
+  });
+
+  it("has a buy zone that isn't the month before's", () => {
+    const grades: Grades["grades"] = [
+      { symbol: "KO", zone: "2X", graded: true, before: "1X" },
+      { symbol: "PEP", zone: "1X", graded: true, before: "1X" },
+      { symbol: "VOLV-B.ST", zone: "1X", graded: false },
+    ];
+    expect(facts({ grades })).toEqual(["The Coca-Cola Company | From 1X Add to 2X Buy in a month | Buy zone"]);
+  });
+
+  it("has the reports of the next 14 days, the soonest first", () => {
+    const report = (symbol: string, month: number, day: number, estimate = false): NextReport => ({ symbol, time: new Date(2026, month - 1, day, 14).getTime() / 1000, estimate });
+    expect(facts({ reports: [report("KO", 13, 6, true), report("PEP", 12, 23), report("VOLV-B.ST", 12, 24), report("GONE", 13, 7), report("GONE", 12, 22)] })).toEqual([
+      "PepsiCo, Inc. | Reports on Wed 23 Dec, today | Overview",
+      "AB Volvo (publ) | Reports on Thu 24 Dec, tomorrow | Overview",
+      "The Coca-Cola Company | Reports around Wed 6 Jan, in 14 days | Overview",
+    ]);
+  });
+
+  it("goes from your own rules to what happened, to what's coming", () => {
+    const all = look({
+      drift: driftOf(HELD, exposure(HELD, new Map())),
+      trends: [{ symbol: "KO", kind: "line", to: "below" }],
+      grades: [{ symbol: "KO", zone: "2X", graded: true, before: "1X" }],
+      reports: [{ symbol: "KO", time: NOW.getTime() / 1000, estimate: false }],
+    });
+    expect(all.map(({ tab }) => tab)).toEqual(["Targets", "Targets", "Trend", "Buy zone", "Overview"]);
+  });
+});
+
+describe("shortList", () => {
+  const looks = (...tabs: string[]) => tabs.map((tab, i) => ({ name: `${i}`, fact: "", tab, command: { fn: "PORT", args: [] } }));
+  const kept = (most: number, ...tabs: string[]) => shortList(looks(...tabs), most).map(({ name, tab }) => `${tab}${name}`);
+
+  it("takes turns between the kinds, and keeps their order", () => {
+    expect(kept(5, "T", "T", "T", "T", "Z", "Z", "R")).toEqual(["T0", "T1", "Z4", "Z5", "R6"]);
+    expect(kept(3, "T", "T", "T", "Z")).toEqual(["T0", "T1", "Z3"]);
+  });
+
+  it("has them all when they fit", () => {
+    expect(kept(6, "T", "T", "Z")).toEqual(["T0", "T1", "Z2"]);
+  });
+});
+
+describe("notChecked", () => {
+  const none = { valued: HELD, sectors: [], trends: { short: [], failed: [] }, grades: { grades: [], failed: [] } };
+
+  it("says nothing when everything was", () => {
+    expect(notChecked({ ...none, valued: value([{ symbol: "KO", shares: 1, target: 1 }]) })).toEqual([]);
+  });
+
+  it("names each symbol once for a reason, with all it's missing", () => {
+    expect(
+      notChecked({
+        ...none,
+        sectors: ["KO"],
+        trends: { failed: ["KO"], short: ["GONE"] },
+        grades: { failed: ["KO", "PEP"], grades: [{ symbol: "VOLV-B.ST", zone: "1X", graded: false }] },
+      }),
+    ).toEqual([
+      "Not checked, as there's no price: the target of GONE.",
+      "Not checked, as Yahoo didn't answer: the sector, trend and buy zone of The Coca-Cola Company.",
+      "Not checked, as Yahoo didn't answer: the buy zone of PepsiCo, Inc..",
+      "Not checked, as Yahoo has too few prices: the trend of GONE.",
+      "Not checked, as Yahoo has too few prices: the buy zone of AB Volvo (publ).",
+    ]);
+  });
+});
+
+describe("trendChanges", () => {
+  const now = new Date(Date.UTC(2026, 11, 23, 16));
+  /** A close at 15:00 UTC every weekday for `weeks` weeks to 23 December 2026, by how many days ago it was. */
+  const chart = (closeOf: (daysAgo: number) => number, weeks = 60) => ({
+    timeZone: "UTC",
+    bars: Array.from({ length: 7 * weeks }, (_, i) => 7 * weeks - 1 - i).flatMap((daysAgo) => {
+      const time = Date.UTC(2026, 11, 23 - daysAgo, 15) / 1000;
+      const close = closeOf(daysAgo);
+      return [0, 6].includes(new Date(time * 1000).getUTCDay()) ? [] : [{ time, open: close, high: close, low: close, close, volume: 1 }];
+    }),
+  });
+  /** Up a little every day, to 100. */
+  const climb = (daysAgo: number) => 100 - daysAgo / 10;
+
+  it("tells a fall below a rising line", () => {
+    expect(trendChanges("KO", chart((daysAgo) => (daysAgo < 5 ? 60 : climb(daysAgo))), now)).toEqual([
+      { symbol: "KO", kind: "trend", from: "Uptrend", to: "Mixed" },
+      { symbol: "KO", kind: "line", to: "below" },
+    ]);
+  });
+
+  it("compares with the same weekday a week ago, that day's close included", () => {
+    const fell = (since: number) => trendChanges("KO", chart((daysAgo) => (daysAgo <= since ? 60 : climb(daysAgo))), now);
+    expect(fell(6)).toHaveLength(2);
+    // It had already fallen by then.
+    expect(fell(7)).toEqual([]);
+  });
+
+  it("has nothing for a trend that goes on, and can't tell from too few prices", () => {
+    expect(trendChanges("KO", chart(climb), now)).toEqual([]);
+    // 44 weeks for the line and its slope, and one to compare with. From a Wednesday, 44 times 7 days reach into 45.
+    expect(trendChanges("KO", chart(climb, 44), now)).toEqual([]);
+    expect(trendChanges("KO", chart(climb, 43), now)).toBeUndefined();
+    expect(trendChanges("KO", chart(climb, 0), now)).toBeUndefined();
+  });
+});

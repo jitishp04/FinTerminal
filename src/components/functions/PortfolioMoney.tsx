@@ -1,14 +1,13 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
-import { type Grade, type Line, splitMoney } from "@/lib/allocate";
+import { type Line, splitMoney } from "@/lib/allocate";
 import { ZONES } from "@/lib/dca";
-import { fetchApi } from "@/lib/fetchApi";
 import { formatFraction, formatInteger } from "@/lib/format";
 import { type Portfolio, readAmount, type ValuedPortfolio } from "@/lib/portfolio";
 import { percentText } from "@/lib/targets";
 import { useMakeups } from "./PortfolioExposure";
 import { FIELD, formatShares } from "./portfolioLook";
+import { useGrades } from "./usePortfolio";
 
 interface MoneyProps {
   portfolio: Portfolio;
@@ -23,14 +22,8 @@ interface MoneyProps {
 export function PortfolioMoney({ portfolio, valued, label, typed, onType }: MoneyProps) {
   const { base, rules } = portfolio;
   const aimed = valued.holdings.filter(({ target }) => target !== undefined);
-  const symbols = aimed.map(({ symbol }) => symbol).sort();
   const makeups = useMakeups(valued.holdings.map(({ symbol }) => symbol));
-  const grades = useQuery({
-    queryKey: ["grades", symbols],
-    queryFn: () => fetchApi<{ grades: (Grade & { symbol: string })[]; failed: string[] }>(`/api/grades?symbols=${symbols.map(encodeURIComponent).join(",")}`),
-    enabled: symbols.length > 0,
-    staleTime: 60 * 60_000,
-  });
+  const grades = useGrades(aimed.map(({ symbol }) => symbol));
   if (aimed.length === 0) return <p className="text-muted">Set targets first: in Targets, type the share you want each holding to be. New money goes to the ones below theirs.</p>;
 
   const limited = Object.keys(rules?.sectors ?? {}).length > 0;

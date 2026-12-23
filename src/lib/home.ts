@@ -42,6 +42,10 @@ export const reportsAhead = (reports: NextReport[], now: Date, most: number) =>
     .sort((a, b) => a.time - b.time)
     .slice(0, most);
 
+const reportDay = new Intl.DateTimeFormat("en-GB", { weekday: "short", day: "numeric", month: "short" });
+/** A report's date, "Tue 19 Jan". */
+export const formatReportDay = ({ time }: NextReport) => reportDay.format(new Date(time * 1000));
+
 /** Whether the brief of `date` is today's or the last weekday's: an older one is no news. */
 export const isRecentBrief = (date: string, now: Date) => date >= weekdayBefore(localDate(now));
 

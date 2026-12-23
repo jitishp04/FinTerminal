@@ -18,12 +18,16 @@ export function peLine({ forwardPE: next, peRatio: last }: Pick<Profile, "forwar
   return { label: "P/E", value: "n/a", why: "Yahoo has no profit figures for it." };
 }
 
+/** The days from `now` to a time in epoch seconds, by the PC's calendar. */
+export const daysUntil = (time: number, now: Date) => Math.round((Date.parse(localDate(new Date(time * 1000))) - Date.parse(localDate(now))) / DAY);
+
+/** "Today", "Tomorrow" or "In 5 days". */
+export const inDays = (days: number) => (days === 0 ? "Today" : days === 1 ? "Tomorrow" : `In ${days} days`);
+
 /** When a company reports next, and how sure that is. A date that has passed is the last report's: Yahoo is behind. */
 export function reportLine(report: NextReport | undefined, now: Date): ShortLine {
   const label = "Next report";
-  const date = report && new Date(report.time * 1000);
-  const days = date && Math.round((Date.parse(localDate(date)) - Date.parse(localDate(now))) / DAY);
-  if (!date || days === undefined || days < 0) return { label, value: "n/a", why: "Yahoo has no date for it yet." };
-  const when = days === 0 ? "Today" : days === 1 ? "Tomorrow" : `In ${days} days`;
-  return { label, value: shortDate.format(date), why: `${when}. ${report.estimate ? "It's Yahoo's estimate, and can move." : "The company has set the date."}` };
+  const days = report && daysUntil(report.time, now);
+  if (!report || days === undefined || days < 0) return { label, value: "n/a", why: "Yahoo has no date for it yet." };
+  return { label, value: shortDate.format(new Date(report.time * 1000)), why: `${inDays(days)}. ${report.estimate ? "It's Yahoo's estimate, and can move." : "The company has set the date."}` };
 }

@@ -7,7 +7,7 @@ const titles = (groups: typeof WORLD_INDICES) => groups.map((group) => group.tit
 
 describe("monitor groups", () => {
   it("sorts each list as the issue asks", () => {
-    expect(titles(WORLD_INDICES)).toEqual(["Americas", "EMEA", "Asia-Pacific"]);
+    expect(titles(WORLD_INDICES)).toEqual(["Americas", "Europe", "Asia-Pacific"]);
     expect(titles(CURRENCIES)).toEqual(["Majors", "Crosses", "Emerging markets", "US dollar"]);
     expect(titles(COMMODITIES)).toEqual(["Energy", "Metals", "Agriculture"]);
     expect(titles(CRYPTO)).toEqual(["Bitcoin and Ether", "Other coins"]);
@@ -22,7 +22,7 @@ describe("SECTORS", () => {
   });
 });
 
-describe.each(Object.entries(MONITORS))("%s", (_code, groups) => {
+describe.each(Object.entries({ WEI: WORLD_INDICES, ...MONITORS }))("%s", (_code, groups) => {
   const symbols = groups.flatMap((group) => group.items.map((item) => item.symbol));
 
   it("lists each symbol once, in a form the quote route accepts", () => {

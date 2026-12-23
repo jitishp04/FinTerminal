@@ -6,8 +6,9 @@ import { type Command, tickerCommand } from "@/lib/commands";
 import { fetchApi } from "@/lib/fetchApi";
 import { formatCompact } from "@/lib/format";
 import type { MoverType, Quote } from "@/lib/types";
-import { CommandLink } from "../PageLink";
-import { QUOTE_TABLE, QuoteCells, QuotesError } from "./quotes";
+import { quoteColumns, QuotesError } from "./quotes";
+import { StockName } from "./StockName";
+import { NAME, Table } from "./Table";
 import { Toggle } from "./Toggle";
 
 const REFRESH = 60_000;
@@ -17,10 +18,9 @@ const LISTS: { type: MoverType; label: string }[] = [
   { type: "actives", label: "Most active" },
 ];
 
-/** The day's top US stocks, one list at a time. Clicking a row opens its thesis check here. */
-export function TopMovers({ onOpen }: { onOpen: (command: Command) => void }) {
-  const [type, setType] = useState<MoverType>("gainers");
-  const { data, error } = useQuery({
+/** One of the day's lists of US stocks. */
+export const useMovers = (type: MoverType) =>
+  useQuery({
     queryKey: ["movers", type],
     queryFn: async () => (await fetchApi<{ quotes: Quote[] }>(`/api/movers?type=${type}`)).quotes,
     refetchInterval: REFRESH,
@@ -28,9 +28,14 @@ export function TopMovers({ onOpen }: { onOpen: (command: Command) => void }) {
     staleTime: REFRESH,
   });
 
+/** The day's top US stocks, one list at a time. */
+export function TopMovers({ onOpen }: { onOpen: (command: Command) => void }) {
+  const [type, setType] = useState<MoverType>("gainers");
+  const { data, error } = useMovers(type);
+
   return (
     <div className="@container flex flex-col gap-2">
-      <div role="group" aria-label="List" className="flex items-center gap-0.5 text-xs">
+      <div role="group" aria-label="List" className="flex items-center gap-0.5">
         {LISTS.map(({ type: list, label }) => (
           <Toggle key={list} pressed={list === type} onClick={() => setType(list)}>
             {label}
@@ -51,49 +56,19 @@ export function TopMovers({ onOpen }: { onOpen: (command: Command) => void }) {
         </p>
       )}
       {data && data.length > 0 && (
-        <table className={QUOTE_TABLE}>
-          <thead className="text-xs text-muted">
-            <tr className="border-b border-border">
-              <th scope="col" className="text-left">
-                Symbol
-              </th>
-              <th scope="col" className="hidden text-left @lg:table-cell">
-                Name
-              </th>
-              <th scope="col">Last</th>
-              <th scope="col">Change</th>
-              <th scope="col">% Change</th>
-              <th scope="col" className="hidden @md:table-cell">
-                Volume
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {data.map((quote) => (
-              <tr
-                key={quote.symbol}
-                onClick={() => onOpen(tickerCommand(quote.symbol))}
-                className="cursor-pointer hover:bg-hover"
-              >
-                <td className="text-left">
-                  {/* A link, so it can open in a new tab too; the rest of the row opens it as well. */}
-                  <CommandLink
-                    command={tickerCommand(quote.symbol)}
-                    onOpen={onOpen}
-                    title={quote.name}
-                    className="font-semibold focus-visible:outline focus-visible:outline-accent"
-                  >
-                    {quote.symbol}
-                  </CommandLink>
-                </td>
-                {/* Takes the spare width, so a long company name is what gives way. */}
-                <td className="hidden w-full max-w-0 truncate text-left text-muted @lg:table-cell">{quote.name}</td>
-                <QuoteCells quote={quote} loading={false} />
-                <td className="hidden @md:table-cell">{quote.volume ? formatCompact(quote.volume) : "—"}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        // Keyed, as each list has its own order until you choose one.
+        <Table
+          key={type}
+          label={LISTS.find((list) => list.type === type)!.label}
+          rows={data}
+          id={({ symbol }) => symbol}
+          open={({ symbol }) => () => onOpen(tickerCommand(symbol))}
+          columns={[
+            { id: "name", title: "Name", left: true, className: NAME, value: ({ name }) => name, cell: ({ symbol, name }) => <StockName symbol={symbol} name={name} onOpen={onOpen} /> },
+            ...quoteColumns<Quote>((quote) => quote, { loading: false, show: { change: "hidden @sm:table-cell" } }),
+            { id: "volume", title: "Volume", show: "hidden @md:table-cell", value: ({ volume }) => volume || undefined, cell: ({ volume }) => (volume ? formatCompact(volume) : "—") },
+          ]}
+        />
       )}
     </div>
   );

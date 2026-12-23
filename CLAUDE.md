@@ -38,6 +38,7 @@ src/lib/home.ts                  what Home picks out (functions/Home.tsx): its m
 src/lib/worthALook.ts            Home's "Worth a look" (functions/WorthALook.tsx): its rules, wording and order, and what couldn't be checked (pure). /api/trends gives each symbol's trend, and compares it with a week before through changes.ts, sending only the changes. It says what happened, never what to do
 src/lib/looks.ts                 the four looks, saved in the browser and set before the first paint. Their values are in globals.css, named by job (`accent`, `selected`, `warn`, `up`): never write a colour in a component
 src/lib/layouts.ts               the layouts (Pages, List and detail, Desk), saved in the browser. components/settings.ts marks the look and the layout in use on <html>, and everything reads them there
+src/lib/marketsToday.ts          the sentence at the top of Markets (functions/MarketsToday.tsx): how the US, Europe and Asia are doing, and on which day (pure)
 src/app/api/*/route.ts           server routes; the only place that calls data providers
 src/lib/providers/*.ts           one adapter per source → normalized types in src/lib/types.ts
 src/lib/cache.ts                 in-memory TTL cache + in-flight dedupe

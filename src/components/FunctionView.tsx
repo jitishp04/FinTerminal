@@ -79,7 +79,11 @@ const QuoteMonitor = dynamic(() => import("./functions/QuoteMonitor").then((m) =
   ssr: false,
   loading: () => <p className="text-muted">Loading prices…</p>,
 });
-const SectorHeatmap = dynamic(() => import("./functions/SectorHeatmap").then((m) => m.SectorHeatmap), {
+const MarketsToday = dynamic(() => import("./functions/MarketsToday").then((m) => m.MarketsToday), {
+  ssr: false,
+  loading: () => <p className="text-muted">Loading markets…</p>,
+});
+const Sectors = dynamic(() => import("./functions/Sectors").then((m) => m.Sectors), {
   ssr: false,
   loading: () => <p className="text-muted">Loading sectors…</p>,
 });
@@ -127,7 +131,8 @@ export function FunctionView({ command, onOpen }: { command: Command; onOpen: (c
   if (command.fn === "HOME") return <Home onOpen={onOpen} />;
   if (command.fn === "PORT") return <Portfolio view={command.args[0]} onOpen={onOpen} />;
   if (command.fn === "BRIEF") return <Brief onOpen={onOpen} />;
-  if (command.fn === "SECT") return <SectorHeatmap onOpen={onOpen} />;
+  if (command.fn === "WEI") return <MarketsToday onOpen={onOpen} />;
+  if (command.fn === "SECT") return <Sectors onOpen={onOpen} />;
   if (command.fn === "ROT") return <SectorRotation onOpen={onOpen} />;
   if (command.fn === "MOST") return <TopMovers onOpen={onOpen} />;
   if (command.fn === "VAL") return <MarketValuation />;

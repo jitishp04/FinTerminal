@@ -14,7 +14,7 @@ export interface MonitorGroup {
   items: MonitorItem[];
 }
 
-/** The SPDR sector ETFs, largest first, as `SECT` lays them out. */
+/** The SPDR sector ETFs, largest first. */
 export const SECTORS: MonitorItem[] = [
   { symbol: "XLK", name: "Technology" },
   { symbol: "XLF", name: "Financials" },
@@ -43,8 +43,9 @@ export const WORLD_INDICES: MonitorGroup[] = [
     ],
   },
   {
-    title: "EMEA",
+    title: "Europe",
     items: [
+      { symbol: "^OMX", name: "OMXS30" },
       { symbol: "^FTSE", name: "FTSE 100" },
       { symbol: "^GDAXI", name: "DAX" },
       { symbol: "^FCHI", name: "CAC 40" },
@@ -154,9 +155,8 @@ export const CRYPTO: MonitorGroup[] = [
   },
 ];
 
-/** The panels drawn from these lists, by function code. */
+/** The tabs that are only one of these lists, by function code. */
 export const MONITORS: Record<string, MonitorGroup[]> = {
-  WEI: WORLD_INDICES,
   FX: CURRENCIES,
   CMDTY: COMMODITIES,
   CRYPTO,

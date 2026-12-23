@@ -10,7 +10,7 @@ const TABS = [
 /** Trend and Buy zone buttons for `symbol`, as the watchlist's rows and the brief's table have. */
 export function OpenButtons({ symbol, onOpen }: { symbol: string; onOpen: (command: Command) => void }) {
   return (
-    <div className="flex gap-0.5">
+    <div className="flex gap-3">
       {TABS.map(({ fn, title }) => (
         <CommandLink
           key={fn}
@@ -18,7 +18,7 @@ export function OpenButtons({ symbol, onOpen }: { symbol: string; onOpen: (comma
           onOpen={onOpen}
           aria-label={`${title} for ${symbol}`}
           title={`${title} for ${symbol}`}
-          className="rounded-sm border border-border px-1 text-xs whitespace-nowrap text-muted hover:border-accent hover:text-foreground focus-visible:outline focus-visible:outline-accent"
+          className="text-xs whitespace-nowrap text-muted hover:text-foreground hover:underline focus-visible:outline focus-visible:outline-accent"
         >
           {title}
         </CommandLink>

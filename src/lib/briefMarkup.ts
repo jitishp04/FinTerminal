@@ -1,6 +1,7 @@
-// Two rehype plugins for a brief's text, which work on it once it's HTML: its symbols as links to their stock's page, and
-// its table's headings on each cell. Pure.
+// Three rehype plugins for a brief's text, which work on it once it's HTML: its symbols as links to their stock's page,
+// its dates as the app writes them, and its table's headings on each cell. Pure.
 import { tickerCommand } from "./commands";
+import { formatDay } from "./format";
 import { pathOf } from "./pages";
 
 interface HtmlNode {
@@ -31,6 +32,16 @@ export function labelCells() {
           if (i > 0) cell.properties = { ...cell.properties, "data-label": headings[i] };
         });
       }
+    }
+  };
+}
+
+/** Writes "2026-12-12" as "12 Dec 2026", but not in code or in a source's link. */
+export function readDates() {
+  return function walk(node: HtmlNode) {
+    for (const child of node.children ?? []) {
+      if (child.type === "text") child.value = child.value?.replace(/\b\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])\b/g, formatDay);
+      else if (!LEFT_ALONE.includes(child.tagName ?? "")) walk(child);
     }
   };
 }

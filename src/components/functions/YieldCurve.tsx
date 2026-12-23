@@ -3,7 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { bpChange, invertedSegments } from "@/lib/curve";
 import { fetchApi, pollEvery } from "@/lib/fetchApi";
-import { formatChange, formatPrice } from "@/lib/format";
+import { formatChange, formatDay, formatPrice } from "@/lib/format";
 import { MACRO_REFRESH } from "@/lib/macro";
 import type { YieldCurve as Curve } from "@/lib/types";
 import { MacroError } from "./MacroError";
@@ -37,34 +37,32 @@ export function YieldCurve() {
   const inverted = invertedSegments(points);
   return (
     <div className="@container h-full">
-      <div className="flex h-full flex-col gap-1.5">
-        <ul aria-label="Curves" className="flex flex-wrap gap-x-3 text-xs text-muted">
-          <Key line="border-solid border-foreground">Latest {dates.latest}</Key>
-          <Key line="border-dashed border-orange">1M ago {dates.monthAgo}</Key>
-          <Key line="border-dotted border-blue">1Y ago {dates.yearAgo}</Key>
-          <Key line="border-solid border-down">
-            {inverted.length > 0 ? `Inverted ${inverted.join(", ")}` : "No inversions"}
-          </Key>
+      <div className="flex h-full flex-col gap-3">
+        <ul aria-label="Curves" className="flex flex-wrap gap-x-6 gap-y-1">
+          <Key line="border-solid border-foreground" name="Latest" note={formatDay(dates.latest)} />
+          <Key line="border-solid border-muted" name="A month ago" note={formatDay(dates.monthAgo)} />
+          <Key line="border-dashed border-muted" name="A year ago" note={formatDay(dates.yearAgo)} />
+          {inverted.length > 0 ? <Key line="border-solid border-warn" name="Inverted" note={inverted.join(", ")} /> : <li className="text-muted">No inversions</li>}
         </ul>
-        <div className="flex flex-1 flex-col gap-3 @md:flex-row">
+        <div className="flex flex-1 flex-col gap-x-10 gap-y-3 @2xl:flex-row">
           {/* Keeps a usable height in a short panel, which then scrolls to it. */}
-          <div className="relative min-h-40 min-w-0 flex-1">
+          <div className="relative min-h-64 min-w-0 flex-1">
             <Redrawn>
               <YieldCurveChart curve={curve.data} />
             </Redrawn>
           </div>
-          <div className="shrink-0 @md:w-64 @2xl:w-96">
+          <div className="shrink-0 @2xl:w-72 @4xl:w-120">
             <Table
               label="Yields"
               rows={points}
               id={({ tenor }) => tenor}
               columns={[
                 { id: "tenor", title: "Tenor", left: true, cell: ({ tenor }) => <span className="font-semibold">{tenor}</span> },
-                { id: "latest", title: "Latest", value: ({ latest }) => latest, cell: ({ latest, inverted: down }) => <span className={down ? "text-down" : ""}>{percent(latest)}</span> },
-                { id: "month", title: "1M ago", show: "hidden @2xl:table-cell", className: "text-muted", value: ({ monthAgo }) => monthAgo, cell: ({ monthAgo }) => percent(monthAgo) },
-                { id: "year", title: "1Y ago", show: "hidden @2xl:table-cell", className: "text-muted", value: ({ yearAgo }) => yearAgo, cell: ({ yearAgo }) => percent(yearAgo) },
-                { id: "month-change", title: "1M bp", about: "Change in a month, in hundredths of a point", value: ({ latest, monthAgo }) => latest - monthAgo, cell: ({ latest, monthAgo }) => bp(latest, monthAgo) },
-                { id: "year-change", title: "1Y bp", about: "Change in a year, in hundredths of a point", value: ({ latest, yearAgo }) => latest - yearAgo, cell: ({ latest, yearAgo }) => bp(latest, yearAgo) },
+                { id: "latest", title: "Latest", value: ({ latest }) => latest, cell: ({ latest, inverted: down }) => <span className={down ? "text-warn" : "font-semibold"}>{percent(latest)}</span> },
+                { id: "month", title: "Month ago", show: "hidden @4xl:table-cell", className: "text-muted", value: ({ monthAgo }) => monthAgo, cell: ({ monthAgo }) => percent(monthAgo) },
+                { id: "year", title: "Year ago", show: "hidden @4xl:table-cell", className: "text-muted", value: ({ yearAgo }) => yearAgo, cell: ({ yearAgo }) => percent(yearAgo) },
+                { id: "month-change", title: "1 month, bp", about: "Change in a month, in hundredths of a point", value: ({ latest, monthAgo }) => latest - monthAgo, cell: ({ latest, monthAgo }) => bp(latest, monthAgo) },
+                { id: "year-change", title: "1 year, bp", about: "Change in a year, in hundredths of a point", value: ({ latest, yearAgo }) => latest - yearAgo, cell: ({ latest, yearAgo }) => bp(latest, yearAgo) },
               ]}
             />
           </div>
@@ -78,11 +76,11 @@ export function YieldCurve() {
   );
 }
 
-function Key({ line, children }: { line: string; children: string | string[] }) {
+function Key({ line, name, note }: { line: string; name: string; note: string }) {
   return (
     <li className="flex items-center gap-1.5 whitespace-nowrap">
       <span aria-hidden className={`inline-block w-4 border-t-2 ${line}`} />
-      {children}
+      {name} <span className="text-muted">{note}</span>
     </li>
   );
 }

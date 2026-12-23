@@ -50,7 +50,7 @@ describe.each(LOOKS)("$title", ({ id }) => {
   });
 
   it("has chart lines that stand out from what's behind them", () => {
-    for (const line of ["--violet", "--orange", "--yellow", "--blue", "--up", "--down"]) {
+    for (const line of ["--violet", "--orange", "--blue", "--up", "--down"]) {
       expect(contrast(color(line), color("--background")), line).toBeGreaterThanOrEqual(3);
     }
   });

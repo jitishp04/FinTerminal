@@ -4,11 +4,12 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import Markdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { labelCells, linkSymbols } from "@/lib/briefMarkup";
+import { labelCells, linkSymbols, readDates } from "@/lib/briefMarkup";
 import type { BriefDay } from "@/lib/briefStore";
 import { localDate } from "@/lib/changes";
 import type { Command } from "@/lib/commands";
 import { fetchApi } from "@/lib/fetchApi";
+import { formatDay } from "@/lib/format";
 import { commandAt } from "@/lib/pages";
 import { CommandLink } from "../PageLink";
 import { OpenButtons } from "./OpenButtons";
@@ -51,7 +52,7 @@ export function Brief({ onOpen }: { onOpen: (command: Command) => void }) {
 
   const today = localDate(new Date());
   return (
-    <div className="flex max-w-5xl flex-col gap-3">
+    <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <label className="flex items-center gap-1.5 text-muted">
           Day
@@ -62,7 +63,7 @@ export function Brief({ onOpen }: { onOpen: (command: Command) => void }) {
           >
             {data.dates.map((date) => (
               <option key={date} value={date}>
-                {date === today ? `${date} (today)` : date}
+                {date === today ? `${formatDay(date)} (today)` : formatDay(date)}
               </option>
             ))}
           </select>
@@ -83,7 +84,7 @@ export function Brief({ onOpen }: { onOpen: (command: Command) => void }) {
 
 /** A brief, or part of one. `symbols` are those in its table, each a link to its page wherever the text has it. */
 export function BriefText({ text, symbols, onOpen }: { text: string; symbols: string[]; onOpen: (command: Command) => void }) {
-  const [components, rehypePlugins] = useMemo(() => [markdownComponents(new Set(symbols), onOpen), [linkSymbols(symbols), labelCells]], [symbols, onOpen]);
+  const [components, rehypePlugins] = useMemo(() => [markdownComponents(new Set(symbols), onOpen), [linkSymbols(symbols), readDates, labelCells]], [symbols, onOpen]);
   return (
     <Markdown remarkPlugins={[remarkGfm]} rehypePlugins={rehypePlugins} components={components}>
       {text}
@@ -128,7 +129,7 @@ function markdownComponents(symbols: Set<string>, onOpen: (command: Command) => 
     },
     hr: () => <hr className="my-4 border-border" />,
     // Only the figure check writes one, above a brief whose figures still don't match the day's report.
-    blockquote: ({ children }) => <blockquote className={`${LINE} my-2 border-l-2 border-down bg-down/10 py-1 pr-2 pl-2 text-down [&_strong]:text-down`}>{children}</blockquote>,
+    blockquote: ({ children }) => <blockquote className={`${LINE} my-2 border-l-2 border-warn py-0.5 pl-3 text-warn [&_strong]:text-warn`}>{children}</blockquote>,
     em: ({ children }) => <em className="text-xs text-muted not-italic">{children}</em>,
     strong: ({ children }) => <strong className="font-semibold text-foreground">{children}</strong>,
     // One line a row where there's room. Where there isn't, a row is the symbol over its figures, each with its heading.

@@ -20,9 +20,9 @@ export function YieldCurveChart({ curve }: { curve: YieldCurve }) {
   const handles = useRef<Handles | null>(null);
 
   useEffect(() => {
-    const border = cssColor("--border");
+    const look = chartLook();
     const chart = createYieldCurveChart(container.current!, {
-      ...chartLook(),
+      ...look,
       autoSize: true,
       handleScroll: false,
       handleScale: false,
@@ -33,25 +33,23 @@ export function YieldCurveChart({ curve }: { curve: YieldCurve }) {
         priceFormatter: (value: number) => `${value.toFixed(2)}%`,
       },
       leftPriceScale: { visible: false },
-      rightPriceScale: { visible: true, borderColor: border },
+      rightPriceScale: { ...look.rightPriceScale, visible: true },
       // Labels are at most three narrow characters, so a panel with room can show every tenor's.
       timeScale: {
-        borderColor: border,
+        ...look.timeScale,
         tickMarkMaxCharacterLength: 2,
-        lockVisibleTimeRangeOnResize: true,
         allowBoldLabels: false,
       },
     });
     // Oldest first, so the latest draws on top.
     const yearAgo = chart.addSeries(LineSeries, {
-      color: cssColor("--blue"),
-      lineWidth: 1,
-      lineStyle: LineStyle.Dotted,
-    });
-    const monthAgo = chart.addSeries(LineSeries, {
-      color: cssColor("--orange"),
+      color: cssColor("--muted"),
       lineWidth: 1,
       lineStyle: LineStyle.Dashed,
+    });
+    const monthAgo = chart.addSeries(LineSeries, {
+      color: cssColor("--muted"),
+      lineWidth: 1,
     });
     const latest = chart.addSeries(LineSeries, { color: cssColor("--foreground"), lineWidth: 2 });
     handles.current = {
@@ -59,7 +57,7 @@ export function YieldCurveChart({ curve }: { curve: YieldCurve }) {
       monthAgo,
       yearAgo,
       fit: () => chart.timeScale().fitContent(),
-      inverted: cssColor("--down"),
+      inverted: cssColor("--warn"),
     };
 
     return () => {

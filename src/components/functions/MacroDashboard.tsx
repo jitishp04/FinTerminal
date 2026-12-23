@@ -9,8 +9,7 @@ import { CommandLink } from "../PageLink";
 import { MacroError } from "./MacroError";
 import { NAME, Table } from "./Table";
 
-const TREND_WIDTH = 96;
-const TREND_HEIGHT = 20;
+const [TREND_WIDTH, TREND_HEIGHT] = [96, 20];
 
 /** ECO: the main US indicators. Clicking a row charts its FRED series here. */
 export function MacroDashboard({ onOpen }: { onOpen: (command: Command) => void }) {
@@ -32,7 +31,7 @@ export function MacroDashboard({ onOpen }: { onOpen: (command: Command) => void 
   if (dashboard.isLoadingError) return <MacroError error={dashboard.error} />;
 
   return (
-    <div className="@container flex max-w-5xl flex-col gap-2">
+    <div className="@container flex flex-col gap-3">
       {/* Each is in its own units, so its figures aren't something to sort by. */}
       <Table
         label="Indicators"
@@ -70,8 +69,8 @@ export function MacroDashboard({ onOpen }: { onOpen: (command: Command) => void 
 /** Up isn't good or bad here, so the line stays neutral. */
 function Trend({ values }: { values: number[] }) {
   return (
-    <svg aria-hidden width={TREND_WIDTH} height={TREND_HEIGHT} className="ml-auto block overflow-visible">
-      <polyline points={sparkPoints(values, TREND_WIDTH, TREND_HEIGHT)} fill="none" stroke="currentColor" />
+    <svg aria-hidden viewBox={`0 0 ${TREND_WIDTH} ${TREND_HEIGHT}`} preserveAspectRatio="none" className="ml-auto block h-5 w-24 overflow-visible @3xl:w-64 @5xl:w-120">
+      <polyline points={sparkPoints(values, TREND_WIDTH, TREND_HEIGHT)} fill="none" stroke="currentColor" strokeWidth="1.25" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
     </svg>
   );
 }

@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { clearCache } from "../cache";
 import { chart, companies, earningsDates, history, isinSymbols, makeup, memberEarnings, movers, news, options, profile, quote, screen, sessionStart, weekly } from "./yahoo";
 
@@ -315,7 +315,7 @@ describe("chart", () => {
 describe("history", () => {
   // Trimmed from a live response on 1 Nov 2026, around NVDA's 10-for-1 split on 10 June 2024.
   const NVDA = {
-    meta: { symbol: "NVDA", currency: "USD", instrumentType: "EQUITY", exchangeTimezoneName: "America/New_York" },
+    meta: { symbol: "NVDA", currency: "USD", instrumentType: "EQUITY", exchangeTimezoneName: "America/New_York", regularMarketPrice: 120.91, regularMarketTime: new Date("2024-06-11T20:00:01Z") },
     quotes: [
       bar("2024-06-07T13:30:00Z", 120.888, { adjclose: 120.5443 }),
       bar("2024-06-10T13:30:00Z", 121.79, { adjclose: 121.4437 }),
@@ -448,6 +448,105 @@ describe("weekly", () => {
     yahoo.chart.mockRejectedValue(new Error("No data found, symbol may be delisted"));
 
     await expect(weekly("ZZZZ")).rejects.toMatchObject({ status: 404, message: "No data for ZZZZ" });
+  });
+});
+
+describe("the last trading day, when Yahoo leaves it empty", () => {
+  // Trimmed from live responses on 23 Dec 2026, when Yahoo had no close for the 22nd.
+  const BEFORE_OPEN = new Date("2026-12-23T12:00:00Z");
+  const AFTER_OPEN = new Date("2026-12-23T19:05:00Z");
+  const CLOSED = { regularMarketPrice: 93.28, regularMarketTime: new Date("2026-12-22T21:00:02Z"), regularMarketChangePercent: 0.539, fulldayChange: 0.5, fulldayChangePercent: 0.539 };
+  const TRADING = { regularMarketPrice: 93.57, regularMarketTime: new Date("2026-12-23T19:04:43Z"), regularMarketChangePercent: 0.311, fulldayChange: 0.29, fulldayChangePercent: 0.311 };
+  const KO = { symbol: "KO", currency: "USD", instrumentType: "EQUITY", exchangeTimezoneName: "America/New_York" };
+  const FRIDAY = bar("2026-12-18T14:30:00Z", 93.38);
+  const MONDAY = bar("2026-12-21T14:30:00Z", 92.78);
+  const EMPTY = bar("2026-12-22T14:30:00Z", null, { volume: null, adjclose: null });
+  const TODAY = bar("2026-12-23T14:30:00Z", 93.57);
+
+  /** What `history` has for each day, by date. */
+  async function closes(now: Date, meta: object, quotes: ReturnType<typeof bar>[]) {
+    vi.setSystemTime(now);
+    yahoo.chart.mockResolvedValue({ meta: { ...KO, ...meta }, quotes });
+    return Object.fromEntries((await history("KO")).days.map(({ date, close }) => [date, close]));
+  }
+
+  beforeEach(() => void vi.useFakeTimers());
+  afterEach(() => void vi.useRealTimers());
+
+  it("takes the latest price before the next open, which is still that day's", async () => {
+    expect(await closes(BEFORE_OPEN, CLOSED, [FRIDAY, MONDAY, EMPTY])).toEqual({ "2026-12-18": 93.38, "2026-12-21": 92.78, "2026-12-22": 93.28 });
+  });
+
+  it("takes the latest price less the day's change once the next day trades", async () => {
+    const days = await closes(AFTER_OPEN, TRADING, [FRIDAY, MONDAY, EMPTY, TODAY]);
+    expect(days).toEqual({ "2026-12-18": 93.38, "2026-12-21": 92.78, "2026-12-22": expect.closeTo(93.28) });
+  });
+
+  it("fills it in the daily charts and the weeks too, from the one request", async () => {
+    vi.setSystemTime(AFTER_OPEN);
+    yahoo.chart.mockResolvedValue({ meta: { ...KO, ...TRADING }, quotes: [FRIDAY, MONDAY, EMPTY, TODAY] });
+
+    const filled = expect.closeTo(93.28);
+    expect((await chart("KO", "1Y")).bars[2]).toEqual({ time: Date.parse("2026-12-22T14:30:00Z") / 1000, open: filled, high: filled, low: filled, close: filled, volume: 0 });
+    expect((await weekly("KO", "2026-12-23")).weeks.at(-1)).toMatchObject({ close: filled, high: filled, low: 92.78 });
+    expect(yahoo.chart).toHaveBeenCalledTimes(2);
+  });
+
+  it("keeps the rest of the row where only the close is missing", async () => {
+    // Toyota's row for the 23rd, live that evening, after Tokyo's midnight.
+    vi.setSystemTime(AFTER_OPEN);
+    const meta = { symbol: "7203.T", currency: "JPY", instrumentType: "EQUITY", exchangeTimezoneName: "Asia/Tokyo", regularMarketPrice: 3595, regularMarketTime: new Date("2026-12-23T06:30:00Z") };
+    yahoo.chart.mockResolvedValue({ meta, quotes: [bar("2026-12-23T00:00:00Z", null, { open: 3600, high: 3641, low: 3562, volume: 22415600 })] });
+    expect((await chart("7203.T", "1Y")).bars).toEqual([{ time: 1797984000, open: 3600, high: 3641, low: 3562, close: 3595, volume: 22415600 }]);
+  });
+
+  it("leaves a full answer as it is", async () => {
+    const quotes = [FRIDAY, MONDAY, bar("2026-12-22T14:30:00Z", 93.27), TODAY];
+    expect(await closes(AFTER_OPEN, TRADING, quotes)).toEqual({ "2026-12-18": 93.38, "2026-12-21": 92.78, "2026-12-22": 93.27 });
+    clearCache();
+    expect(await closes(BEFORE_OPEN, CLOSED, quotes.slice(0, 3))).toEqual({ "2026-12-18": 93.38, "2026-12-21": 92.78, "2026-12-22": 93.27 });
+  });
+
+  it("leaves a holiday out, on the day and after it", async () => {
+    // Yahoo has an empty row for each of ^VIX's holidays. Made up for Christmas Day, a Friday.
+    const VIX = { symbol: "^VIX", instrumentType: "INDEX", regularMarketPrice: 17.35, regularMarketTime: new Date("2026-12-24T18:15:00Z") };
+    const quotes = [bar("2026-12-23T14:30:00Z", 15.86), bar("2026-12-24T14:30:00Z", 17.350000381), bar("2026-12-25T14:30:00Z", null)];
+    const known = { "2026-12-23": 15.86, "2026-12-24": 17.350000381 };
+    expect(await closes(new Date("2026-12-25T17:00:00Z"), VIX, quotes)).toEqual(known);
+    clearCache();
+    expect(await closes(new Date("2026-12-26T17:00:00Z"), VIX, quotes)).toEqual(known);
+    clearCache();
+    const monday = { ...VIX, regularMarketPrice: 15.86, regularMarketTime: new Date("2026-12-28T17:00:00Z"), regularMarketChangePercent: -8.588, fulldayChange: -1.49, fulldayChangePercent: -8.588 };
+    expect(await closes(new Date("2026-12-28T17:00:00Z"), monday, [...quotes, bar("2026-12-28T14:30:00Z", 15.86)])).toEqual(known);
+  });
+
+  it("leaves older gaps, and two in a row, whose close could be either's", async () => {
+    const older = { "2026-12-18": 93.38, "2026-12-22": 93.28 };
+    expect(await closes(BEFORE_OPEN, CLOSED, [FRIDAY, bar("2026-12-21T14:30:00Z", null), EMPTY])).toEqual(older);
+    clearCache();
+    expect(await closes(AFTER_OPEN, TRADING, [FRIDAY, bar("2026-12-21T14:30:00Z", null), EMPTY, TODAY])).toEqual({ "2026-12-18": 93.38 });
+  });
+
+  it("leaves it empty when the change isn't the regular session's, or isn't there", async () => {
+    const quotes = [FRIDAY, MONDAY, EMPTY, TODAY];
+    const known = { "2026-12-18": 93.38, "2026-12-21": 92.78 };
+    expect(await closes(AFTER_OPEN, { ...TRADING, fulldayChange: 1.2, fulldayChangePercent: 1.286 }, quotes)).toEqual(known);
+    clearCache();
+    expect(await closes(AFTER_OPEN, { regularMarketPrice: 93.57, regularMarketTime: TRADING.regularMarketTime }, quotes)).toEqual(known);
+  });
+
+  it.each(["CURRENCY", "FUTURE", "MUTUALFUND"])("still drops an empty row of a %s", async (instrumentType) => {
+    const known = { "2026-12-18": 93.38, "2026-12-21": 92.78 };
+    expect(await closes(BEFORE_OPEN, { ...CLOSED, instrumentType }, [FRIDAY, MONDAY, EMPTY])).toEqual(known);
+    clearCache();
+    expect(await closes(AFTER_OPEN, { ...TRADING, instrumentType }, [FRIDAY, MONDAY, EMPTY, TODAY])).toEqual(known);
+  });
+
+  it("only fills daily bars", async () => {
+    vi.setSystemTime(BEFORE_OPEN);
+    yahoo.chart.mockResolvedValue({ meta: { ...KO, ...CLOSED }, quotes: [MONDAY, EMPTY] });
+    expect((await chart("KO", "5D")).bars).toHaveLength(1);
+    expect((await chart("KO", "5Y")).bars).toHaveLength(1);
   });
 });
 

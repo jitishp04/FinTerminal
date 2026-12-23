@@ -245,7 +245,7 @@ export function chart(symbol: string, range: ChartRange): Promise<Chart> {
       // The library defaults to adding pre- and post-market bars; charts show the regular session.
       const { meta, quotes } = await yahoo.chart(symbol, { period1: daysAgo(spec.days)(now), interval, includePrePost: false });
       const timeZone = meta.exchangeTimezoneName;
-      const bars = toBars(quotes);
+      const bars = toBars(interval === "1d" ? fillLastDay(meta, quotes, now) : quotes);
       const from = "sessions" in spec ? sessionStart(bars, timeZone, spec.sessions) : seconds(spec.start(now));
       return { symbol: meta.symbol, range, interval, currency: meta.currency, timeZone, from: from ?? seconds(now), bars };
     }),
@@ -279,7 +279,7 @@ export function weekly(symbol: string, before?: string): Promise<Weekly> {
     orNotFound(symbol, async () => {
       const { meta, quotes } = await yahoo.chart(symbol, { period1: new Date(0), interval: "1d", includePrePost: false });
       const timeZone = meta.exchangeTimezoneName;
-      const days = toBars(quotes).filter(({ time }) => before === undefined || dateOn(time, timeZone) < before);
+      const days = toBars(fillLastDay(meta, quotes, new Date())).filter(({ time }) => before === undefined || dateOn(time, timeZone) < before);
       return { symbol: meta.symbol, currency: meta.currency, timeZone, weeks: toWeeks(days, timeZone) };
     }),
   );
@@ -482,7 +482,7 @@ export function toQuote(q: YahooQuote): Quote | undefined {
 }
 
 /**
- * Drops Yahoo's empty bars (FX and futures have gaps) and fills a missing open/high/low with the close.
+ * Drops Yahoo's empty bars (FX and futures have gaps; see fillLastDay for stocks) and fills a missing open/high/low with the close.
  * Keeps the dividend-adjusted close where Yahoo has one.
  */
 export function toBars(rows: ChartResultArrayQuote[]): Bar[] {
@@ -549,6 +549,33 @@ export function toProfile(symbol: string, r: QuoteSummaryResult): Profile {
 /** The date of `time` on an exchange, e.g. "2026-12-11". */
 const dateOn = (time: number, timeZone: string) => new Date(wallClock(time, timeZone) * 1000).toISOString().slice(0, 10);
 
+/** What has a bar for every trading day. A currency's or future's empty day is real, and Yahoo dates a mutual fund's price a day late. */
+const TRADED_DAILY = ["EQUITY", "ETF", "INDEX"];
+
+/**
+ * Yahoo can leave the last full trading day's row empty for hours, though the same answer still has its close: it's the
+ * latest price until the next day trades, and from then on that price less the day's change (within 0.003).
+ * Fills it only where that close has to be that day's. Older gaps stay empty.
+ */
+function fillLastDay(meta: ChartMeta, rows: ChartResultArrayQuote[], now: Date): ChartResultArrayQuote[] {
+  if (!TRADED_DAILY.includes(meta.instrumentType)) return rows;
+  const day = (date: Date) => dateOn(seconds(date), meta.exchangeTimezoneName);
+  const [latest, today] = [day(meta.regularMarketTime), day(now)];
+  const last = rows.findLastIndex(({ date }) => (latest === today ? day(date) < today : day(date) === latest));
+  if (last === -1 || rows[last].close != null) return rows;
+  const close = latest === today ? closeBefore(meta, rows[last - 1]?.close) : meta.regularMarketPrice;
+  return close === undefined ? rows : rows.with(last, { ...rows[last], close });
+}
+
+/** The close before today's trading, for an empty row after a day that closed at `earlier`. */
+function closeBefore({ regularMarketPrice, regularMarketChangePercent, fulldayChange, fulldayChangePercent }: ChartMeta, earlier: number | null | undefined) {
+  // The two percentages differ if the change counts trading outside the regular session.
+  if (earlier == null || fulldayChange === undefined || fulldayChangePercent !== regularMarketChangePercent) return undefined;
+  const close = regularMarketPrice - fulldayChange;
+  // The same close as the day before's: the empty row can be a holiday, which Yahoo has for some indices (^VIX).
+  return Math.abs(close - earlier) < 0.005 ? undefined : close;
+}
+
 /** Daily bars as dated closes, in the exchange's time zone. Today's is left out: it may still be trading. */
 export function toHistory(meta: ChartMeta, rows: ChartResultArrayQuote[], dividends: ChartEventDividend[], now: Date, splits: ChartEventSplit[] = []): History {
   const day = (time: number) => dateOn(time, meta.exchangeTimezoneName);
@@ -557,7 +584,7 @@ export function toHistory(meta: ChartMeta, rows: ChartResultArrayQuote[], divide
     symbol: meta.symbol,
     type: meta.instrumentType,
     currency: meta.currency,
-    days: toBars(rows).flatMap(({ time, close, adjClose }) => {
+    days: toBars(fillLastDay(meta, rows, now)).flatMap(({ time, close, adjClose }) => {
       const date = day(time);
       return date < today ? [{ date, close, adjClose: adjClose ?? close }] : [];
     }),

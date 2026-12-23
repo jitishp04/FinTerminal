@@ -18,7 +18,7 @@ import {
   zoneStats,
 } from "@/lib/dca";
 import { fetchApi, pollEvery } from "@/lib/fetchApi";
-import { formatChange, formatInteger, formatPercent, formatPrice } from "@/lib/format";
+import { formatChange, formatDay, formatInteger, formatMonth, formatPercent, formatPrice } from "@/lib/format";
 import { typeLabel } from "@/lib/keyStats";
 import type { History } from "@/lib/types";
 import { DcaChart, ZoneName } from "./DcaChart";
@@ -35,8 +35,6 @@ const FIELD = "rounded-sm border border-border bg-panel px-1.5 py-0.5 focus:bord
 
 const share = (fraction: number) => `${formatPrice(100 * fraction, 0)}%`;
 const money = (value: number) => formatPrice(value, 2);
-const monthName = new Intl.DateTimeFormat("en-US", { month: "short", year: "numeric", timeZone: "UTC" });
-const dayName = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
 
 /** Every daily close of a symbol, where they're needed. */
 export const useHistory = (symbol: string, enabled = true) =>
@@ -147,7 +145,7 @@ function Optimizer({ history }: { history: History }) {
         </Redrawn>
         {pointed && (
           <p className="pointer-events-none absolute top-1 right-16 left-1 z-10 rounded-sm bg-panel/90 px-1.5 py-0.5 text-xs">
-            {monthName.format(new Date(pointed.date))}: {pointed.graded ? ZONES[pointed.zone].label : "not graded yet"}, {share(pointed.drawdown)} below its 52-week high
+            {formatMonth(pointed.date)}: {pointed.graded ? ZONES[pointed.zone].label : "not graded yet"}, {share(pointed.drawdown)} below its 52-week high
             {pointed.premium !== undefined && `, ${formatPercent(100 * pointed.premium).replace(/\.\d+%/, "%")} against its 10-month average`}.
           </p>
         )}
@@ -178,7 +176,7 @@ function Verdict({ verdict, since, baseline, currency }: { verdict: MonthVerdict
     <section aria-label="This month's verdict" className="flex flex-col gap-0.5">
       <p className="flex flex-wrap items-baseline gap-x-3">
         <ZoneName zone={zone} className="text-base font-semibold" />
-        <span className="text-xs text-muted">as of {dayName.format(new Date(verdict.date))}, the month so far</span>
+        <span className="text-xs text-muted">as of {formatDay(verdict.date)}, the month so far</span>
         {baseline !== undefined && (
           <span>
             {multiple === 0 ? "Nothing this month" : `${formatPrice(multiple * baseline, 2)} ${currency ?? ""} this month`}
@@ -240,7 +238,7 @@ function Comparison({ zoned, plain, from }: { zoned: PlanResult; plain: PlanResu
   ];
   return (
     <section aria-label="Backtest" className="flex min-w-0 flex-1 flex-col gap-0.5">
-      <h3 className="text-xs tracking-wider text-muted uppercase">Since {dayName.format(new Date(from))}, the same money</h3>
+      <h3 className="text-xs tracking-wider text-muted uppercase">Since {formatDay(from)}, the same money</h3>
       <table className={QUOTE_TABLE}>
         <thead className="text-xs text-muted">
           <tr className="border-b border-border">

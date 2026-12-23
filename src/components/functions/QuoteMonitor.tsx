@@ -20,15 +20,17 @@ export function QuoteMonitor({ groups, onOpen }: QuoteMonitorProps) {
   const { quotes, error, hasData, loading, updatedAt } = useQuotes(symbols);
   const lines = useLines(symbols);
   const quoteOf = ({ symbol }: MonitorItem) => quotes.get(symbol);
+  const several = groups.length > 1;
 
   return (
     <div className="flex flex-col gap-2">
       <QuotesError error={error} hasData={hasData} />
-      <div className="columns-[34rem] gap-x-8">
+      <div className={several ? "columns-[34rem] gap-x-10" : ""}>
         {groups.map(({ title, items }) => (
-          <div key={title} className="@container mb-4 break-inside-avoid">
+          <div key={title} className="@container mb-6 break-inside-avoid last:mb-0">
             <Table
               label={title}
+              titled={several}
               rows={items}
               id={({ symbol }) => symbol}
               open={({ symbol }) => () => onOpen(tickerCommand(symbol))}

@@ -10,7 +10,7 @@ describe("monitor groups", () => {
     expect(titles(WORLD_INDICES)).toEqual(["Americas", "Europe", "Asia-Pacific"]);
     expect(titles(CURRENCIES)).toEqual(["Majors", "Crosses", "Emerging markets", "US dollar"]);
     expect(titles(COMMODITIES)).toEqual(["Energy", "Metals", "Agriculture"]);
-    expect(titles(CRYPTO)).toEqual(["Bitcoin and Ether", "Other coins"]);
+    expect(titles(CRYPTO)).toEqual(["Coin"]);
   });
 });
 

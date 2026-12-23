@@ -17,14 +17,16 @@ export interface Column<Row> {
   className?: string;
 }
 
-/** Takes the width that's left, so that a long name is what gives way. */
-export const NAME = "w-full max-w-0";
+/** Takes the width that's left, so that a long name is what gives way. In a wide table every column gets some, which keeps the figures near the name. */
+export const NAME = "w-full max-w-0 @3xl:w-[30%]";
 
 const TABLE =
   "w-full self-start text-right whitespace-nowrap [&_td]:px-1.5 [&_td]:py-(--row) [&_td:first-child]:pl-(--edge) [&_td:last-child]:pr-(--edge) [&_th]:px-1.5 [&_th]:py-(--row) [&_th]:font-normal [&_th:first-child]:pl-(--edge) [&_th:last-child]:pr-(--edge) @4xl:[&_td]:px-2.5 @4xl:[&_th]:px-2.5";
 
 interface TableProps<Row> {
   label: string;
+  /** Its first column's title is the table's own, as where a page has one for each region. */
+  titled?: boolean;
   columns: Column<Row>[];
   rows: Row[];
   id: (row: Row) => string;
@@ -42,7 +44,7 @@ interface TableProps<Row> {
 }
 
 /** A table that sorts by any column whose title you click, and once more to turn it round. */
-export function Table<Row>({ label, columns, rows, id, start, last = [], open, under, active, onActive }: TableProps<Row>) {
+export function Table<Row>({ label, titled, columns, rows, id, start, last = [], open, under, active, onActive }: TableProps<Row>) {
   const [chosen, setChosen] = useState<Sort>();
   // The column chosen may have made way for others.
   const sort = columns.some(({ id: each }) => each === chosen?.by) ? chosen : start;
@@ -51,7 +53,7 @@ export function Table<Row>({ label, columns, rows, id, start, last = [], open, u
   const place = ({ show = "", left, className = "" }: Column<Row>) => `${show} ${left ? "text-left" : ""} ${className}`;
 
   return (
-    <table aria-label={label} className={TABLE}>
+    <table aria-label={label} className={`${TABLE} ${titled ? "[&_th:first-child]:font-semibold [&_th:first-child]:text-foreground" : ""}`}>
       <thead className="sticky top-0 z-1 bg-background text-muted shadow-[inset_0_-1px_var(--border)]">
         <tr>
           {columns.map((column) => {

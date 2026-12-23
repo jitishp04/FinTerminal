@@ -1,4 +1,5 @@
 // OMON: an option chain laid out by strike, with what the panel works out from it.
+import { formatDay, formatDayOfYear } from "./format";
 import type { OptionChain, OptionContract } from "./types";
 
 /** How many strikes each side of the price the chain shows unless asked for all. */
@@ -41,14 +42,11 @@ export function daysToExpiry(expiration: string, now: Date): number {
   return Math.round((Date.parse(expiration) - Date.UTC(Number(year), Number(month) - 1, Number(day))) / 86_400_000);
 }
 
-const MONTH_DAY = new Intl.DateTimeFormat("en-US", { timeZone: "UTC", month: "short", day: "numeric" });
-const WITH_YEAR = new Intl.DateTimeFormat("en-US", { timeZone: "UTC", month: "short", day: "numeric", year: "numeric" });
-
-/** "Nov 20 · 19d", with the year when it isn't this one: "Jan 15, 2027 · 75d". */
+/** "20 Nov, 19 days", with the year when it isn't this one: "15 Jan 2027, 75 days". */
 export function expiryLabel(expiration: string, now: Date): string {
-  const date = new Date(`${expiration}T00:00:00Z`);
-  const format = expiration.slice(0, 4) === String(now.getFullYear()) ? MONTH_DAY : WITH_YEAR;
-  return `${format.format(date)} · ${daysToExpiry(expiration, now)}d`;
+  const format = expiration.slice(0, 4) === String(now.getFullYear()) ? formatDayOfYear : formatDay;
+  const days = daysToExpiry(expiration, now);
+  return `${format(expiration)}, ${days === 0 ? "today" : days === 1 ? "1 day" : `${days} days`}`;
 }
 
 /** Puts over calls, by the day's volume and by open interest. Missing when no calls count. */

@@ -31,7 +31,7 @@ describe("reportLine", () => {
   it("counts calendar days, whatever the time of day", () => {
     expect(reportLine(at(22), now).why).toMatch(/^Today\./);
     expect(reportLine(at(23), now).why).toMatch(/^Tomorrow\./);
-    expect(reportLine(at(31), now)).toEqual({ label: "Next report", value: "Dec 31", why: "In 9 days. The company has set the date." });
+    expect(reportLine(at(31), now)).toEqual({ label: "Next report", value: "31 Dec", why: "In 9 days. The company has set the date." });
   });
 
   it("says when it's Yahoo's estimate", () => {

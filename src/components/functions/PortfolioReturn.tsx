@@ -1,8 +1,9 @@
 "use client";
 
 import { useMemo } from "react";
+import { formatDay } from "@/lib/format";
 import { currencyOfRate, type Portfolio } from "@/lib/portfolio";
-import { formatDay, Returns } from "./Returns";
+import { Returns } from "./Returns";
 import { usePerformance } from "./usePortfolio";
 
 /** How the portfolio has done since its first saved day, beside the markets. */

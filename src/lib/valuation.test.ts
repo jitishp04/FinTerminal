@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import type { MemberEarnings } from "./types";
-import { medianPe, multiple, parseNasdaq100, parseSp500, valueIndex } from "./valuation";
+import type { IndexValuation, MemberEarnings } from "./types";
+import { medianPe, multiple, parseNasdaq100, parseSp500, valuationInShort, valueIndex } from "./valuation";
 
 const fixture = (name: string) => readFileSync(new URL(`./fixtures/members/${name}`, import.meta.url), "utf8");
 
@@ -124,5 +124,20 @@ describe("valueIndex", () => {
   it("still works out the P/E without the level", () => {
     const quotes = [member("A", 20, 100, { trailingEps: 1 })];
     expect(valueIndex({ name: "Test", symbol: "^T" }, ["A"], quotes, undefined).trailing).toEqual({ pe: 20, coverage: 1 });
+  });
+});
+
+describe("valuationInShort", () => {
+  const index = (name: string, pe?: number) => ({ name, nextYear: { pe, coverage: 1 } }) as IndexValuation;
+
+  it("says what each index costs against next year's earnings, beside what bonds yield", () => {
+    expect(valuationInShort([index("S&P 500", 16), index("Nasdaq-100", 20)], 5.02)).toBe(
+      "The S&P 500 costs 16.0 times next year's expected earnings, a yield of 6.25%, and the Nasdaq-100 20.0 times, a yield of 5.00%. The 10-year Treasury yields 5.02%.",
+    );
+  });
+
+  it("leaves out an index without a P/E, and bonds without a yield", () => {
+    expect(valuationInShort([index("S&P 500"), index("Nasdaq-100", 20)], undefined)).toBe("The Nasdaq-100 costs 20.0 times next year's expected earnings, a yield of 5.00%.");
+    expect(valuationInShort([index("S&P 500")], 5)).toBe("");
   });
 });

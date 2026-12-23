@@ -8,9 +8,20 @@ export function Move({ amount }: { amount: number }) {
   return <span className={toneOf(rounded)}>{formatChange(rounded, 0)}</span>;
 }
 
-/** A move as a bar from the middle: up to the right, down to the left. `most` is the largest beside it, which fills its half. */
-export const MoveBar = ({ move, most, className }: { move: number; most: number; className: string }) => (
-  <span aria-hidden className={`relative block h-2.5 border-x border-transparent before:absolute before:-inset-y-1 before:left-1/2 before:w-px before:bg-border ${className}`}>
-    {move !== 0 && <span className={`absolute inset-y-0 rounded-xs ${move > 0 ? "left-1/2 bg-up" : "right-1/2 bg-down"}`} style={{ width: `${(50 * Math.abs(move)) / most}%` }} />}
-  </span>
-);
+interface MoveBarProps {
+  move: number;
+  /** The furthest down and up among the moves beside it, from 0 or below to 0 or above: they fill the width. */
+  range: [number, number];
+  className: string;
+}
+
+/** A move as a bar from a line at 0: up to the right, down to the left. */
+export function MoveBar({ move, range: [low, high], className }: MoveBarProps) {
+  const at = (value: number) => (high > low ? (100 * (value - low)) / (high - low) : 0);
+  return (
+    <span aria-hidden className={`relative block h-2 ${className}`}>
+      <span className="absolute -inset-y-1 w-px bg-border" style={{ left: `${at(0)}%` }} />
+      {move !== 0 && <span className={`absolute inset-y-0 rounded-[1px] ${move > 0 ? "bg-up" : "bg-down"}`} style={{ left: `${at(Math.min(0, move))}%`, width: `${at(Math.abs(move)) - at(0)}%` }} />}
+    </span>
+  );
+}

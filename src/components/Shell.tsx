@@ -85,12 +85,14 @@ function PageFrame({ path, layout }: { path: string; layout: LayoutId }) {
           {command?.symbol ? (
             <StockHeading ref={heading} symbol={command.symbol} open={placeOf(command).tab} onOpen={open} />
           ) : (
-            <>
-              <h1 ref={heading} tabIndex={-1} className={untitled ? "sr-only" : `text-xl font-semibold tracking-tight outline-none ${tabs.length > 0 ? "" : "pb-2"}`}>
-                {title}
+            <div className="flex flex-wrap items-end gap-x-8">
+              <h1 ref={heading} tabIndex={-1} className={untitled ? "sr-only" : `text-xl font-semibold tracking-tight outline-none ${tabs.length > 0 ? "pb-1" : "pb-2"}`}>
+                {/* The open tab says the rest. */}
+                {tabs.length > 0 ? place!.page.title : title}
+                {tabs.length > 0 && <span className="sr-only">{title.slice(place!.page.title.length)}</span>}
               </h1>
-              {place && tabs.length > 0 && <PageTabs label={place.page.title} tabs={tabs} open={place.tab} onOpen={open} />}
-            </>
+              {tabs.length > 0 && <PageTabs label={place!.page.title} tabs={tabs} open={place!.tab} onOpen={open} />}
+            </div>
           )}
         </div>
         {/* relative: a screen reader's label far down a list would otherwise make the whole page scroll. Its size is a container's, for a chart that fills it. */}

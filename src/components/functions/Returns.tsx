@@ -1,10 +1,7 @@
 import { useState } from "react";
-import { formatPercent } from "@/lib/format";
+import { formatDay, formatPercent } from "@/lib/format";
 import { Redrawn } from "./Redrawn";
 import { LINE_LOOKS, ReturnChart, type ReturnLine } from "./ReturnChart";
-
-const day = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
-export const formatDay = (date: string) => day.format(new Date(date));
 
 /** Returns over the same dates as lines, and above them what each came to on the last, or on the one under the pointer. `className` has the chart's height. */
 export function Returns({ dates, lines, base, className }: { dates: string[]; lines: ReturnLine[]; base: string; className: string }) {

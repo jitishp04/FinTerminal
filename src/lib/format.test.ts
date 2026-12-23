@@ -73,6 +73,6 @@ describe("formatUpdated", () => {
   });
 
   it("shows the date for an update on an earlier day", () => {
-    expect(formatUpdated(seconds(new Date(2026, 9, 29, 23, 50)), now)).toBe("Oct 29");
+    expect(formatUpdated(seconds(new Date(2026, 9, 29, 23, 50)), now)).toBe("29 Oct");
   });
 });

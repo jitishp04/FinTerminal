@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import type { Command } from "@/lib/commands";
+import { formatDay } from "@/lib/format";
 import { hasOwnReturn, OWN_RETURN_AFTER } from "@/lib/home";
 import type { Performance } from "@/lib/performance";
 import { currencyOfRate, type Portfolio, type ValuedPortfolio } from "@/lib/portfolio";
@@ -7,7 +8,7 @@ import { heldIn, recentReturns } from "@/lib/risk";
 import { CommandLink } from "../PageLink";
 import { Part } from "./Part";
 import { SUMMARY } from "./portfolioLook";
-import { formatDay, Returns } from "./Returns";
+import { Returns } from "./Returns";
 import { SourceError } from "./SourceError";
 import { usePerformance, usePriceWeeks } from "./usePortfolio";
 

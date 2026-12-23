@@ -68,8 +68,8 @@ describe("expiryLabel", () => {
   const now = new Date("2026-11-01T15:00:00Z");
 
   it("names the day and the days to it, with the year only when it isn't this one", () => {
-    expect(expiryLabel("2026-11-20", now)).toBe("Nov 20 · 19d");
-    expect(expiryLabel("2027-01-15", now)).toBe("Jan 15, 2027 · 75d");
+    expect(expiryLabel("2026-11-20", now)).toBe("20 Nov, 19 days");
+    expect(expiryLabel("2027-01-15", now)).toBe("15 Jan 2027, 75 days");
   });
 });
 

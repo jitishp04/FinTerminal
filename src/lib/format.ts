@@ -47,10 +47,27 @@ export function formatInteger(value: number): string {
 }
 
 const clock = new Intl.DateTimeFormat("en-US", { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
-const shortDate = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric" });
+const shortDate = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short" });
 
-/** When a quote last moved, from epoch seconds, in local time: `17:35` today, otherwise `Oct 29`. */
+/** A moment as the PC's own day: `29 Oct`. */
+export const formatShortDate = (date: Date) => shortDate.format(date);
+
+/** When a quote last moved, from epoch seconds, in local time: `17:35` today, otherwise `29 Oct`. */
 export function formatUpdated(time: number, now: Date): string {
   const updated = new Date(time * 1000);
   return (updated.toDateString() === now.toDateString() ? clock : shortDate).format(updated);
 }
+
+const utc = (options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("en-GB", { ...options, timeZone: "UTC" });
+const day = utc({ day: "numeric", month: "short", year: "numeric" });
+const dayOfYear = utc({ day: "numeric", month: "short" });
+const month = utc({ month: "short", year: "numeric" });
+
+/** A date, "2026-12-08" or a time at its midnight in UTC, as `8 Dec 2026`. */
+export const formatDay = (date: string | number) => day.format(new Date(date));
+
+/** The same without its year, where that's this one: `8 Dec`. */
+export const formatDayOfYear = (date: string | number) => dayOfYear.format(new Date(date));
+
+/** A date's month: `Dec 2026`. */
+export const formatMonth = (date: string | number) => month.format(new Date(date));

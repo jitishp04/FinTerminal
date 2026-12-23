@@ -4,8 +4,10 @@ import { type Command, tickerCommand } from "@/lib/commands";
 import { formatPercent } from "@/lib/format";
 import { marketsInShort } from "@/lib/marketsToday";
 import { WORLD_INDICES } from "@/lib/monitors";
+import { shortName } from "@/lib/shortName";
 import type { MoverType, Quote } from "@/lib/types";
 import { CommandLink } from "../PageLink";
+import { PanelBoundary } from "../PanelBoundary";
 import { toneOf } from "./Move";
 import { Part } from "./Part";
 import { QuoteMonitor } from "./QuoteMonitor";
@@ -25,28 +27,37 @@ const MOVES = 5;
 /** How markets are doing: a sentence, the world's indices, the US sectors and the biggest moves. */
 export function MarketsToday({ onOpen }: { onOpen: OnOpen }) {
   return (
-    <div className="@container flex flex-col gap-3">
-      <InShort />
-      <div className="grid gap-x-8 gap-y-5 @4xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-        <Part title="Indices" command={PAGE}>
-          <QuoteMonitor groups={WORLD_INDICES} onOpen={onOpen} />
-        </Part>
-        <div className="flex min-w-0 flex-col gap-5">
-          <Part title="US sectors" command={PAGE}>
+    <div className="@container -m-(--pad)">
+      <div className="p-(--pad)">
+        <InShort />
+      </div>
+      <div className="grid grid-cols-[minmax(0,1fr)] border-t border-border @4xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+        <section aria-label="Indices" className="min-w-0 p-(--pad)">
+          <PanelBoundary command={PAGE}>
+            <QuoteMonitor groups={WORLD_INDICES} onOpen={onOpen} />
+          </PanelBoundary>
+        </section>
+        <div className="min-w-0 border-border @4xl:border-l">
+          <Part title="US sectors" command={PAGE} className="border-t border-border p-(--pad) @4xl:border-t-0">
             <Sectors onOpen={onOpen} />
           </Part>
           <Part
             title="Biggest moves in the US"
             command={PAGE}
+            className="border-t border-border p-(--pad)"
             more={
-              <CommandLink command={{ fn: "MOST", args: [] }} onOpen={onOpen} className="text-xs text-link hover:underline">
+              <CommandLink command={{ fn: "MOST", args: [] }} onOpen={onOpen} className="text-link">
                 All movers
               </CommandLink>
             }
           >
-            <div className="grid grid-cols-2 gap-x-6">
-              <Moves type="gainers" title="Up" onOpen={onOpen} />
-              <Moves type="losers" title="Down" onOpen={onOpen} />
+            <div className="grid grid-cols-2 gap-x-8">
+              <div className="@container">
+                <Moves type="gainers" title="Up" onOpen={onOpen} />
+              </div>
+              <div className="@container">
+                <Moves type="losers" title="Down" onOpen={onOpen} />
+              </div>
             </div>
           </Part>
         </div>
@@ -94,7 +105,7 @@ function Moves({ type, title, onOpen }: { type: MoverType; title: string; onOpen
           value: ({ name }) => name,
           cell: ({ symbol, name }) => (
             <CommandLink command={tickerCommand(symbol)} onOpen={onOpen} title={`${symbol}: ${name}`} className="block truncate font-semibold focus-visible:outline focus-visible:outline-accent">
-              {name}
+              {shortName(name)}
             </CommandLink>
           ),
         },

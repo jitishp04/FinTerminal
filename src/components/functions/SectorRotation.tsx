@@ -4,12 +4,12 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { type Command, tickerCommand } from "@/lib/commands";
 import { fetchApi, pollEvery, RETRY_EVERY } from "@/lib/fetchApi";
-import { formatPercent, formatPrice } from "@/lib/format";
+import { formatDayOfYear, formatPercent, formatPrice } from "@/lib/format";
 import { SECTORS } from "@/lib/monitors";
 import { change, MOMENTUM_WEEKS, type Quadrant, quadrant, rotation, TREND_WEEKS } from "@/lib/rotation";
 import type { Rotation } from "@/lib/types";
 import { toneOf } from "./Move";
-import { type MapSector, QUADRANT_COLORS, RotationMap } from "./RotationMap";
+import { type MapSector, RotationMap } from "./RotationMap";
 import { SourceError } from "./SourceError";
 import { ListedName } from "./StockName";
 import { NAME, Table } from "./Table";
@@ -19,8 +19,6 @@ import { Toggle } from "./Toggle";
 const REFRESH = 10 * 60_000;
 // Weeks of path behind each dot.
 const TAILS = [4, 8, 12];
-
-const weekOf = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
 
 /** ROT: the 11 sectors by trend and momentum against SPY, on a map and in a table. Clicking one opens its page. */
 export function SectorRotation({ onOpen }: { onOpen: (command: Command) => void }) {
@@ -60,31 +58,31 @@ export function SectorRotation({ onOpen }: { onOpen: (command: Command) => void 
 
   return (
     <div className="@container h-full">
-      <div className="flex h-full flex-col gap-1.5">
-        <div className="flex flex-wrap items-center gap-x-3 text-xs">
-          <div role="group" aria-label="Tail" className="flex items-center gap-0.5">
+      <div className="flex h-full flex-col gap-2">
+        <div className="flex flex-wrap items-center gap-x-3">
+          <div role="group" aria-label="Path of the last" className="flex items-center gap-0.5">
             <span aria-hidden className="mr-1 text-muted">
-              Tail
+              Path of the last
             </span>
             {TAILS.map((weeks) => (
               <Toggle key={weeks} pressed={weeks === tail} onClick={() => setTail(weeks)}>
-                {weeks}W
+                {weeks} weeks
               </Toggle>
             ))}
           </div>
-          {lastWeek && <span className="ml-auto text-muted">Week of {weekOf.format(new Date(lastWeek))}</span>}
+          {lastWeek && <span className="ml-auto text-muted">Week of {formatDayOfYear(lastWeek)}</span>}
         </div>
         {notSent.length > 0 && (
           <p role="alert" className="text-down">
             Yahoo Finance didn&apos;t send {notSent.join(", ")}. Retrying…
           </p>
         )}
-        <div className="flex flex-1 flex-col gap-3 @3xl:flex-row">
+        <div className="flex flex-1 flex-col gap-x-8 gap-y-3 @5xl:flex-row">
           {/* Keeps a usable size in a short panel, which then scrolls to the table. */}
-          <div className="relative min-h-64 min-w-0 flex-1">
+          <div className="relative min-h-64 min-w-0 flex-1 @3xl:min-h-96">
             <RotationMap sectors={onMap} active={active} onActive={setActive} onOpen={open} />
           </div>
-          <div className="@container shrink-0 @3xl:w-[36rem]">
+          <div className="@container shrink-0 @5xl:w-[36rem]">
             <Table
               label="Sectors by trend and momentum"
               rows={rows}
@@ -119,8 +117,8 @@ export function SectorRotation({ onOpen }: { onOpen: (command: Command) => void 
                 },
                 { id: "trend", title: "Trend", value: ({ latest }) => latest?.trend, cell: ({ latest }) => (latest ? formatPrice(latest.trend, 2) : "—") },
                 { id: "momentum", title: "Momentum", value: ({ latest }) => latest?.momentum, cell: ({ latest }) => (latest ? formatPrice(latest.momentum, 2) : "—") },
-                { id: "week", title: "1W", value: ({ week }) => week, cell: ({ week }) => <span className={toneOf(week ?? 0)}>{week === undefined ? "—" : formatPercent(week)}</span> },
-                { id: "month", title: "4W", value: ({ month }) => month, cell: ({ month }) => <span className={toneOf(month ?? 0)}>{month === undefined ? "—" : formatPercent(month)}</span> },
+                { id: "week", title: "1 week", show: "hidden @md:table-cell", value: ({ week }) => week, cell: ({ week }) => <span className={toneOf(week ?? 0)}>{week === undefined ? "—" : formatPercent(week)}</span> },
+                { id: "month", title: "4 weeks", value: ({ month }) => month, cell: ({ month }) => <span className={toneOf(month ?? 0)}>{month === undefined ? "—" : formatPercent(month)}</span> },
               ]}
             />
           </div>
@@ -135,12 +133,4 @@ export function SectorRotation({ onOpen }: { onOpen: (command: Command) => void 
   );
 }
 
-const QuadrantName = ({ quadrant }: { quadrant?: Quadrant }) =>
-  quadrant ? (
-    <span className="flex items-center gap-1.5">
-      <span aria-hidden className="size-2 shrink-0 rounded-full" style={{ backgroundColor: QUADRANT_COLORS[quadrant] }} />
-      {quadrant}
-    </span>
-  ) : (
-    <span className="text-muted">No data</span>
-  );
+const QuadrantName = ({ quadrant }: { quadrant?: Quadrant }) => <span className="text-muted">{quadrant ?? "No data"}</span>;

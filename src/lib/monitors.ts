@@ -131,15 +131,10 @@ export const COMMODITIES: MonitorGroup[] = [
 /** Coins against the US dollar, each one Coinbase streams under the same name Yahoo quotes it by. */
 export const CRYPTO: MonitorGroup[] = [
   {
-    title: "Bitcoin and Ether",
+    title: "Coin",
     items: [
       { symbol: "BTC-USD", name: "Bitcoin" },
       { symbol: "ETH-USD", name: "Ether" },
-    ],
-  },
-  {
-    title: "Other coins",
-    items: [
       { symbol: "SOL-USD", name: "Solana" },
       { symbol: "XRP-USD", name: "XRP" },
       { symbol: "DOGE-USD", name: "Dogecoin", decimals: 5 },

@@ -1,16 +1,14 @@
 // How markets are doing, in a sentence a region, for the top of Markets. Pure.
 import { localDate } from "./changes";
-import { formatPercent } from "./format";
+import { formatPercent, formatShortDate } from "./format";
 import { SECTORS, WORLD_INDICES } from "./monitors";
 import type { Quote } from "./types";
-
-const day = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short" });
 
 /** "is up", or for prices from another day than `now`'s, "was up on 22 Dec". */
 function saying(quotes: Quote[], now: Date) {
   const time = new Date(Math.max(...quotes.map((quote) => quote.time ?? 0)) * 1000);
   const today = localDate(time) === localDate(now);
-  return (singular: boolean, state: string) => `${today ? (singular ? "is" : "are") : singular ? "was" : "were"} ${state}${today ? "" : ` on ${day.format(time)}`}`;
+  return (singular: boolean, state: string) => `${today ? (singular ? "is" : "are") : singular ? "was" : "were"} ${state}${today ? "" : ` on ${formatShortDate(time)}`}`;
 }
 
 const isUp = ({ changePercent = 0 }: Quote) => changePercent > 0;

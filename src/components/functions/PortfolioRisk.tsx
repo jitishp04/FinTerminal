@@ -1,7 +1,7 @@
 "use client";
 
 import { type Command, tickerCommand } from "@/lib/commands";
-import { formatFraction, formatInteger } from "@/lib/format";
+import { formatDay, formatFraction, formatInteger } from "@/lib/format";
 import { currencyOfRate, type ValuedPortfolio } from "@/lib/portfolio";
 import { type Fall, heldIn, MARKET_FALL, type Risk, riskOf } from "@/lib/risk";
 import { Figure } from "./PortfolioExposure";
@@ -14,8 +14,6 @@ const PAIRS = 12;
 
 /** Whole percents: these are rough figures, and decimals would make them look exact. */
 const rough = (fraction: number) => `${Math.round(100 * fraction)}%`;
-const day = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
-const formatDay = (date: string) => day.format(new Date(date));
 
 interface RiskProps {
   valued: ValuedPortfolio;

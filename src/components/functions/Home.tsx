@@ -193,7 +193,7 @@ function MovedToday({ valued, loading, onOpen }: { valued: ValuedPortfolio; load
           <CommandLink command={tickerCommand(symbol)} onOpen={onOpen} title={symbol} className={NAMED}>
             {shortName(name)}
           </CommandLink>
-          <MoveBar move={today} most={most} className="w-24 shrink-0" />
+          <MoveBar move={today} range={[-most, most]} className="w-24 shrink-0" />
           <span className="w-20 shrink-0 text-right">
             <Move amount={today} />
           </span>

@@ -5,7 +5,7 @@ import { shortName } from "@/lib/shortName";
 import { driftOf, percentText, type TargetRow } from "@/lib/targets";
 import { toneOf } from "./Move";
 import { StockName } from "./StockName";
-import { type Column, NAME } from "./Table";
+import type { Column } from "./Table";
 
 export type Holding = ValuedPortfolio["holdings"][number];
 
@@ -41,7 +41,8 @@ export function holdingColumns(all: Row[], loading: boolean, onOpen: (command: C
       id: "name",
       title: "Holding",
       left: true,
-      className: NAME,
+      // All the width that's left, and not a share of it: the bars beside it widen by themselves.
+      className: "w-full max-w-0",
       value: (row) => shortName(row.name),
       cell: (row) => (row.symbol ? <StockName symbol={row.symbol} name={row.name} onOpen={onOpen} /> : row.name),
     },

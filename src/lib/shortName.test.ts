@@ -16,6 +16,7 @@ describe("shortName", () => {
     ["H & M Hennes & Mauritz AB (publ)", "H&M"],
     ["Novo Nordisk A/S", "Novo Nordisk"],
     ["ASML Holding N.V.", "ASML Holding"],
+    ["Black Stone Minerals, L.P.", "Black Stone Minerals"],
     ["State Street SPDR S&P 500 ETF Trust", "State Street SPDR S&P 500 ETF"],
   ])("calls %s %s", (name, short) => expect(shortName(name)).toBe(short));
 

@@ -18,10 +18,10 @@ export function useLines(symbols: string[]): Record<string, number[]> {
   return data ?? {};
 }
 
-/** One of those as a line. Empty, it keeps its room. */
-export const SmallLine = ({ closes = [] }: { closes?: number[] }) => (
-  <svg aria-hidden width={WIDTH} height={HEIGHT} className="shrink-0 overflow-visible text-muted">
-    {closes.length > 1 && <polyline points={sparkPoints(closes, WIDTH, HEIGHT)} fill="none" stroke="currentColor" strokeWidth="1.25" strokeLinejoin="round" />}
+/** One of those as a line, stretched to the width `className` gives it. Empty, it keeps its room. */
+export const SmallLine = ({ closes = [], className = "w-10" }: { closes?: number[]; className?: string }) => (
+  <svg aria-hidden viewBox={`0 0 ${WIDTH} ${HEIGHT}`} preserveAspectRatio="none" className={`h-5 shrink-0 overflow-visible text-muted ${className}`}>
+    {closes.length > 1 && <polyline points={sparkPoints(closes, WIDTH, HEIGHT)} fill="none" stroke="currentColor" strokeWidth="1.25" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />}
   </svg>
 );
 
@@ -42,7 +42,7 @@ export function halfYearColumn<Row extends { symbol: string }>(lines: Record<str
       const moved = move(row);
       return (
         <span className="flex items-center justify-end gap-2">
-          <SmallLine closes={lines[row.symbol]} />
+          <SmallLine closes={lines[row.symbol]} className="w-10 @2xl:w-16 @3xl:w-20 @5xl:w-28" />
           <span className={`min-w-16 ${toneOf(moved ?? 0)}`}>{moved === undefined ? "—" : formatPercent(moved)}</span>
         </span>
       );

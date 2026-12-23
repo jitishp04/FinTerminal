@@ -1,11 +1,10 @@
 // The lines of a stock's "In short" that come from its key figures and its next report. thesis.ts has the trend's.
 import { localDate } from "./changes";
-import { formatPrice } from "./format";
+import { formatPrice, formatShortDate } from "./format";
 import { type ShortLine } from "./thesis";
 import type { NextReport, Profile } from "./types";
 
 const DAY = 86_400_000;
-const shortDate = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric" });
 
 /** What a share costs against a year's profit: next year's as analysts expect it, or the last 12 months'. */
 export function peLine({ forwardPE: next, peRatio: last }: Pick<Profile, "forwardPE" | "peRatio">): ShortLine {
@@ -29,5 +28,5 @@ export function reportLine(report: NextReport | undefined, now: Date): ShortLine
   const label = "Next report";
   const days = report && daysUntil(report.time, now);
   if (!report || days === undefined || days < 0) return { label, value: "n/a", why: "Yahoo has no date for it yet." };
-  return { label, value: shortDate.format(new Date(report.time * 1000)), why: `${inDays(days)}. ${report.estimate ? "It's Yahoo's estimate, and can move." : "The company has set the date."}` };
+  return { label, value: formatShortDate(new Date(report.time * 1000)), why: `${inDays(days)}. ${report.estimate ? "It's Yahoo's estimate, and can move." : "The company has set the date."}` };
 }

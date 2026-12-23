@@ -1,15 +1,15 @@
 "use client";
 
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { type FormEvent, Fragment, useRef, useState } from "react";
+import { type FormEvent, useRef, useState } from "react";
 import { localDate } from "@/lib/changes";
 import { fetchApi } from "@/lib/fetchApi";
 import { formatInteger, formatPrice } from "@/lib/format";
 import type { Portfolio } from "@/lib/portfolio";
 import { type Choice, doubt, type ImportChange, type ImportFile, type ImportRow, type Listing, planImport, readExport } from "@/lib/portfolioImport";
 import type { Match, MatchRow } from "@/lib/portfolioMatch";
-import { BUTTON, FIELD, formatShares } from "./portfolioLook";
-import { QUOTE_TABLE } from "./quotes";
+import { BUTTON, EDGED, FIELD, formatShares, PRIMARY } from "./portfolioLook";
+import { NAME, Table } from "./Table";
 
 export interface PickedFile extends ImportFile {
   name: string;
@@ -27,7 +27,7 @@ export function ImportButton({ onRead, onError }: { onRead: (file: PickedFile) =
   }
   return (
     <>
-      <button type="button" onClick={() => input.current?.click()} className={`${BUTTON} border border-border`}>
+      <button type="button" onClick={() => input.current?.click()} className={EDGED}>
         Import a file
       </button>
       <input
@@ -105,6 +105,7 @@ export function PortfolioImport({ portfolio, file, busy, onSave, onCancel }: Por
   const open = file.rows.filter(({ isin }) => !choices.has(isin));
   const result = planImport(portfolio, file, choices, keepGone, file.date);
   const changes = result.ok ? result.plan.changes : [];
+  const changeOf = (isin: string) => changes.find(({ row }) => row.isin === isin);
   const count = (kind: ImportChange["kind"]) => changes.filter((each) => each.kind === kind).length;
   const gone = result.ok ? result.plan.gone : [];
   const inFile = file.rows.reduce((sum, { shares, price }) => sum + shares * price, 0);
@@ -135,84 +136,98 @@ export function PortfolioImport({ portfolio, file, busy, onSave, onCancel }: Por
         </p>
       )}
 
-      <table className={QUOTE_TABLE}>
-        <thead className="text-xs text-muted">
-          <tr className="border-b border-border">
-            <th scope="col" className="text-left">
-              In the file
-            </th>
-            <th scope="col" className="text-left">
-              Ticker
-            </th>
-            <th scope="col">Shares</th>
-            <th scope="col" className="hidden @3xl:table-cell">
-              Avg cost
-            </th>
-            <th scope="col" className="hidden @2xl:table-cell">
-              Avg cost, {file.currency}
-            </th>
-            <th scope="col" className="text-left">
-              Status
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {[...open, ...file.rows.filter((row) => !open.includes(row))].map((row) => {
-            const choice = choices.get(row.isin);
-            const change = changes.find((each) => each.row.isin === row.isin);
-            const problem = typeof choice === "object" ? doubt(row, choice) : undefined;
-            return (
-              <Fragment key={row.isin}>
-                <tr>
-                  <td className="max-w-0 min-w-32 truncate text-left" title={`${row.name}, ${row.isin}`}>
-                    {row.name}
-                  </td>
-                  <td className="text-left">
-                    <TickerCell choice={choice} />
-                    {choice && changing !== row.isin && (
-                      <button type="button" aria-label={`Change ${row.name}'s ticker`} onClick={() => setChanging(row.isin)} className={`${BUTTON} text-xs`}>
-                        Change
-                      </button>
-                    )}
-                  </td>
-                  <td>
-                    {change?.before && change.before.shares !== row.shares && <span className="text-muted">{formatShares(change.before.shares)} → </span>}
-                    {formatShares(row.shares)}
-                  </td>
-                  <td className="hidden @3xl:table-cell">
-                    {row.cost === undefined ? "—" : formatPrice(row.cost)} <span className="text-xs text-muted">{row.currency}</span>
-                  </td>
-                  <td className="hidden @2xl:table-cell">{row.paid === undefined ? "—" : formatPrice(row.paid)}</td>
-                  <td className="text-left">{change ? <span className={change.kind === "same" ? "text-muted" : "text-warn"}>{{ new: "New", changed: "Changed", same: "Same" }[change.kind]}</span> : "—"}</td>
-                </tr>
+      {/* What still needs a ticker comes first. */}
+      <Table
+        label="Holdings in the file"
+        rows={[...open, ...file.rows.filter((row) => !open.includes(row))]}
+        id={({ isin }) => isin}
+        columns={[
+          { id: "name", title: "In the file", left: true, className: `${NAME} min-w-28 truncate`, value: ({ name }) => name, cell: ({ name, isin }) => <span title={`${name}, ${isin}`}>{name}</span> },
+          {
+            id: "ticker",
+            title: "Ticker",
+            left: true,
+            value: ({ isin }) => {
+              const choice = choices.get(isin);
+              return typeof choice === "object" ? choice.symbol : undefined;
+            },
+            cell: ({ isin, name }) => (
+              <>
+                <TickerCell choice={choices.get(isin)} />
+                {choices.has(isin) && changing !== isin && (
+                  <button type="button" aria-label={`Change ${name}'s ticker`} onClick={() => setChanging(isin)} className={`${BUTTON} py-0! text-xs`}>
+                    Change
+                  </button>
+                )}
+              </>
+            ),
+          },
+          {
+            id: "shares",
+            title: "Shares",
+            value: ({ shares }) => shares,
+            cell: ({ isin, shares }) => {
+              const before = changeOf(isin)?.before?.shares;
+              return (
+                <>
+                  {before !== undefined && before !== shares && <span className="text-muted">{formatShares(before)} → </span>}
+                  {formatShares(shares)}
+                </>
+              );
+            },
+          },
+          {
+            id: "cost",
+            title: "Avg cost",
+            show: "hidden @3xl:table-cell",
+            value: ({ cost }) => cost,
+            cell: ({ cost, currency }) => (
+              <>
+                {cost === undefined ? "—" : formatPrice(cost)} <span className="text-xs text-muted">{currency}</span>
+              </>
+            ),
+          },
+          { id: "paid", title: `Avg cost, ${file.currency}`, show: "hidden @2xl:table-cell", value: ({ paid }) => paid, cell: ({ paid }) => (paid === undefined ? "—" : formatPrice(paid)) },
+          {
+            id: "status",
+            title: "Status",
+            left: true,
+            value: ({ isin }) => changeOf(isin)?.kind,
+            cell: ({ isin }) => {
+              const kind = changeOf(isin)?.kind;
+              return kind ? <span className={kind === "same" ? "text-muted" : "text-warn"}>{{ new: "New", changed: "Changed", same: "Same" }[kind]}</span> : "—";
+            },
+          },
+        ]}
+        under={(row) => {
+          const choice = choices.get(row.isin);
+          const problem = typeof choice === "object" ? doubt(row, choice) : undefined;
+          const choosing = !choice || changing === row.isin;
+          return (
+            (problem || choosing) && (
+              <>
                 {problem && (
-                  <tr>
-                    <td colSpan={6} className="text-left whitespace-normal text-warn">
-                      Check {row.name}: {problem}
-                    </td>
-                  </tr>
+                  <p className="text-warn">
+                    Check {row.name}: {problem}
+                  </p>
                 )}
-                {(!choice || changing === row.isin) && (
-                  <tr>
-                    <td colSpan={6} className="text-left whitespace-normal">
-                      <Chooser
-                        row={row}
-                        currency={file.currency}
-                        others={matched.get(row.isin)?.others ?? []}
-                        onKeep={choice && (() => setChanging(null))}
-                        onChoose={(next) => {
-                          setChosen(new Map(chosen).set(row.isin, next));
-                          setChanging(null);
-                        }}
-                      />
-                    </td>
-                  </tr>
+                {choosing && (
+                  <Chooser
+                    row={row}
+                    currency={file.currency}
+                    others={matched.get(row.isin)?.others ?? []}
+                    onKeep={choice && (() => setChanging(null))}
+                    onChoose={(next) => {
+                      setChosen(new Map(chosen).set(row.isin, next));
+                      setChanging(null);
+                    }}
+                  />
                 )}
-              </Fragment>
-            );
-          })}
-        </tbody>
-      </table>
+              </>
+            )
+          );
+        }}
+      />
 
       {gone.length > 0 && (
         <label className="flex items-baseline gap-1.5">
@@ -227,7 +242,7 @@ export function PortfolioImport({ portfolio, file, busy, onSave, onCancel }: Por
           type="button"
           disabled={!result.ok || open.length > 0 || busy}
           onClick={() => result.ok && onSave(result.plan.portfolio, file.rows.length)}
-          className="rounded-sm border border-foreground bg-foreground px-1.5 py-0.5 text-background disabled:border-border disabled:bg-transparent disabled:text-muted"
+          className={PRIMARY}
         >
           Save {file.rows.length} holdings
         </button>
@@ -278,7 +293,7 @@ function Chooser({ row, currency, others, onChoose, onKeep }: ChooserProps) {
   return (
     <form onSubmit={submit} className="mb-1 flex flex-wrap items-center gap-1.5 rounded-sm bg-panel px-1.5 py-1">
       {others.map((each) => (
-        <button key={each.symbol} type="button" title={doubt(row, each)} onClick={() => onChoose(each)} className={`${BUTTON} border border-border`}>
+        <button key={each.symbol} type="button" title={doubt(row, each)} onClick={() => onChoose(each)} className={EDGED}>
           {each.symbol} <span className="text-xs">{[each.exchange, each.currency].filter(Boolean).join(", ")}</span>
         </button>
       ))}

@@ -1,5 +1,5 @@
 // Home's "Worth a look": what has happened to your holdings, by your own targets and by fixed rules. It says what, never
-// what to do. Pure. The server runs `trendChanges`, as the prices it reads are too many to send.
+// what to do. Pure. The server runs `readTrend`, as the prices it reads are too many to send.
 import type { Grade } from "./allocate";
 import { type Change, type DayRow, rowChanges } from "./changes";
 import type { Command } from "./commands";
@@ -16,9 +16,15 @@ import type { Bar, Chart, NextReport } from "./types";
 const WEEK_AGO = 7 * 86_400;
 export const REPORT_DAYS = 14;
 
+export type Trend = "Uptrend" | "Mixed" | "Downtrend";
+
 /** What /api/trends answers. */
-export interface TrendChanges {
+export interface Trends {
+  /** Each symbol's trend now, where there are enough prices for one. */
+  trends: Record<string, Trend>;
+  /** What changed in the week to now. */
   changes: Change[];
+  /** The symbols with too few prices to say what changed, or none, and those Yahoo didn't answer for. */
   short: string[];
   failed: string[];
 }
@@ -29,17 +35,20 @@ export interface Grades {
   failed: string[];
 }
 
-/** What changed in a symbol's trend, and in its side of its 40-week line, in the week to `now`, as the Trend tab tells them. Undefined with too few prices to tell. */
-export function trendChanges(symbol: string, { bars, timeZone }: Pick<Chart, "bars" | "timeZone">, now: Date): Change[] | undefined {
-  const row = (days: Bar[]): DayRow | undefined => {
+/** A symbol's trend, and what changed in it and in its side of its 40-week line in the week to `now`, as the Trend tab tells them. Either is undefined with too few prices to tell. */
+export function readTrend(symbol: string, { bars, timeZone }: Pick<Chart, "bars" | "timeZone">, now: Date): { trend?: Trend; changes?: Change[] } {
+  const summaryOf = (days: Bar[]): Record<string, string> | undefined => {
     const thesis = { symbol, timeZone, weeks: toWeeks(days, timeZone), benchmark: { symbol: "", name: "", weeks: [] }, earnings: [] };
     const read = readWeeks(thesis);
     if (read.at(-1)?.rising === undefined) return undefined;
-    const summary = Object.fromEntries(summaryRows(thesis, read, undefined).map(({ label, value }) => [label, value]));
-    return { symbol, thesis: { summary, latestSignal: null }, dca: { error: "Not asked for" } };
+    return Object.fromEntries(summaryRows(thesis, read, undefined).map(({ label, value }) => [label, value]));
   };
-  const [before, today] = [row(bars.filter(({ time }) => time <= now.getTime() / 1000 - WEEK_AGO)), row(bars)];
-  return before && today && rowChanges([before], [today]);
+  const row = (summary: Record<string, string>): DayRow => ({ symbol, thesis: { summary, latestSignal: null }, dca: { error: "Not asked for" } });
+  const [before, today] = [summaryOf(bars.filter(({ time }) => time <= now.getTime() / 1000 - WEEK_AGO)), summaryOf(bars)];
+  return {
+    ...(today && { trend: verdict(today.Trend) as Trend }),
+    ...(before && today && { changes: rowChanges([row(before)], [row(today)]) }),
+  };
 }
 
 /** One line of the list: whose, what happened, and the tab that shows it. */
@@ -125,7 +134,7 @@ interface Missed {
   valued: ValuedPortfolio;
   /** Holdings whose sector Yahoo didn't answer for, when a sector has a limit. */
   sectors: string[];
-  trends?: Pick<TrendChanges, "short" | "failed">;
+  trends?: Pick<Trends, "short" | "failed">;
   grades?: Grades;
 }
 

@@ -5,18 +5,23 @@ import { type Command, tickerCommand } from "@/lib/commands";
 import { formatCompact } from "@/lib/format";
 import type { Quote } from "@/lib/types";
 import { addSymbol, removeSymbol } from "@/lib/watchlist";
-import { CommandLink } from "../PageLink";
-import { OpenButtons } from "./OpenButtons";
-import { QUOTE_TABLE, QuoteCells, QuotesError, useQuotes } from "./quotes";
+import { EDGED, FIELD } from "./portfolioLook";
+import { quoteColumns, QuotesError, useQuotes } from "./quotes";
+import { signalColumns, useSignals } from "./signals";
+import { SmallLine, useLines } from "./SmallLine";
+import { StockName } from "./StockName";
+import { NAME, Table } from "./Table";
 import { useWatchlist } from "./useWatchlist";
 
-/** Your symbols, refreshed by one batched request. W panels share the list and the request. */
+/** Your symbols, refreshed by one batched request. Wherever it's shown, the list and the request are shared. */
 export function Watchlist({ onOpen }: { onOpen: (command: Command) => void }) {
   const { symbols: saved, error: listError, save, saveError } = useWatchlist();
   const symbols = saved ?? NONE;
   const [draft, setDraft] = useState("");
   const [addError, setAddError] = useState<string | null>(null);
   const { quotes, error, hasData, loading } = useQuotes(symbols);
+  const lines = useLines(symbols);
+  const signals = useSignals(symbols);
 
   function add() {
     if (!draft.trim() || !saved) return;
@@ -36,7 +41,7 @@ export function Watchlist({ onOpen }: { onOpen: (command: Command) => void }) {
           e.preventDefault();
           add();
         }}
-        className="flex items-center gap-1.5"
+        className="flex flex-wrap items-center gap-1.5"
       >
         <input
           value={draft}
@@ -49,19 +54,24 @@ export function Watchlist({ onOpen }: { onOpen: (command: Command) => void }) {
           placeholder="Add a symbol, e.g. TSLA"
           autoComplete="off"
           spellCheck={false}
-          className="w-52 min-w-0 rounded-sm border border-border bg-panel px-1.5 py-0.5 placeholder:text-muted focus:border-accent focus:outline-none"
+          className={`${FIELD} w-52`}
         />
-        <button type="submit" className="rounded-sm px-1.5 py-0.5 text-muted hover:bg-hover hover:text-foreground">
+        <button type="submit" className={EDGED}>
           Add
         </button>
         {(addError ?? saveError) && (
-          <p role="alert" title={saveError?.message} className="min-w-0 truncate text-down">
+          <p role="alert" title={saveError?.message} className="text-down">
             {addError ?? `Couldn't save: ${saveError?.message}`}
           </p>
         )}
       </form>
 
       <QuotesError error={error} hasData={hasData} />
+      {signals.problems.map((problem) => (
+        <p key={problem} role="status" className="text-warn">
+          {problem}
+        </p>
+      ))}
 
       {!saved ? (
         listError ? (
@@ -78,41 +88,39 @@ export function Watchlist({ onOpen }: { onOpen: (command: Command) => void }) {
           Your watchlist is empty. Add a symbol above.
         </p>
       ) : (
-        <table className={QUOTE_TABLE}>
-          <thead className="text-xs text-muted">
-            <tr className="border-b border-border">
-              <th scope="col" className="text-left">
-                Symbol
-              </th>
-              <th scope="col">Last</th>
-              <th scope="col">Change</th>
-              <th scope="col">% Change</th>
-              <th scope="col" className="hidden @md:table-cell">
-                Volume
-              </th>
-              {/* On a phone there's no room for it: the row opens the stock, which has both. */}
-              <th scope="col" className="hidden @sm:table-cell">
-                <span className="sr-only">Open in</span>
-              </th>
-              <th scope="col">
-                <span className="sr-only">Remove</span>
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {symbols.map((symbol) => (
-              <Row
-                key={symbol}
-                symbol={symbol}
-                quote={quotes.get(symbol)}
-                loading={loading}
-                missing={error ? "—" : "No data"}
-                onOpen={onOpen}
-                onRemove={() => save(removeSymbol(symbols, symbol))}
-              />
-            ))}
-          </tbody>
-        </table>
+        <Table
+          label="Watchlist"
+          rows={symbols.map((symbol) => ({ symbol, quote: quotes.get(symbol) }))}
+          id={({ symbol }) => symbol}
+          open={({ symbol }) => () => onOpen(tickerCommand(symbol))}
+          columns={[
+            { id: "name", title: "Name", left: true, className: NAME, value: ({ symbol, quote }) => quote?.name ?? symbol, cell: ({ symbol, quote }) => <StockName symbol={symbol} name={quote?.name} onOpen={onOpen} /> },
+            { id: "line", title: "6 months", show: "hidden @2xl:table-cell", className: "w-px", cell: ({ symbol }) => <SmallLine closes={lines[symbol]} /> },
+            ...quoteColumns<{ symbol: string; quote?: Quote }>(({ quote }) => quote, { loading, missing: error ? "—" : "No data", show: { change: "hidden @md:table-cell" } }),
+            { id: "volume", title: "Volume", show: "hidden @3xl:table-cell", value: ({ quote }) => quote?.volume || undefined, cell: ({ quote }) => (quote?.volume ? formatCompact(quote.volume) : <span className="text-muted">—</span>) },
+            ...signalColumns<{ symbol: string; quote?: Quote }>(signals, onOpen, { trend: "hidden @lg:table-cell", zone: "hidden @xl:table-cell" }),
+            {
+              id: "remove",
+              title: "Remove",
+              untitled: true,
+              className: "w-px",
+              cell: ({ symbol }) => (
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    save(removeSymbol(symbols, symbol));
+                  }}
+                  aria-label={`Remove ${symbol}`}
+                  title={`Remove ${symbol}`}
+                  className="rounded-sm px-1 text-muted hover:bg-hover hover:text-down focus-visible:outline focus-visible:outline-accent"
+                >
+                  ×
+                </button>
+              ),
+            },
+          ]}
+        />
       )}
     </div>
   );
@@ -120,50 +128,3 @@ export function Watchlist({ onOpen }: { onOpen: (command: Command) => void }) {
 
 /** No symbols yet, as one array, so the quotes query's key stays the same while the list loads. */
 const NONE: string[] = [];
-
-interface RowProps {
-  symbol: string;
-  quote?: Quote;
-  loading: boolean;
-  /** Shown as the last price when there's no quote. */
-  missing: string;
-  onOpen: (command: Command) => void;
-  onRemove: () => void;
-}
-
-function Row({ symbol, quote, loading, missing, onOpen, onRemove }: RowProps) {
-  return (
-    <tr onClick={() => onOpen(tickerCommand(symbol))} className="cursor-pointer hover:bg-hover">
-      <td className="text-left">
-        {/* A link, so it can open in a new tab too; the rest of the row opens it as well. */}
-        <CommandLink
-          command={tickerCommand(symbol)}
-          onOpen={onOpen}
-          title={quote?.name}
-          className="font-semibold focus-visible:outline focus-visible:outline-accent"
-        >
-          {symbol}
-        </CommandLink>
-      </td>
-      <QuoteCells quote={quote} loading={loading} missing={missing} />
-      <td className="hidden @md:table-cell">{quote?.volume ? formatCompact(quote.volume) : "—"}</td>
-      <td className="hidden w-px @sm:table-cell">
-        <OpenButtons symbol={symbol} onOpen={onOpen} />
-      </td>
-      <td className="w-px">
-        <button
-          type="button"
-          onClick={(e) => {
-            e.stopPropagation();
-            onRemove();
-          }}
-          aria-label={`Remove ${symbol}`}
-          title={`Remove ${symbol}`}
-          className="rounded-sm px-1 text-muted hover:bg-hover hover:text-down"
-        >
-          ×
-        </button>
-      </td>
-    </tr>
-  );
-}

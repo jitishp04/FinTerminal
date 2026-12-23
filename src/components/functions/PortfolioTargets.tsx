@@ -1,26 +1,32 @@
 "use client";
 
 import { useState } from "react";
+import type { Command } from "@/lib/commands";
 import { exposure, UNKNOWN } from "@/lib/exposure";
 import { formatChange, formatFraction } from "@/lib/format";
 import type { Portfolio, ValuedPortfolio } from "@/lib/portfolio";
 import { driftOf, type LimitRow, percentText, putRules, targeted, type TargetRow, type TypedRules, typedRules } from "@/lib/targets";
 import { useMakeups } from "./PortfolioExposure";
-import { BUTTON, FIELD } from "./portfolioLook";
+import { BUTTON, FIELD, PRIMARY } from "./portfolioLook";
+import { StockName } from "./StockName";
+import { NAME, Table } from "./Table";
 
 interface TargetsProps {
   portfolio: Portfolio;
   valued: ValuedPortfolio;
   label: (symbol: string) => string;
+  /** What each holding is called in full. */
+  names: ReadonlyMap<string, string | undefined>;
   /** What's been typed and not saved, kept by PORT so another view doesn't lose it. */
   typed: TypedRules | null;
   onType: (typed: TypedRules | null) => void;
   busy: boolean;
   onSave: (portfolio: Portfolio) => void;
+  onOpen: (command: Command) => void;
 }
 
 /** Your targets for holdings and limits for sectors and currencies, and how far off each is. */
-export function PortfolioTargets({ portfolio, valued, label, typed, onType, busy, onSave }: TargetsProps) {
+export function PortfolioTargets({ portfolio, valued, label, names, typed, onType, busy, onSave, onOpen }: TargetsProps) {
   const [invalid, setInvalid] = useState<string | null>(null);
   const { makeups, failed, error, loading } = useMakeups(valued.holdings.map(({ symbol }) => symbol));
   const split = exposure(valued, makeups);
@@ -60,7 +66,7 @@ export function PortfolioTargets({ portfolio, valued, label, typed, onType, busy
         <label>
           Mark a holding more than <Percent name="The margin" value={boxes.margin} onChange={(margin) => type({ margin })} /> points off its target
         </label>
-        <button type="submit" disabled={busy || !typed} className={`${BUTTON} border border-border disabled:opacity-50 ${typed ? "text-link!" : ""}`}>
+        <button type="submit" disabled={busy || !typed} className={PRIMARY}>
           Save targets
         </button>
         {typed && (
@@ -82,25 +88,30 @@ export function PortfolioTargets({ portfolio, valued, label, typed, onType, busy
         </p>
       )}
       <div className="grid gap-x-6 gap-y-3 @4xl:grid-cols-2">
-        <table className={TABLE}>
-          <Heading first="Holding" box="Target %" off="Gap" amount={`Gap, ${base}`} />
-          <tbody>
-            {holdings.map(({ symbol, weight, gap, amount, target, mark }) => (
-              <tr key={symbol} className="hover:bg-hover">
-                <td title={symbol} className="max-w-24 truncate text-left @2xl:max-w-40">
-                  {label(symbol)}
-                </td>
-                <td>{weight === undefined ? "no price" : formatFraction(weight)}</td>
-                <td>
-                  <Percent name={`Target for ${label(symbol)}`} value={boxes.holdings[symbol] ?? ""} onChange={(text) => type({ holdings: { ...boxes.holdings, [symbol]: text } })} />
-                </td>
-                <td>{gap === undefined ? NONE : points(gap)}</td>
-                <td>{amount === undefined ? NONE : formatChange(Math.round(amount), 0)}</td>
-                <td className={mark ? "text-warn" : "text-muted"}>{mark === "above" ? "Above" : mark === "below" ? "Below" : target !== undefined && weight !== undefined ? "On target" : ""}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <Table
+          label="Holdings"
+          rows={holdings}
+          id={({ symbol }) => symbol}
+          columns={[
+            { id: "name", title: "Holding", left: true, className: NAME, value: ({ symbol }) => names.get(symbol) ?? symbol, cell: ({ symbol }) => <StockName symbol={symbol} name={names.get(symbol)} onOpen={onOpen} /> },
+            { id: "now", title: "Now", value: ({ weight }) => weight, cell: ({ weight }) => (weight === undefined ? "no price" : formatFraction(weight)) },
+            {
+              id: "target",
+              title: "Target %",
+              // By what's saved, so that the rows don't move while you type.
+              value: ({ target }) => target,
+              cell: ({ symbol }) => <Percent name={`Target for ${label(symbol)}`} value={boxes.holdings[symbol] ?? ""} onChange={(text) => type({ holdings: { ...boxes.holdings, [symbol]: text } })} />,
+            },
+            { id: "gap", title: "Gap", value: ({ gap }) => gap, cell: ({ gap }) => (gap === undefined ? NONE : points(gap)) },
+            { id: "amount", title: `Gap, ${base}`, value: ({ amount }) => amount, cell: ({ amount }) => (amount === undefined ? NONE : formatChange(Math.round(amount), 0)) },
+            {
+              id: "mark",
+              title: "Mark",
+              untitled: true,
+              cell: ({ mark, target, weight }) => <span className={mark ? "text-warn" : "text-muted"}>{mark === "above" ? "Above" : mark === "below" ? "Below" : target !== undefined && weight !== undefined ? "On target" : ""}</span>,
+            },
+          ]}
+        />
         <div className="flex flex-col gap-3">
           {loading ? (
             <p role="status" className="text-muted">
@@ -126,7 +137,6 @@ export function PortfolioTargets({ portfolio, valued, label, typed, onType, busy
   );
 }
 
-const TABLE = "w-full self-start text-right whitespace-nowrap [&_td]:py-(--row) [&_td]:pl-2 [&_td:first-child]:pl-0 [&_th]:py-(--row) [&_th]:pl-2 [&_th]:font-normal [&_th:first-child]:pl-0";
 const NONE = <span className="text-muted">—</span>;
 
 /** 0.031 as "+3.1": percentage points, which a "%" would confuse with a percentage of the weight. */
@@ -146,47 +156,26 @@ function Summary({ holdings, sectors, currencies, label, set }: { holdings: Targ
   );
 }
 
-function Heading({ first, box, off, amount }: { first: string; box: string; off: string; amount: string }) {
-  return (
-    <thead className="text-xs text-muted">
-      <tr className="border-b border-border">
-        <th scope="col" className="text-left">
-          {first}
-        </th>
-        <th scope="col">Now</th>
-        <th scope="col">{box}</th>
-        <th scope="col">{off}</th>
-        <th scope="col">{amount}</th>
-        <th scope="col">
-          <span className="sr-only">Mark</span>
-        </th>
-      </tr>
-    </thead>
-  );
-}
-
 function Limits({ title, rows, base, boxes, onType }: { title: string; rows: LimitRow[]; base: string; boxes: Record<string, string>; onType: (boxes: Record<string, string>) => void }) {
   return (
-    <table className={TABLE}>
-      <Heading first={title} box="Limit %" off="Over by" amount={`Over, ${base}`} />
-      <tbody>
-        {rows.map(({ name, weight, limit, over, amount }) => (
-          <tr key={name} className="hover:bg-hover">
-            {/* Takes the spare width, so a long name is what gives way on a phone. */}
-            <td title={name} className="w-full max-w-0 truncate text-left">
-              {name}
-            </td>
-            <td>{formatFraction(weight)}</td>
-            <td>
-              <Percent name={`Limit for ${name}`} value={boxes[name] ?? ""} onChange={(text) => onType({ ...boxes, [name]: text })} />
-            </td>
-            <td>{over === undefined ? NONE : points(over)}</td>
-            <td>{amount === undefined ? NONE : formatChange(Math.round(amount), 0)}</td>
-            <td className={over === undefined ? "text-muted" : "text-warn"}>{over !== undefined ? "Over" : limit === undefined ? "" : "Within"}</td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
+    <Table
+      label={`Limits by ${title.toLowerCase()}`}
+      rows={rows}
+      id={({ name }) => name}
+      columns={[
+        { id: "name", title, left: true, className: `${NAME} truncate`, value: ({ name }) => name, cell: ({ name }) => <span title={name}>{name}</span> },
+        { id: "now", title: "Now", value: ({ weight }) => weight, cell: ({ weight }) => formatFraction(weight) },
+        { id: "limit", title: "Limit %", value: ({ limit }) => limit, cell: ({ name }) => <Percent name={`Limit for ${name}`} value={boxes[name] ?? ""} onChange={(text) => onType({ ...boxes, [name]: text })} /> },
+        { id: "over", title: "Over by", value: ({ over }) => over, cell: ({ over }) => (over === undefined ? NONE : points(over)) },
+        { id: "amount", title: `Over, ${base}`, value: ({ amount }) => amount, cell: ({ amount }) => (amount === undefined ? NONE : formatChange(Math.round(amount), 0)) },
+        {
+          id: "mark",
+          title: "Mark",
+          untitled: true,
+          cell: ({ over, limit }) => <span className={over === undefined ? "text-muted" : "text-warn"}>{over !== undefined ? "Over" : limit === undefined ? "" : "Within"}</span>,
+        },
+      ]}
+    />
   );
 }
 

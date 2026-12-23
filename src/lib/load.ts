@@ -12,7 +12,7 @@ import { closesAt, steady, weekEnds } from "./risk";
 import { benchmarkFor } from "./thesis";
 import type { History, IndexFailure, IndexValuation, Makeup, PriceWeeks, Thesis, Valuation } from "./types";
 import { valueIndex } from "./valuation";
-import { type Grades, trendChanges, type TrendChanges } from "./worthALook";
+import { type Grades, readTrend, type Trends } from "./worthALook";
 
 /** What each symbol is made of. The ones Yahoo didn't answer for are in `failed`; one it doesn't know has no parts. */
 export async function loadMakeups(symbols: string[]): Promise<{ makeups: Makeup[]; failed: string[] }> {
@@ -44,15 +44,17 @@ export async function loadGrades(symbols: string[]): Promise<Grades> {
   return { grades: grades.filter((each) => each !== undefined), failed };
 }
 
-/** Which symbols' trends changed in a week. The ones with too few prices to tell, or none, are in `short`, and those Yahoo didn't answer for in `failed`. */
-export async function loadTrendChanges(symbols: string[], now = new Date()): Promise<TrendChanges> {
+/** Each symbol's trend, and which changed in a week. */
+export async function loadTrends(symbols: string[], now = new Date()): Promise<Trends> {
+  const trends: Trends["trends"] = {};
   const failed: string[] = [];
   const short: string[] = [];
   const changes = await atMost(AT_ONCE, [...new Set(symbols)], async (symbol) => {
     try {
       // The Trend tab reads these same daily bars, from further back.
-      const changed = trendChanges(symbol, await yahoo.chart(symbol, "6M"), now);
-      if (changed) return changed;
+      const { trend, changes } = readTrend(symbol, await yahoo.chart(symbol, "6M"), now);
+      if (trend) trends[symbol] = trend;
+      if (changes) return changes;
       short.push(symbol);
     } catch (error) {
       if (error instanceof ApiError && error.status === 404) short.push(symbol);
@@ -63,7 +65,7 @@ export async function loadTrendChanges(symbols: string[], now = new Date()): Pro
     }
     return [];
   });
-  return { changes: changes.flat(), failed, short };
+  return { trends, changes: changes.flat(), failed, short };
 }
 
 const SP500 = "^GSPC";

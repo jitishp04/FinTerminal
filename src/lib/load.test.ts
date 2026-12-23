@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "./api";
-import { loadGrades, loadLines, loadMakeups, loadPerformance, loadPriceWeeks, loadTrendChanges } from "./load";
+import { loadGrades, loadLines, loadMakeups, loadPerformance, loadPriceWeeks, loadTrends } from "./load";
 import * as yahoo from "./providers/yahoo";
 
 vi.mock("./providers/yahoo");
@@ -125,7 +125,7 @@ describe("loadGrades", () => {
   });
 });
 
-describe("loadTrendChanges", () => {
+describe("loadTrends", () => {
   it("names the ones with too few prices, and the ones Yahoo didn't answer for", async () => {
     vi.mocked(yahoo.chart).mockImplementation(async (symbol) => {
       if (symbol === "GONE") throw new ApiError(404, "Unknown symbol");
@@ -134,7 +134,7 @@ describe("loadTrendChanges", () => {
       const bars = Array.from({ length: symbol === "NEW" ? 5 : 420 }, (_, i) => ({ time: Date.UTC(2026, 11, 22 - i, 15) / 1000, open: 1, high: 1, low: 1, close: 1, volume: 0 })).reverse();
       return { symbol, range: "6M", interval: "1d", timeZone: "UTC", from: 0, bars };
     });
-    expect(await loadTrendChanges(["KO", "NEW", "GONE", "PEP", "KO"], new Date(Date.UTC(2026, 11, 23)))).toEqual({ changes: [], short: expect.toSatisfy((short: string[]) => short.toSorted().join() === "GONE,NEW"), failed: ["PEP"] });
+    expect(await loadTrends(["KO", "NEW", "GONE", "PEP", "KO"], new Date(Date.UTC(2026, 11, 23)))).toEqual({ trends: { KO: "Mixed" }, changes: [], short: expect.toSatisfy((short: string[]) => short.toSorted().join() === "GONE,NEW"), failed: ["PEP"] });
     expect(yahoo.chart).toHaveBeenCalledTimes(4);
   });
 });

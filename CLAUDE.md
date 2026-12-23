@@ -35,7 +35,7 @@ src/lib/pages.ts                 the menu, each page's tabs, and an address for 
 src/lib/stockTabs.ts             which tabs a symbol's page has, by what it is and where it trades (pure). components/StockHeading.tsx is the top of that page on every tab, and functions/StockOverview.tsx its first tab: the chart, "In short", what you own, news and what it does, each part failing on its own
 src/lib/stockList.ts             the list of your stocks beside a stock's page (components/StockList.tsx): what you own or watch, its order, and the tab the next stock opens on (pure). /api/lines gives its small lines
 src/lib/home.ts                  what Home picks out (functions/Home.tsx): its markets, today's largest moves, the coming reports, the start of a brief that's recent, and when your own return is long enough to draw (pure). Until then HomeChart.tsx draws risk.ts's `recentReturns`: today's holdings over three months
-src/lib/worthALook.ts            Home's "Worth a look" (functions/WorthALook.tsx): its rules, wording and order, and what couldn't be checked (pure). /api/trends compares each holding's trend with a week before, through changes.ts, and sends only the changes. It says what happened, never what to do
+src/lib/worthALook.ts            Home's "Worth a look" (functions/WorthALook.tsx): its rules, wording and order, and what couldn't be checked (pure). /api/trends gives each symbol's trend, and compares it with a week before through changes.ts, sending only the changes. It says what happened, never what to do
 src/lib/looks.ts                 the four looks, saved in the browser and set before the first paint. Their values are in globals.css, named by job (`accent`, `selected`, `warn`, `up`): never write a colour in a component
 src/lib/layouts.ts               the layouts (Pages, List and detail, Desk), saved in the browser. components/settings.ts marks the look and the layout in use on <html>, and everything reads them there
 src/app/api/*/route.ts           server routes; the only place that calls data providers
@@ -47,6 +47,7 @@ src/lib/mcp.ts, mcpTools.ts      the MCP server at /api/mcp (Streamable HTTP, st
 src/lib/load.ts                  THS's, VAL's and PORT's data loading, shared by their routes and the MCP tools
 src/lib/watchlistFile.ts         the watchlist the server keeps (/api/watchlist), in dataDir.ts's folder: FINTERMINAL_DATA or ~/.finterminal, never the repo
 src/lib/portfolio.ts, portfolioFile.ts PORT's maths and edits (pure, run in the browser on live prices), and the positions the server keeps (/api/portfolio), in that folder's portfolio/YYYY-MM-DD.json, a file for each day they changed. The user's positions never go in the repo, an issue or a PR: tests and screenshots use made-up holdings
+src/components/functions/PortfolioHoldings.tsx PORT's first tab: the table, and what opens beside it (PortfolioForms.tsx, PortfolioImport.tsx)
 src/lib/portfolioImport.ts, portfolioMatch.ts PORT's import of a broker's CSV: read and previewed in the browser (pure), and matched to Yahoo's symbols on the server (/api/portfolio/match), by ticker and exchange or by ISIN, only where the currency and price fit the file's
 src/lib/exposure.ts              PORT's Exposure view: weights by sector, currency and country (pure, on live prices). /api/makeup gives each symbol's sectors and country, a fund's from its sector weights
 src/lib/risk.ts                  PORT's Risk view: volatility, worst fall, correlations and the S&P 500 estimate, on five years of weekly returns in the base currency at today's weights (pure). /api/weeks gives the weekly prices
@@ -58,6 +59,7 @@ src/lib/briefStore.ts, changes.ts each day's watchlist table (briefs/YYYY-MM-DD.
 src/lib/filingIndex.ts           the watched companies' 10-Ks, 10-Qs and 8-Ks (with press releases) as passages, in that folder's filings/: watchlist_report updates them, search_filings searches them
 src/lib/filingText.ts, search.ts splitting a filing into passages by Item, and keyword search (BM25). No imports, as the retrieval eval loads them straight into Node
 src/components/functions/*.tsx   one component per function code
+src/components/functions/Table.tsx the table every list of rows uses: sorts by any column (lib/sort.ts, pure) and drops columns as it gets narrower. signals.tsx has its Trend and Buy zone columns, quotes.tsx its price columns
 scripts/setup.mjs                `npm run setup`: from a fresh clone to a running copy with the user's own keys
 scripts/service.mjs              `npm run service`: serves `main` in the background from Windows sign-in
 scripts/brief.mjs                `npm run brief`: the day's brief of the watchlist. The script writes the table from the report, Claude writes what changed (prompt in brief-prompt.json), briefCheck.mjs checks Claude's figures and dates against the report and its quotes against the filings, and `--schedule` sets it up in Task Scheduler

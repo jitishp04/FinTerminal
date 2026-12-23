@@ -1,15 +1,13 @@
-import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import type { Command } from "@/lib/commands";
 import { exposure } from "@/lib/exposure";
-import { fetchApi } from "@/lib/fetchApi";
 import type { Portfolio, ValuedPortfolio } from "@/lib/portfolio";
 import { driftOf } from "@/lib/targets";
-import { notChecked, REPORT_DAYS, shortList, type TrendChanges, worthALook } from "@/lib/worthALook";
+import { notChecked, REPORT_DAYS, shortList, worthALook } from "@/lib/worthALook";
 import { CommandLink } from "../PageLink";
 import { Part } from "./Part";
 import { useMakeups } from "./PortfolioExposure";
-import { useGrades } from "./usePortfolio";
+import { useGrades, useTrends } from "./usePortfolio";
 import { useReports } from "./useReports";
 
 /** How many are listed until you ask for the rest. */
@@ -34,13 +32,7 @@ export function WorthALook({ portfolio, valued, loading, className, onOpen }: Wo
   const rulesSet = sectorLimits || Object.keys(rules?.currencies ?? {}).length > 0 || portfolio.holdings.some(({ target }) => target !== undefined);
 
   const makeups = useMakeups(sectorLimits ? symbols : []);
-  const list = symbols.toSorted();
-  const trends = useQuery({
-    queryKey: ["trends", list],
-    queryFn: () => fetchApi<TrendChanges>(`/api/trends?symbols=${list.map(encodeURIComponent).join(",")}`),
-    enabled: list.length > 0,
-    staleTime: 10 * 60_000,
-  });
+  const trends = useTrends(symbols);
   const grades = useGrades(symbols);
   const reports = useReports(symbols);
 

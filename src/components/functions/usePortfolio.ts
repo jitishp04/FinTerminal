@@ -4,7 +4,7 @@ import type { Performance } from "@/lib/performance";
 import { type Portfolio, rateSymbols, valuePortfolio } from "@/lib/portfolio";
 import type { Held } from "@/lib/risk";
 import type { PriceWeeks } from "@/lib/types";
-import type { Grades } from "@/lib/worthALook";
+import type { Grades, Trends } from "@/lib/worthALook";
 import { useQuotes } from "./quotes";
 
 const PORTFOLIO = ["portfolio"];
@@ -40,6 +40,17 @@ export function useValued(portfolio: Portfolio) {
 export function usePerformance(portfolio: Portfolio) {
   // Under the portfolio as saved, so an edit asks again.
   return useQuery({ queryKey: ["performance", portfolio], queryFn: () => fetchApi<Performance | null>("/api/performance"), staleTime: HOUR });
+}
+
+/** Each symbol's trend, and what changed in it in a week. */
+export function useTrends(symbols: string[]) {
+  const list = symbols.toSorted();
+  return useQuery({
+    queryKey: ["trends", list],
+    queryFn: () => fetchApi<Trends>(`/api/trends?symbols=${list.map(encodeURIComponent).join(",")}`),
+    enabled: list.length > 0,
+    staleTime: 10 * 60_000,
+  });
 }
 
 /** Each symbol's buy zone this month, and the month before's. */

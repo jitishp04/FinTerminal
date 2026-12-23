@@ -1,25 +1,31 @@
 "use client";
 
 import { type Line, splitMoney } from "@/lib/allocate";
+import { type Command, tickerCommand } from "@/lib/commands";
 import { ZONES } from "@/lib/dca";
 import { formatFraction, formatInteger } from "@/lib/format";
 import { type Portfolio, readAmount, type ValuedPortfolio } from "@/lib/portfolio";
 import { percentText } from "@/lib/targets";
 import { useMakeups } from "./PortfolioExposure";
 import { FIELD, formatShares } from "./portfolioLook";
+import { StockName } from "./StockName";
+import { Table } from "./Table";
 import { useGrades } from "./usePortfolio";
 
 interface MoneyProps {
   portfolio: Portfolio;
   valued: ValuedPortfolio;
   label: (symbol: string) => string;
+  /** What each holding is called in full. */
+  names: ReadonlyMap<string, string | undefined>;
   /** The amount as typed, kept by PORT so another view doesn't lose it. */
   typed: string;
   onType: (typed: string) => void;
+  onOpen: (command: Command) => void;
 }
 
 /** This month's money, split over the holdings by your targets, your limits and their DCA zones. */
-export function PortfolioMoney({ portfolio, valued, label, typed, onType }: MoneyProps) {
+export function PortfolioMoney({ portfolio, valued, label, names, typed, onType, onOpen }: MoneyProps) {
   const { base, rules } = portfolio;
   const aimed = valued.holdings.filter(({ target }) => target !== undefined);
   const makeups = useMakeups(valued.holdings.map(({ symbol }) => symbol));
@@ -32,6 +38,7 @@ export function PortfolioMoney({ portfolio, valued, label, typed, onType }: Mone
   const failed = [...new Set([...(grades.data?.failed ?? []), ...(limited ? makeups.failed : [])])];
   const amount = typed.trim() ? readAmount(typed, "the amount") : undefined;
   const split = amount?.ok && grades.data ? splitMoney(amount.value, valued, makeups.makeups, rules, new Map(grades.data.grades.map((each) => [each.symbol, each]))) : undefined;
+  const weightOf = (symbol?: string) => aimed.find((each) => each.symbol === symbol)?.weight;
   const unpriced = aimed.filter(({ value }) => value === undefined);
 
   return (
@@ -62,53 +69,40 @@ export function PortfolioMoney({ portfolio, valued, label, typed, onType }: Mone
         </p>
       )}
       {split && amount?.ok && !error && !waiting && (
-        <table className="w-full text-right [&_td]:py-(--row) [&_td]:pl-2 [&_td:first-child]:pl-0 [&_th]:py-(--row) [&_th]:pl-2 [&_th]:font-normal [&_th:first-child]:pl-0">
-          <thead className="text-xs text-muted">
-            <tr className="border-b border-border">
-              <th scope="col" className="text-left">
-                Holding
-              </th>
-              <th scope="col">{base}</th>
-              <th scope="col">Shares</th>
-              <th scope="col" className="hidden @2xl:table-cell">
-                Now
-              </th>
-              <th scope="col" className="hidden @2xl:table-cell">
-                After
-              </th>
-              <th scope="col" className="hidden @2xl:table-cell">
-                Target
-              </th>
-              <th scope="col" className="text-left">
-                Why
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {split.lines.map((line) => (
-              <tr key={line.symbol} className="align-baseline hover:bg-hover">
-                <td title={line.symbol} className="max-w-24 truncate text-left @2xl:max-w-40">
-                  {label(line.symbol)}
-                </td>
-                <td className={line.amount > 0 ? "font-semibold" : "text-muted"}>{formatInteger(line.amount)}</td>
-                <td className="text-muted">{line.amount > 0 ? formatShares(Number(line.shares.toPrecision(3))) : "—"}</td>
-                <td className="hidden @2xl:table-cell">{formatFraction(aimed.find(({ symbol }) => symbol === line.symbol)?.weight ?? 0)}</td>
-                <td className="hidden @2xl:table-cell">{formatFraction(line.after)}</td>
-                <td className="hidden @2xl:table-cell">{percentText(line.target)}%</td>
-                <td className="text-left text-xs text-muted">{reason(line, base)}</td>
-              </tr>
-            ))}
-            <tr className="border-t border-border">
-              <td className="text-left">Left as cash</td>
-              <td className="font-semibold">{formatInteger(split.left)}</td>
-              <td />
-              <td className="hidden @2xl:table-cell" />
-              <td className="hidden @2xl:table-cell" />
-              <td className="hidden @2xl:table-cell" />
-              <td className="text-left text-xs text-muted">of {formatInteger(amount.value)}</td>
-            </tr>
-          </tbody>
-        </table>
+        <Table<Partial<Line> & { amount: number }>
+          label="How it's split"
+          rows={split.lines}
+          last={[{ amount: split.left }]}
+          id={({ symbol = "" }) => symbol}
+          open={({ symbol }) => (symbol ? () => onOpen(tickerCommand(symbol)) : undefined)}
+          columns={[
+            {
+              id: "name",
+              title: "Holding",
+              left: true,
+              className: "max-w-32 @2xl:max-w-56",
+              value: ({ symbol = "" }) => names.get(symbol) ?? symbol,
+              cell: ({ symbol }) => (symbol ? <StockName symbol={symbol} name={names.get(symbol)} onOpen={onOpen} /> : "Left as cash"),
+            },
+            { id: "amount", title: base, value: ({ amount: gets }) => gets, cell: ({ symbol, amount: gets }) => <span className={gets > 0 || !symbol ? "font-semibold" : "text-muted"}>{formatInteger(gets)}</span> },
+            {
+              id: "shares",
+              title: "Shares",
+              value: ({ shares }) => shares || undefined,
+              cell: ({ shares }) => shares !== undefined && <span className="text-muted">{shares > 0 ? formatShares(Number(shares.toPrecision(3))) : "—"}</span>,
+            },
+            { id: "now", title: "Now", show: "hidden @2xl:table-cell", value: ({ symbol }) => weightOf(symbol), cell: ({ symbol }) => symbol && formatFraction(weightOf(symbol) ?? 0) },
+            { id: "after", title: "After", show: "hidden @2xl:table-cell", value: ({ after }) => after, cell: ({ after }) => after !== undefined && formatFraction(after) },
+            { id: "target", title: "Target", show: "hidden @2xl:table-cell", value: ({ target }) => target, cell: ({ target }) => target !== undefined && `${percentText(target)}%` },
+            {
+              id: "why",
+              title: "Why",
+              left: true,
+              className: "text-xs whitespace-normal text-muted",
+              cell: (line) => (isLine(line) ? reason(line, base) : `of ${formatInteger(amount.value)}`),
+            },
+          ]}
+        />
       )}
       <div className="flex flex-col gap-1 text-xs text-muted">
         <p>How it&apos;s split, by your own rules:</p>
@@ -124,6 +118,8 @@ export function PortfolioMoney({ portfolio, valued, label, typed, onType }: Mone
     </div>
   );
 }
+
+const isLine = (row: Partial<Line>): row is Line => row.symbol !== undefined;
 
 /** Why a holding gets what it gets. */
 function reason({ short, zone, graded, stop, amount }: Line, base: string): string {

@@ -4,7 +4,7 @@ import { exposure } from "./exposure";
 import { type Portfolio, valuePortfolio } from "./portfolio";
 import { driftOf } from "./targets";
 import type { Makeup, NextReport } from "./types";
-import { type Grades, notChecked, shortList, trendChanges, worthALook } from "./worthALook";
+import { type Grades, notChecked, readTrend, shortList, worthALook } from "./worthALook";
 
 const NOW = new Date(2026, 11, 23, 17);
 
@@ -116,7 +116,7 @@ describe("notChecked", () => {
   });
 });
 
-describe("trendChanges", () => {
+describe("readTrend", () => {
   const now = new Date(Date.UTC(2026, 11, 23, 16));
   /** A close at 15:00 UTC every weekday for `weeks` weeks to 23 December 2026, by how many days ago it was. */
   const chart = (closeOf: (daysAgo: number) => number, weeks = 60) => ({
@@ -131,24 +131,32 @@ describe("trendChanges", () => {
   const climb = (daysAgo: number) => 100 - daysAgo / 10;
 
   it("tells a fall below a rising line", () => {
-    expect(trendChanges("KO", chart((daysAgo) => (daysAgo < 5 ? 60 : climb(daysAgo))), now)).toEqual([
-      { symbol: "KO", kind: "trend", from: "Uptrend", to: "Mixed" },
-      { symbol: "KO", kind: "line", to: "below" },
-    ]);
+    expect(readTrend("KO", chart((daysAgo) => (daysAgo < 5 ? 60 : climb(daysAgo))), now)).toEqual({
+      trend: "Mixed",
+      changes: [
+        { symbol: "KO", kind: "trend", from: "Uptrend", to: "Mixed" },
+        { symbol: "KO", kind: "line", to: "below" },
+      ],
+    });
   });
 
   it("compares with the same weekday a week ago, that day's close included", () => {
-    const fell = (since: number) => trendChanges("KO", chart((daysAgo) => (daysAgo <= since ? 60 : climb(daysAgo))), now);
+    const fell = (since: number) => readTrend("KO", chart((daysAgo) => (daysAgo <= since ? 60 : climb(daysAgo))), now).changes;
     expect(fell(6)).toHaveLength(2);
     // It had already fallen by then.
     expect(fell(7)).toEqual([]);
   });
 
   it("has nothing for a trend that goes on, and can't tell from too few prices", () => {
-    expect(trendChanges("KO", chart(climb), now)).toEqual([]);
+    expect(readTrend("KO", chart(climb), now)).toEqual({ trend: "Uptrend", changes: [] });
     // 44 weeks for the line and its slope, and one to compare with. From a Wednesday, 44 times 7 days reach into 45.
-    expect(trendChanges("KO", chart(climb, 44), now)).toEqual([]);
-    expect(trendChanges("KO", chart(climb, 43), now)).toBeUndefined();
-    expect(trendChanges("KO", chart(climb, 0), now)).toBeUndefined();
+    expect(readTrend("KO", chart(climb, 44), now)).toEqual({ trend: "Uptrend", changes: [] });
+    expect(readTrend("KO", chart(climb, 43), now)).toEqual({ trend: "Uptrend" });
+    expect(readTrend("KO", chart(climb, 42), now)).toEqual({});
+    expect(readTrend("KO", chart(climb, 0), now)).toEqual({});
+  });
+
+  it("names a downtrend without its advice", () => {
+    expect(readTrend("KO", chart((daysAgo) => 100 + daysAgo / 10), now)).toEqual({ trend: "Downtrend", changes: [] });
   });
 });

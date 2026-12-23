@@ -6,6 +6,8 @@ import { fetchApi } from "@/lib/fetchApi";
 import { formatChange, formatPercent, formatPrice, priceDecimals } from "@/lib/format";
 import { withTrade } from "@/lib/live";
 import type { Quote } from "@/lib/types";
+import { toneOf } from "./Move";
+import type { Column } from "./Table";
 import { LIVE_REFRESH, useLive } from "./useLive";
 
 // What W, WEI and the other quote tables share.
@@ -84,6 +86,46 @@ export function QuoteCells({ quote, loading, missing = "—", decimals }: QuoteC
       <td className={tone}>{quote?.changePercent === undefined ? "—" : formatPercent(quote.changePercent)}</td>
     </>
   );
+}
+
+/** The Last, Change and Change % columns of a table of quotes. */
+export function quoteColumns<Row>(quoteOf: (row: Row) => Quote | undefined, { loading, missing = "—", show }: { loading: boolean; missing?: string; show: { change: string } }): Column<Row>[] {
+  return [
+    {
+      id: "last",
+      title: "Last",
+      value: (row) => quoteOf(row)?.price,
+      cell: (row) => {
+        const quote = quoteOf(row);
+        return quote ? <LastPrice price={quote.price} decimals={priceDecimals(quote.price)} /> : <span className="text-muted">{loading ? "…" : missing}</span>;
+      },
+    },
+    {
+      id: "change",
+      title: "Change",
+      show: show.change,
+      value: (row) => quoteOf(row)?.change,
+      cell: (row) => {
+        const { price = 0, change } = quoteOf(row) ?? {};
+        if (change === undefined) return <span className="text-muted">—</span>;
+        return (
+          <span className={toneOf(change)}>
+            {change > 0 ? "▲ " : change < 0 ? "▼ " : ""}
+            {formatChange(change, priceDecimals(price))}
+          </span>
+        );
+      },
+    },
+    {
+      id: "percent",
+      title: "Change %",
+      value: (row) => quoteOf(row)?.changePercent,
+      cell: (row) => {
+        const { change = 0, changePercent } = quoteOf(row) ?? {};
+        return changePercent === undefined ? <span className="text-muted">—</span> : <span className={toneOf(change)}>{formatPercent(changePercent)}</span>;
+      },
+    },
+  ];
 }
 
 /** Flashes green or red when the price changes. */

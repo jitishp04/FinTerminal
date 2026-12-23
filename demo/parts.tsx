@@ -77,7 +77,7 @@ export function Split({
       <AbsoluteFill style={{ flexDirection: side === 1 ? "row" : "row-reverse", alignItems: "center", padding: "0 100px", gap: 60 }}>
         <div style={{ width: 540, flexShrink: 0 }}>
           <Rise>
-            <span style={{ ...label, fontSize: 22, color: COLORS.amber, border: "1px solid #ffa02866", backgroundColor: "#ffa02814", borderRadius: 6, padding: "6px 14px" }}>
+            <span style={{ ...label, fontSize: 22, color: COLORS.accent, border: "1px solid #7db2ff66", backgroundColor: "#7db2ff14", borderRadius: 6, padding: "6px 14px" }}>
               {code}
             </span>
           </Rise>
@@ -89,7 +89,7 @@ export function Split({
       <AbsoluteFill style={{ justifyContent: "flex-end", alignItems: "center", paddingBottom: 48 }}>
         <div style={{ display: "flex", gap: 10 }}>
           {Array.from({ length: of }, (_, i) => (
-            <span key={i} style={{ width: 36, height: 4, borderRadius: 2, backgroundColor: i === index ? COLORS.amber : COLORS.border }} />
+            <span key={i} style={{ width: 36, height: 4, borderRadius: 2, backgroundColor: i === index ? COLORS.accent : COLORS.border }} />
           ))}
         </div>
       </AbsoluteFill>
@@ -105,17 +105,17 @@ export function Window({ title, width, style, children }: { title: string; width
         width,
         borderRadius: 14,
         overflow: "hidden",
-        border: `1px solid ${COLORS.border}`,
+        border: `1px solid ${COLORS.edge}`,
         backgroundColor: COLORS.panel,
-        boxShadow: "0 50px 120px #000000d9, 0 0 100px #ffa0282e",
+        boxShadow: "0 50px 120px #000000d9, 0 0 120px #7db2ff3d",
         ...style,
       }}
     >
       <div style={{ height: 40, display: "flex", alignItems: "center", gap: 8, padding: "0 16px", borderBottom: `1px solid ${COLORS.border}` }}>
         {[0, 1, 2].map((dot) => (
-          <span key={dot} style={{ width: 12, height: 12, borderRadius: 6, backgroundColor: "#333" }} />
+          <span key={dot} style={{ width: 12, height: 12, borderRadius: 6, backgroundColor: COLORS.border }} />
         ))}
-        <span style={{ margin: "0 auto", padding: "3px 80px", borderRadius: 6, backgroundColor: "#151515", color: COLORS.muted, fontFamily: MONO, fontSize: 15 }}>
+        <span style={{ margin: "0 auto", padding: "3px 80px", borderRadius: 6, backgroundColor: COLORS.raised, color: COLORS.muted, fontFamily: MONO, fontSize: 15 }}>
           {title}
         </span>
       </div>
@@ -124,7 +124,7 @@ export function Window({ title, width, style, children }: { title: string; width
   );
 }
 
-/** Black, with a faint grid drifting upward and a slow amber glow. */
+/** The app's background, with a faint grid drifting upward and a slow glow. */
 export function Backdrop() {
   const frame = useCurrentFrame();
   const glow = 50 + 18 * Math.sin(frame / 80);
@@ -138,7 +138,7 @@ export function Backdrop() {
           maskImage: "radial-gradient(ellipse at center, black 25%, transparent 75%)",
         }}
       />
-      <AbsoluteFill style={{ background: `radial-gradient(circle at ${glow}% 65%, #ffa02824, transparent 55%)` }} />
+      <AbsoluteFill style={{ background: `radial-gradient(circle at ${glow}% 65%, #7db2ff24, transparent 55%)` }} />
     </AbsoluteFill>
   );
 }
@@ -150,7 +150,7 @@ export function FadeOut({ length, frames = 8, children }: { length: number; fram
   return <AbsoluteFill style={{ opacity }}>{children}</AbsoluteFill>;
 }
 
-/** Text that comes in a word at a time, each rising into place. A word written *like this* is amber. */
+/** Text that comes in a word at a time, each rising into place. A word written *like this* is in the accent colour. */
 export function Words({ text, delay = 0, stagger = 3, style }: { text: string; delay?: number; stagger?: number; style?: CSSProperties }) {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
@@ -167,7 +167,7 @@ export function Words({ text, delay = 0, stagger = 3, style }: { text: string; d
               opacity: t,
               transform: `translateY(${(1 - t) * 0.5}em)`,
               filter: `blur(${(1 - t) * 10}px)`,
-              color: marked ? COLORS.amber : undefined,
+              color: marked ? COLORS.accent : undefined,
             }}
           >
             {marked ? word.replaceAll("*", "") : word}
@@ -178,12 +178,14 @@ export function Words({ text, delay = 0, stagger = 3, style }: { text: string; d
   );
 }
 
-/** A clip as a small tile labelled with its command and name, rising in at `delay` frames and drifting closer. */
-export function Tile({ clip, code, title, width, length, delay }: { clip: string; code: string; title: string; width: number; length: number; delay: number }) {
+/**
+ * A clip as a small tile labelled with its name, rising in at `delay` frames and drifting closer: from one `zoom` to the
+ * other, about `x`, a fraction of its width, at the top.
+ */
+export function Tile({ clip, title, width, length, delay, zoom, x }: { clip: string; title: string; width: number; length: number; delay: number; zoom: [number, number]; x: number }) {
   const frame = useCurrentFrame();
   const t = useRise(delay);
-  // Close on the top left, where a panel's content starts; full size, most of a tile would be empty.
-  const drift = interpolate(frame, [0, length], [1.5, 1.65], CLAMP);
+  const drift = interpolate(frame, [0, length], zoom, CLAMP);
   return (
     <div
       style={{
@@ -192,13 +194,13 @@ export function Tile({ clip, code, title, width, length, delay }: { clip: string
         height: (width * 9) / 16,
         borderRadius: 10,
         overflow: "hidden",
-        border: `1px solid ${COLORS.border}`,
+        border: `1px solid ${COLORS.edge}`,
         boxShadow: "0 20px 50px #000000cc",
         opacity: t,
         transform: `scale(${0.85 + 0.15 * t})`,
       }}
     >
-      <OffthreadVideo src={staticFile(`clips/${clip}.mp4`)} muted style={{ width: "100%", height: "100%", transform: `scale(${drift})`, transformOrigin: "0 0" }} />
+      <OffthreadVideo src={staticFile(`clips/${clip}.mp4`)} muted style={{ width: "100%", height: "100%", transform: `scale(${drift})`, transformOrigin: `${x * 100}% 0` }} />
       <div
         style={{
           position: "absolute",
@@ -209,13 +211,12 @@ export function Tile({ clip, code, title, width, length, delay }: { clip: string
           gap: 10,
           padding: "6px 12px",
           borderRadius: 6,
-          border: "1px solid #ffa02855",
-          backgroundColor: "#000000d9",
+          border: `1px solid ${COLORS.border}`,
+          backgroundColor: "#0f1215e6",
           fontSize: 20,
           fontWeight: 600,
         }}
       >
-        <span style={{ fontFamily: MONO, color: COLORS.amber }}>{code}</span>
         <span>{title}</span>
       </div>
     </div>

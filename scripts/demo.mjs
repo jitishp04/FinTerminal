@@ -1,6 +1,6 @@
 // Makes the README's demo video in two steps:
-// 1. Builds FinTerminal and serves it from a data folder of its own, holding a watchlist of public symbols and the
-//    sample brief, so no one's positions can reach a clip. It shoots clips of each feature in headless Chrome, keeping
+// 1. Builds FinTerminal and serves it from a data folder of its own, holding a watchlist of public symbols, a made-up
+//    portfolio and the sample brief, so no one's positions can reach a clip. It shoots clips of each feature in headless Chrome, keeping
 //    every frame Chrome paints, then records what the Claude scenes show: an answer Claude Code gives through the MCP
 //    tools, and a filing search. The shots run once quickly first, to fill the server's caches.
 // 2. Renders the demo (demo/Demo.tsx) with Remotion to docs/demo.mp4.
@@ -17,6 +17,21 @@ const APP = `http://localhost:${PORT}`;
 const NEXT = "node_modules/next/dist/bin/next";
 /** The demo's watchlist: the sample brief's symbols, all public. */
 const WATCHLIST = ["KO", "JPM", "WMT", "MSFT", "MCD", "ORCL", "SPY", "VOLV-B.ST"];
+/** The demo's portfolio, made up. */
+const PORTFOLIO = {
+  base: "USD",
+  holdings: [
+    { symbol: "SPY", shares: 18, cost: 610, target: 0.3 },
+    { symbol: "MSFT", shares: 14, cost: 395, target: 0.15 },
+    { symbol: "KO", shares: 70, cost: 66, target: 0.15 },
+    { symbol: "MCD", shares: 18, cost: 288, target: 0.12 },
+    { symbol: "JPM", shares: 12, cost: 236, target: 0.1 },
+    { symbol: "WMT", shares: 30, cost: 92, target: 0.08 },
+    { symbol: "VOLV-B.ST", shares: 90, cost: 268, target: 0.08 },
+  ],
+  cash: [{ currency: "USD", amount: 1500 }],
+  rules: { margin: 0.02, sectors: { Technology: 0.25 }, currencies: {} },
+};
 /** What the MCP scene asks Claude, and what the search scene looks for. */
 const QUESTION = "Is NVDA above its 40-week line, and what's its DCA zone this month?";
 const SEARCH = { query: "water scarcity", symbols: ["KO"] };
@@ -32,79 +47,88 @@ const FFPROBE = process.env.FFPROBE ?? "ffprobe";
 // GitHub takes videos of up to 10 MB from a free account.
 const MP4_BYTES = 9.5e6;
 
-/** The clips, each a shot of the app once it has loaded. The app opens with HELP, AAPL GP, WEI and W in panels 1 to 4. */
+/** The clips, each a shot of the app once it has loaded. */
 async function shots(d) {
-  // Each feature fills the screen: panel 1, maximized, shows them in turn.
-  await d.run("NVDA GP");
-  await d.maximize();
-  await d.shot("gp", () => d.hoverChart(4500));
-  await d.run("THS");
-  await d.shot("ths", () => d.hoverChart(4500));
-  await d.run("DCA");
-  await d.shot("dca", () => d.hoverChart(4500));
-  await d.run("AAPL DCF");
-  await d.shot("dcf", () => d.sweep([0.2, 0.55], [0.7, 0.55], 4500));
-  await d.run("AAPL FA");
-  await d.shot("fa", () => d.sweep([0.15, 0.45], [0.6, 0.45], 4500));
-  await d.run("NVDA INS");
-  await d.shot("ins", () => d.sweep([0.3, 0.3], [0.3, 0.7], 4500));
-  await d.run("VAL");
-  await d.shot("val", () => d.sweep([0.08, 0.2], [0.45, 0.2], 4500));
-  await d.run("SECT");
-  await d.shot("sect", () => d.sweep([0.15, 0.35], [0.8, 0.6], 4500));
-  await d.run("ROT");
-  await d.shot("rot", () => d.sweep([0.25, 0.3], [0.6, 0.6], 4500));
-  // The dashboard, then a row clicked open into its chart.
-  await d.run("ECO");
-  await d.shot("eco", async () => {
+  // Each feature is its own page, opened at its address.
+  await d.open("/home");
+  await d.shot("search", async () => {
     await d.hold(400);
-    await d.clickText("CPI, year on year");
-    await d.hoverChart(3000);
+    await d.search("coca-cola buy zone");
+    await d.hold(2500);
   });
-  await d.run("CURV");
+  await d.open("/home");
+  await d.shot("home", () => d.sweep([0.3, 0.3], [0.5, 0.62], 4500));
+  await d.open("/portfolio");
+  await d.shot("port", () => d.sweep([0.25, 0.4], [0.7, 0.62], 4500));
+  await d.open("/portfolio/risk");
+  await d.shot("risk", () => d.sweep([0.3, 0.3], [0.6, 0.6], 4500));
+  await d.open("/portfolio/new-money");
+  await d.shot("money", async () => {
+    await d.hold(300);
+    await d.type("Amount to put in", "2000");
+    await d.hold(3200);
+  });
+  await d.open("/stock/NVDA");
+  await d.shot("stock", () => d.hoverChart(4500));
+  await d.open("/stock/NVDA/trend");
+  await d.shot("ths", () => d.hoverChart(4500));
+  await d.open("/stock/NVDA/buy-zone");
+  await d.shot("dca", () => d.hoverChart(4500));
+  await d.open("/stock/AAPL/valuation");
+  await d.shot("dcf", () => d.sweep([0.3, 0.55], [0.7, 0.55], 4500));
+  await d.open("/stock/AAPL/financials");
+  await d.shot("fa", () => d.sweep([0.25, 0.45], [0.7, 0.45], 4500));
+  await d.open("/markets");
+  await d.shot("markets", () => d.sweep([0.3, 0.3], [0.6, 0.6], 4500));
+  await d.open("/markets/rotation");
+  await d.shot("rot", () => d.sweep([0.3, 0.3], [0.6, 0.6], 4500));
+  await d.open("/markets/valuation");
+  await d.shot("val", () => d.sweep([0.2, 0.25], [0.55, 0.3], 4500));
+  await d.open("/economy/yield-curve");
   await d.shot("curv", () => d.hoverChart(4500));
-  await d.run("CRYPTO");
+  await d.open("/markets/crypto");
   await d.shot("crypto", () => d.sweep([0.95, 0.9], [0.9, 0.95], 4500));
-  await d.run("BRIEF");
+  await d.open("/news/brief");
   await d.shot("brief", async () => {
     await d.hold(800);
     await d.scroll(700, 3700);
   });
 
   // Shorter clips of the rest, for a wall of tiles, with the pointer out of the way.
-  await d.sweep([0.99, 0.97], [0.995, 0.99], 600);
-  for (const [name, command] of [
-    ["omon", "AAPL OMON"],
-    ["eqs", "EQS"],
-    ["most", "MOST"],
-    ["news", "N"],
-    ["wei", "WEI"],
-    ["fx", "FX"],
-    ["cmdty", "CMDTY"],
-    ["cf", "AAPL CF"],
-    ["w", "W"],
+  for (const [name, path] of [
+    ["ins", "/stock/NVDA/insiders"],
+    ["omon", "/stock/AAPL/options"],
+    ["cf", "/stock/AAPL/filings"],
+    ["eqs", "/find-stocks"],
+    ["most", "/markets/movers"],
+    ["news", "/news"],
+    ["eco", "/economy"],
+    ["sect", "/markets/sectors"],
+    ["w", "/watchlist"],
   ]) {
-    await d.run(command);
+    await d.open(path);
     // As long as the wall is on screen, so no tile runs out.
     await d.shot(name, () => d.hold(5200));
   }
-  await d.restore();
 
-  // Then all four panels, with one opened from the command bar.
-  await d.focus(2);
-  await d.run("VAL");
-  await d.focus(3);
-  await d.run("AAPL FA");
-  await d.focus(4);
-  await d.run("CRYPTO");
-  await d.focus(1);
-  await d.run("NVDA GP");
-  await d.shot("command", async () => {
-    await d.hold(600);
-    await d.run("NVDA THS");
-    await d.hold(1500);
+  // The Desk layout: a holding clicked in one tile changes the chart in another.
+  await d.setting("finterminal.frame.v1", "desk");
+  await d.open("/");
+  await d.shot("desk", async () => {
+    await d.hold(1200);
+    await d.clickText("Portfolio", "The Coca-Cola Company");
+    await d.hold(1200);
+    await d.clickText("Portfolio", "McDonald's Corporation");
+    await d.hold(2000);
   });
-  await d.shot("grid", () => d.hoverChart(5000));
+  await d.setting("finterminal.frame.v1", "pages");
+
+  // One page in each look.
+  for (const look of ["light", "blue", "orange", "dark"]) {
+    await d.setting("finterminal.look.v1", look);
+    await d.open("/home");
+    await d.shot(`look-${look}`, () => d.hold(4800));
+  }
 }
 
 /** A pointer drawn in the page, since headless Chrome has none. */
@@ -125,7 +149,6 @@ function overlay() {
 function director(page, fast) {
   const problems = new Set();
   const marks = [];
-  const focused = 'section[aria-current="true"]';
   const pause = (ms) => page.waitForTimeout(fast ? Math.min(ms, 150) : ms);
   let pointer = { x: VIEWPORT.width / 2, y: VIEWPORT.height / 2 };
 
@@ -151,15 +174,15 @@ function director(page, fast) {
     await page.mouse.up();
   }
 
-  /** Waits until the focused panel has nothing left loading, and notes any panel showing an error. */
+  /** Waits until the page has nothing left loading, and notes any error on it. */
   async function settle() {
     await page.waitForTimeout(300);
     await page.waitForFunction(
-      (selector) => {
-        const panel = document.querySelector(selector);
-        return panel && ![...panel.querySelectorAll("p, span, [role=status]")].some((el) => /^Loading\b/.test(el.textContent.trim()));
+      () => {
+        const main = document.querySelector("main");
+        return main?.innerText.trim() && ![...main.querySelectorAll("p, span, div, [role=status]")].some((el) => /^(Loading|Checking)\b[^.]*…$/.test(el.textContent.trim()));
       },
-      focused,
+      undefined,
       { timeout: 60_000 },
     );
     for (const text of await page.locator("main [role=alert]").allTextContents()) problems.add(text);
@@ -175,42 +198,44 @@ function director(page, fast) {
       await act();
       marks.push({ name, from, to: Date.now() / 1000 });
     },
-    async run(command) {
+    /** Opens the page at `path`. */
+    async open(path) {
+      await page.goto(APP + path);
+      await settle();
+      await pause(700);
+    },
+    /** Sets one of the app's settings, for the pages opened after. */
+    setting: (key, value) => page.evaluate(([key, value]) => localStorage.setItem(key, value), [key, value]),
+    /** Types `text` in the search and opens its first result. */
+    async search(text) {
       await page.keyboard.press("Control+k");
-      await page.locator("[data-search-input]").pressSequentially(command, { delay: fast ? 0 : 110 });
-      await pause(600);
+      await page.locator("[data-search-input]").pressSequentially(text, { delay: fast ? 0 : 70 });
+      await pause(700);
       await page.keyboard.press("Enter");
       await settle();
-      await pause(400);
     },
-    /** Clicks the first thing in the focused panel reading `text`, and waits for what it opens. */
-    async clickText(text) {
-      await click(page.locator(focused).getByText(text, { exact: true }).first());
+    /** Types `text` in the field labelled `field`. */
+    async type(field, text) {
+      const input = page.getByLabel(field);
+      await click(input);
+      await input.pressSequentially(text, { delay: fast ? 0 : 110 });
       await settle();
     },
-    async focus(panel) {
-      await click(page.locator(`section[aria-label^="Panel ${panel}:"] header h2`));
-      await pause(400);
-    },
-    async maximize() {
-      await click(page.locator(focused).getByRole("button", { name: "Maximize panel" }));
+    /** Clicks the first thing reading `text` in the tile called `tile`, and waits for what it changes. */
+    async clickText(tile, text) {
+      await click(page.locator(`main section[aria-label="${tile}"]`).getByText(text, { exact: true }).first());
       await settle();
-      await pause(600);
     },
-    async restore() {
-      await page.keyboard.press("Escape");
-      await pause(800);
-    },
-    /** Sweeps the pointer across the focused panel's chart, so its crosshair and readouts show. */
+    /** Sweeps the pointer across the page's chart, so its crosshair and readouts show. */
     async hoverChart(ms) {
-      const box = await page.locator(`${focused} [role=figure]`).first().boundingBox();
+      const box = await page.locator("main [role=figure]").first().boundingBox();
       if (!box) return;
       await glide(box.x + box.width * 0.15, box.y + box.height * 0.45, 500);
       await glide(box.x + box.width * 0.8, box.y + box.height * 0.35, ms - 500);
     },
-    /** Scrolls the focused panel down by `dy` pixels over `ms`, with the pointer over it. */
+    /** Scrolls the page down by `dy` pixels over `ms`, with the pointer over it. */
     async scroll(dy, ms) {
-      const box = await page.locator(focused).boundingBox();
+      const box = await page.locator("main").boundingBox();
       if (!box) return;
       await glide(box.x + box.width * 0.6, box.y + box.height * 0.6, 500);
       const steps = fast ? 1 : Math.max(1, Math.round((ms - 500) / 16));
@@ -230,8 +255,6 @@ function director(page, fast) {
 async function newPage(browser) {
   const context = await browser.newContext({ viewport: VIEWPORT, deviceScaleFactor: SCALE, colorScheme: "dark" });
   await context.addInitScript(overlay);
-  // The four panels: the Desk layout in Settings.
-  await context.addInitScript(() => localStorage.setItem("finterminal.frame.v1", "desk"));
   const page = await context.newPage();
   await page.goto(APP);
   await page.locator("[data-search]").waitFor();
@@ -298,8 +321,8 @@ const answers = (url) => fetch(url).then(
 );
 
 /**
- * Builds FinTerminal and serves it from a temporary data folder holding the demo's watchlist and the sample brief, so
- * the shots never read the data folder of the FinTerminal you use. `stop` stops it and deletes the folder.
+ * Builds FinTerminal and serves it from a temporary data folder holding the demo's watchlist, its made-up portfolio and
+ * the sample brief, so the shots never read the data folder of the FinTerminal you use. `stop` stops it and deletes the folder.
  */
 async function serve() {
   for (const port of [3000, 3001]) {
@@ -309,13 +332,16 @@ async function serve() {
   }
   const data = mkdtempSync(join(tmpdir(), "finterminal-demo-data-"));
   writeFileSync(join(data, "watchlist.json"), JSON.stringify(WATCHLIST));
-  // BRIEF shows the sample brief, without the note above it.
+  // Saved 15 weeks ago, so its return has something to draw.
+  mkdirSync(join(data, "portfolio"));
+  writeFileSync(join(data, "portfolio", `${new Date(Date.now() - 105 * 86_400_000).toISOString().slice(0, 10)}.json`), JSON.stringify(PORTFOLIO));
+  // The brief's page shows the sample brief, without the note above it.
   const sample = readFileSync("docs/sample-brief.md", "utf8");
   const brief = sample.slice(sample.indexOf("# Brief for"));
   const date = brief.match(/^# Brief for (\d{4}-\d{2}-\d{2})/)[1];
   mkdirSync(join(data, "briefs"));
   writeFileSync(join(data, "briefs", `${date}.md`), brief);
-  // That day's table, for BRIEF's THS and DCA buttons beside each symbol. Its halves read as failed, so the report
+  // That day's table, whose symbols the page makes into links. Its halves read as failed, so the report
   // compares nothing with them.
   const missing = { error: "Not kept for the demo." };
   writeFileSync(join(data, "briefs", `${date}.json`), JSON.stringify({ date, rows: WATCHLIST.map((symbol) => ({ symbol, thesis: missing, dca: missing })) }));
@@ -389,7 +415,7 @@ async function shoot() {
     console.log(`Cutting ${d.marks.length} clips from ${take.frames.length} frames…`);
     cut(take, d.marks);
     rmSync(take.dir, { recursive: true, force: true });
-    if (d.problems.size > 0) throw new Error(`A panel showed an error while shooting, so shoot again:\n${[...d.problems].join("\n")}`);
+    if (d.problems.size > 0) throw new Error(`A page showed an error while shooting, so shoot again:\n${[...d.problems].join("\n")}`);
   } finally {
     await browser.close();
   }
@@ -402,7 +428,8 @@ function render() {
   const master = join(dir, "demo.mp4");
   try {
     // Remotion would download its own Chrome; the installed one renders the same composition.
-    run(process.execPath, ["node_modules/@remotion/cli/remotion-cli.js", "render", "demo/index.ts", "Demo", master, "--public-dir=demo/public", `--browser-executable=${CHROME}`, "--crf=16", "--log=warn"]);
+    // The wall draws nine clips at once: on a busy PC a frame can take longer than Remotion's 30 seconds.
+    run(process.execPath, ["node_modules/@remotion/cli/remotion-cli.js", "render", "demo/index.ts", "Demo", master, "--public-dir=demo/public", `--browser-executable=${CHROME}`, "--crf=16", "--log=warn", "--timeout=120000"]);
 
     mkdirSync(OUT, { recursive: true });
     const mp4 = join(OUT, "demo.mp4");

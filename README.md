@@ -1,10 +1,10 @@
 # FinTerminal
 
-A Bloomberg-style market terminal that runs on your own PC, built only on free data sources, and an MCP server that lets Claude use it.
+A market terminal for your own portfolio that runs on your own PC, built only on free data sources, and an MCP server that lets Claude use it.
 
 https://github.com/user-attachments/assets/ecdd9a44-452f-4aa7-a6f5-3d40d39833e3
 
-**The terminal:** 26 functions from one search, covering US stocks and ETFs, world indices, FX, crypto, commodities, SEC fundamentals and filings, and US macro and rates. Charts, a thesis check, a DCA optimizer, DCF valuation, options, screens and live prices. [Using it](#using-it).
+**The terminal:** your portfolio, a page for every stock, the markets and the US economy, from one menu and one search. Charts, a thesis check, a DCA optimizer, DCF valuation, SEC filings, options, screens and live prices, in three layouts and four looks. [Using it](#using-it).
 
 **With Claude:**
 - **An MCP server.** Claude Code uses FinTerminal's data as seven read-only tools. The app itself never calls a model. [Using it with Claude](#using-it-with-claude).
@@ -61,7 +61,7 @@ It serves a production build of `main` from its own copy of the repo in `%LOCALA
 | `npm run service stop` | Stops it until `npm run service start` or your next sign-in. |
 | `npm run service uninstall` | Stops it, takes it out of sign-in, and deletes `%LOCALAPPDATA%\FinTerminal`. |
 
-While it runs, `npm run dev` finds port 3000 taken and moves to 3001. Both servers then stream from Finnhub on the same key, which can drop one stream: if `LIVE` flickers, close one of the two tabs, or stop the background one while you work.
+While it runs, `npm run dev` finds port 3000 taken and moves to 3001. Both servers then stream from Finnhub on the same key, which can drop one stream: if "prices live" in the top bar comes and goes, close one of the two tabs, or stop the background one while you work.
 
 ### Free keys
 
@@ -77,9 +77,65 @@ The running server picks up a new key by itself. Reload the page afterwards.
 
 ## Using it
 
-It opens on **Home**: what your portfolio is worth, its move today and its gain, its return beside the S&P 500, what's worth a look, the markets, what moved it today, the reports coming up, and the day's brief if there is one. Your return starts on the first day you saved a portfolio, so for the first 20 weekdays the chart shows how what you hold now did over the last three months instead, and says so. **Worth a look** lists what has happened by rules you can read: a holding off its target or a sector or currency over its limit, a trend that changed in a week, a buy zone that changed in a month, and a report within 14 days. Each line opens the tab that shows it. It doesn't say what to do. The menu on the left also has your portfolio, watchlist, markets, the economy, stock screens and news. A stock has one page, with its chart, its trend, buy zone and next report in short, what you own of it and its latest news on the first tab, and a tab for each of the other things below that there's something to show for: a fund has no financial statements, and the SEC's filings, insider trades and options are for US listings. Beside it is a list of what you own, or your watchlist: click another stock, or press ↑ and ↓, and it opens on the same tab. In a window under 1,100 pixels wide, the "Your stocks" button opens the list. Every page has its own address, so your browser's Back works, and you can bookmark a page or open it in another tab or window. **Settings**, at the bottom of the menu, has the layout and the look: one page at a time (**Pages**), your stocks always on the left with the menu on top (**List and detail**, which starts on your largest holding), or four panels at once (**Desk**), in dark, light, white and blue, or black and orange.
+FinTerminal is a set of pages, in the menu on the left:
 
-To search, press Ctrl K or just start typing, then press Enter to open the first result. Type a company's name or ticker, a page, or both: `coca-cola`, `yield curve`, `coca-cola buy zone`. Your own stocks come first, then what Yahoo finds, with the exchange each is listed on. The commands below work there too, such as `AAPL GP`.
+| Page | What's on it |
+|---|---|
+| **Home** | What your portfolio is worth, its move today, its gain and its return beside the S&P 500; what's worth a look; the markets and what moved them; the reports coming up; and the day's brief, if there is one |
+| **Portfolio** | Your holdings, live, with tabs for exposure, risk, targets, new money and return |
+| **Watchlist** | The stocks you follow, with each one's trend and buy zone |
+| **Markets** | How the US, Europe and Asia are doing, with tabs for sectors, rotation, valuation, movers, currencies, commodities and crypto |
+| **Economy** | US indicators, any FRED series, and the yield curve |
+| **Find stocks** | Yahoo's screens, with filters |
+| **News** | Headlines by topic, and the daily brief |
+
+**Worth a look**, on Home, lists what has happened by rules you can read: a holding off its target or a sector or currency over its limit, a trend that changed in a week, a buy zone that changed in a month, and a report within 14 days. Each line opens the tab that shows it. It doesn't say what to do. Your return starts on the first day you saved a portfolio, so for the first 20 weekdays the chart shows how what you hold now did over the last three months instead, and says so.
+
+**A stock has one page.** Its first tab has the chart, its trend, buy zone and next report in short, what you own of it, its latest news and what the company does. The other tabs are trend, financials, buy zone, valuation, filings, insiders, options and news, where there's something to show: a fund has no financial statements, and the SEC's filings, insider trades and options are for US listings. Beside it is a list of what you own, or your watchlist: click another stock, or press ↑ and ↓, and it opens on the same tab. In a window under 1,100 pixels wide, the "Your stocks" button opens the list.
+
+Every page has its own address, so your browser's Back works, and you can bookmark a page or open it in another tab or window. Lists sort by the heading you click.
+
+### Search
+
+Press Ctrl K or just start typing, then press Enter to open the first result. Type a company's name or ticker, a page, or both: `coca-cola`, `yield curve`, `coca-cola buy zone`. Your own stocks come first, then what Yahoo finds, with the exchange each is listed on.
+
+### Layouts and looks
+
+**Settings**, at the bottom of the menu, has three layouts and four looks, to switch between as you like. They're saved in the browser.
+
+| Layout | |
+|---|---|
+| **Pages** | A menu on the left, and one page at a time |
+| **List and detail** | Your stocks always on the left, and the menu on top. It starts on your largest holding |
+| **Desk** | Several pages at once, as tiles you size and place, with a desk for each job |
+
+The looks are **Dark**, **Light**, **White and blue**, and **Black and orange**. Until you pick one, it follows Windows' light or dark setting. On a phone every layout shows as Pages.
+
+**Desk** starts with two desks: Morning (your portfolio, a chart, the markets and the news) and Buying day (new money, and a stock's buy zone and trend). Click a holding in one tile, and the tiles that follow it change to that stock. "Open full size", at the right of a tile's title, opens its page, and Back returns to the desk. **Arrange** changes a desk: drag a tile onto another to trade places, or by its corner to size it, name the desk, or remove a tile. **Add a tile** opens the search, and what you pick gets a tile of its own.
+
+### Keys
+
+| Key | Action |
+|---|---|
+| Ctrl K, or just type | Search |
+| ↑ and ↓ | In search, the results. In the list of your stocks, the next one |
+| Esc | Close the search |
+
+And in **Desk**:
+
+| Key | Action |
+|---|---|
+| F6, Shift F6 | The next tile, or the one before |
+| Backspace, or ← in a tile's title | Back to what the tile showed before, up to 20 views |
+| Tab, in search | Open the result in another tile. Search says which one it's opening in |
+| Arrows, while arranging | Move the tile |
+| Shift and an arrow, while arranging | Size it |
+| Delete, while arranging | Remove it |
+| Esc, while arranging | Done |
+
+### Commands
+
+Search also takes a short command for each thing FinTerminal shows, such as `AAPL GP`. Claude's tools and the rest of this page use the same names.
 
 | Command | What it shows |
 |---|---|
@@ -95,7 +151,7 @@ To search, press Ctrl K or just start typing, then press Enter to open the first
 | `HOME` | Your portfolio today, how it has done, what's worth a look, the markets, what moved it, and the reports coming up |
 | `W` | Your watchlist |
 | `PORT` | Your portfolio: import your broker's file or type in what you own, and see each holding's value, weight and today's change in one currency, live. With what you paid, it shows your gains too, split into what the share did and what the exchange rate did. **Exposure** splits it by sector, currency and country, counting a fund in every sector it holds. **Risk** shows how much it could fall, going by the past five years with today's weights: its worst fall, how much it swings, roughly what a 20% fall in the S&P 500 would do, and which holdings move together. **Targets** takes the share you want each holding to be and the most you want in a sector or currency, and shows what's off. **New money** splits an amount you type over the holdings below their target, more to those in a DCA buy zone, by rules it shows you: the result of your own settings, not advice. **Return** charts how it has done since the first day you saved, beside the S&P 500 and OMXS30, without counting what you put in or take out |
-| `BRIEF` | Your daily brief, from `npm run brief` on this PC: the latest, or an earlier day, with buttons for each stock's trend and buy zone. A brief written in the cloud is in the Claude app instead |
+| `BRIEF` | Your daily brief, from `npm run brief` on this PC: the latest, or an earlier day, with each stock's name linking to its page, and buttons for its trend and buy zone. A brief written in the cloud is in the Claude app instead |
 | `WEI` | Markets today: the world's indices, the US sectors and the biggest moves |
 | `SECT` | The 11 US sectors by the day's move |
 | `ROT` | Sector rotation: trend and momentum against SPY |
@@ -113,18 +169,7 @@ To search, press Ctrl K or just start typing, then press Enter to open the first
 | `SET` | Settings: the layout and the look |
 | `HELP` | Everything, with examples |
 
-In the four panels of **Desk**, a result opens in the panel you last used, and search says which that is:
-
-| Key | Action |
-|---|---|
-| Tab | Next panel |
-| Backspace, or ← in a panel's title | Back to what the panel showed before |
-| Esc | Close the search, or restore a maximized panel |
-| Double-click a panel's title | Maximize it |
-
-Clicking a ticker in a panel's list opens its thesis check (`THS`), and anywhere else its page. Each panel remembers its last 20 views for Back.
-
-Your settings, and each panel's history, are saved in the browser. Your watchlist is saved on the PC, in `~/.finterminal/watchlist.json`, so every browser on it shows the same list. What you enter in `PORT` is saved there too, in `portfolio/`, one file for each day you changed it. It leaves the PC in two ways only: the data sources are asked for those symbols' prices, and, if you've added FinTerminal to Claude, `portfolio_report` gives Claude your holdings and their weights when you ask about them. Amounts of money, share counts and costs go to Claude only when a question needs them. Each day's table from `watchlist_report` goes beside it, in `briefs/`, one file a day, and your companies' SEC filings in `filings/`, ready to search. To keep it somewhere else, set `FINTERMINAL_DATA` to a folder in `.env.local`. The first time, the list your browser kept moves there.
+Your settings and desks are saved in the browser. Your watchlist is saved on the PC, in `~/.finterminal/watchlist.json`, so every browser on it shows the same list. What you enter in `PORT` is saved there too, in `portfolio/`, one file for each day you changed it. It leaves the PC in two ways only: the data sources are asked for those symbols' prices, and, if you've added FinTerminal to Claude, `portfolio_report` gives Claude your holdings and their weights when you ask about them. Amounts of money, share counts and costs go to Claude only when a question needs them. Each day's table from `watchlist_report` goes beside it, in `briefs/`, one file a day, and your companies' SEC filings in `filings/`, ready to search. To keep it somewhere else, set `FINTERMINAL_DATA` to a folder in `.env.local`. The first time, the list your browser kept moves there.
 
 ### The top bar
 
@@ -180,7 +225,7 @@ So a new 8-K says what it's about, not just that it exists. From a [real brief](
 
 The quotes are context: the brief doesn't say they're why a price moved.
 
-The brief is saved as `~/.finterminal/briefs/YYYY-MM-DD.md`, beside that day's table. Under it, the script itself writes the data's dates, the model, the prompt's fingerprint and "Not investment advice." A brief takes 10 to 45 seconds with Haiku, depending on how many filings it reads. The first one also waits a minute or two for the filings to be indexed. Read it in FinTerminal with `BRIEF`: it shows the latest brief, earlier days from its Day list, and `THS` and `DCA` buttons beside each symbol in the table.
+The brief is saved as `~/.finterminal/briefs/YYYY-MM-DD.md`, beside that day's table. Under it, the script itself writes the data's dates, the model, the prompt's fingerprint and "Not investment advice." A brief takes 10 to 45 seconds with Haiku, depending on how many filings it reads. The first one also waits a minute or two for the filings to be indexed. Read it in FinTerminal with `BRIEF`: it shows the latest brief, earlier days from its Day list, and buttons for the trend and buy zone beside each symbol in the table.
 
 ```bash
 npm run brief
@@ -297,7 +342,7 @@ The hand-written questions are in `evals/cases.mjs`, the templates and symbols b
 
 ## Troubleshooting
 
-Panels show the message in the first column. Fuller errors appear in the terminal running `npm run dev`, or in `server.log` for the background one.
+Pages show the message in the first column. Fuller errors appear in the terminal running `npm run dev`, or in `server.log` for the background one.
 
 | Message | What to do |
 |---|---|
@@ -322,7 +367,7 @@ Panels show the message in the first column. Fuller errors appear in the termina
 
 ### Trying out a failure
 
-To see what the panels do when a source fails, add this to `.env.local`, using any of `yahoo`, `sec`, `fred`, `finnhub`, `coinbase` and `cboe`:
+To see what the pages do when a source fails, add this to `.env.local`, using any of `yahoo`, `sec`, `fred`, `finnhub`, `coinbase` and `cboe`:
 
 ```
 FAIL_SOURCES=yahoo
@@ -355,8 +400,8 @@ npm run demo
 ```
 
 It works in two steps:
-1. **Shooting.** It builds FinTerminal and serves a copy of its own, at port 3003, from a temporary data folder holding a watchlist of eight public symbols and the [sample brief](docs/sample-brief.md). So your watchlist and briefs never reach a clip. It drives that copy in headless Chrome, so your screen is left alone, and films a clip of each feature into `demo/public/clips`. The shots run once quickly first, to fill the server's caches. Then it records what the Claude scenes show: a search of the filings, and Claude Code's answer to one question through the MCP tools, on your subscription.
-2. **Rendering.** [Remotion](https://www.remotion.dev) turns the clips into `docs/demo.mp4`, a demo of under a minute and a half, encoded to fit the 10 MB GitHub takes.
+1. **Shooting.** It builds FinTerminal and serves a copy of its own, at port 3003, from a temporary data folder holding a watchlist of eight public symbols, a made-up portfolio and the [sample brief](docs/sample-brief.md). So your holdings, watchlist and briefs never reach a clip. It drives that copy in headless Chrome, so your screen is left alone, and films a clip of each page into `demo/public/clips`. The shots run once quickly first, to fill the server's caches. Then it records what the Claude scenes show: a search of the filings, and Claude Code's answer to one question through the MCP tools, on your subscription.
+2. **Rendering.** [Remotion](https://www.remotion.dev) turns the clips into `docs/demo.mp4`, a demo of about a minute and a half, encoded to fit the 10 MB GitHub takes.
 
 To change what the demo says, edit `demo/features.ts`. Its scenes and timing are in `demo/Demo.tsx`, and the Claude chapter's in `demo/ai.tsx`. Preview it with `npm run demo:studio` at http://localhost:3100. `npm run demo -- --render-only` renders again without reshooting. To change what the clips show, edit `shots()` in `scripts/demo.mjs`.
 

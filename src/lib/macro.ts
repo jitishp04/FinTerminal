@@ -1,12 +1,10 @@
-import { formatChange, formatPrice } from "./format";
+import { formatChange, formatDay, formatMonth, formatPrice } from "./format";
 import type { Chart, MacroIndicator, MacroRange, MacroSeries, Observation } from "./types";
 
 /** How often macro panels ask again. Releases come out days apart, so this only has to catch them the same morning. */
 export const MACRO_REFRESH = 60 * 60_000;
 
 const TREND_YEARS = 2;
-
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 const toTime = (date: string) => Date.parse(date) / 1000;
 
@@ -77,13 +75,13 @@ export const INDICATORS: IndicatorDef[] = [
   { id: "ICSA", label: "Initial jobless claims", frequency: "W", unit: "K", decimals: 0, transform: thousands },
 ];
 
-/** What a date stands for at a frequency: `Sep 2026`, `Q3 2026`, `2025`. Days and weeks keep their date. */
+/** What a date stands for at a frequency: `Nov 2026`, `Q3 2026`, `2025`. A day or a week is its date: `21 Dec 2026`. */
 export function periodLabel(date: string, frequency: string): string {
   const [year, month] = date.split("-").map(Number);
   if (frequency === "A") return String(year);
   if (frequency === "Q") return `Q${Math.ceil(month / 3)} ${year}`;
-  if (frequency === "M") return `${MONTHS[month - 1]} ${year}`;
-  return date;
+  if (frequency === "M") return formatMonth(date);
+  return formatDay(date);
 }
 
 /** One dashboard row from a series' observations, oldest first. */

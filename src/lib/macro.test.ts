@@ -92,15 +92,15 @@ describe("monthlyChange", () => {
 
 describe("periodLabel", () => {
   it.each([
-    ["2026-09-01", "M", "Sep 2026"],
+    ["2026-09-01", "M", "Sept 2026"],
     ["2026-01-01", "Q", "Q1 2026"],
     ["2026-04-01", "Q", "Q2 2026"],
     ["2026-07-01", "Q", "Q3 2026"],
     ["2026-10-01", "Q", "Q4 2026"],
     ["2025-01-01", "A", "2025"],
-    ["2026-10-29", "D", "2026-10-29"],
-    ["2026-10-24", "W", "2026-10-24"],
-    ["2026-01-01", "SA", "2026-01-01"],
+    ["2026-10-29", "D", "29 Oct 2026"],
+    ["2026-10-24", "W", "24 Oct 2026"],
+    ["2026-01-01", "SA", "1 Jan 2026"],
   ])("labels %s at frequency %s as %s", (date, frequency, label) => {
     expect(periodLabel(date, frequency)).toBe(label);
   });
@@ -111,7 +111,7 @@ describe("toIndicator", () => {
   const row = toIndicator(level, points({ "2026-07-01": 4.1, "2026-08-01": 4.3, "2026-09-01": 4.2 }));
 
   it("reads the latest and prior values and names the period", () => {
-    expect(row).toMatchObject({ id: "UNRATE", label: "Unemployment", latest: 4.2, prior: 4.3, period: "Sep 2026" });
+    expect(row).toMatchObject({ id: "UNRATE", label: "Unemployment", latest: 4.2, prior: 4.3, period: "Sept 2026" });
   });
 
   it("carries how to show the numbers", () => {

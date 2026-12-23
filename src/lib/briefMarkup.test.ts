@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { labelCells, linkSymbols } from "./briefMarkup";
+import { labelCells, linkSymbols, readDates } from "./briefMarkup";
 
 type Node = Parameters<ReturnType<ReturnType<typeof linkSymbols>>>[0];
 const text = (value: string): Node => ({ type: "text", value });
@@ -15,6 +15,23 @@ const linked = (symbols: string[], ...children: Node[]) => {
   linkSymbols(symbols)()(root);
   return shown(root);
 };
+
+describe("readDates", () => {
+  const read = (...children: Node[]) => {
+    const root = element("p", ...children);
+    readDates()(root);
+    return shown(root);
+  };
+
+  it("writes dates as the app does", () => {
+    expect(read(text("Changes since 2026-11-20"), element("strong", text("2026-01-05: up")))).toBe("Changes since 20 Nov 20265 Jan 2026: up");
+  });
+
+  it("leaves code, sources and other numbers as they are", () => {
+    const source: Node = { type: "element", tagName: "a", properties: { href: "https://sec.gov" }, children: [text("8-K of 2026-11-20")] };
+    expect(read(source, element("code", text("2026-11-20.md")), text(" 0001-26-000050, 2026-13-40"))).toBe("[8-K of 2026-11-20](https://sec.gov)2026-11-20.md 0001-26-000050, 2026-13-40");
+  });
+});
 
 describe("linkSymbols", () => {
   it("links a symbol wherever it stands as a word of its own", () => {

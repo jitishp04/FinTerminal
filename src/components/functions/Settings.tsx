@@ -51,7 +51,7 @@ function Choices({ legend, children }: { legend: string; children: ReactNode }) 
   return (
     <fieldset>
       <legend className="mb-2 font-semibold">{legend}</legend>
-      <div className="grid grid-cols-2 gap-x-4 gap-y-3 @xl:grid-cols-[repeat(auto-fill,12rem)]">{children}</div>
+      <div className="grid grid-cols-2 gap-x-4 gap-y-3 @xl:grid-cols-[repeat(auto-fill,12rem)] @4xl:grid-cols-[repeat(auto-fill,17rem)]">{children}</div>
     </fieldset>
   );
 }

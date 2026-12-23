@@ -25,7 +25,6 @@
   --link: #efeeea;
   --violet: #b58cf5;
   --orange: #f0913a;
-  --yellow: #e5c04b;
   --blue: #74a9ff;
 }
 
@@ -47,7 +46,6 @@
   --link: #161614;
   --violet: #7a3fd1;
   --orange: #c2570c;
-  --yellow: #a07400;
   --blue: #1f5fd0;
 }
 
@@ -77,9 +75,6 @@
   --color-up: var(--up);
   --color-down: var(--down);
   --color-link: var(--link);
-  --color-violet: var(--violet);
-  --color-orange: var(--orange);
-  --color-blue: var(--blue);
   /* Small print you can read. What sets it apart is its colour. */
   --text-xs: 0.8125rem;
   --text-xs--line-height: 1.4;

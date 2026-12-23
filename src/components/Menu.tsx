@@ -3,6 +3,7 @@ import { HELP, MENU, type Page, SETTINGS } from "@/lib/pages";
 import { PageLink } from "./PageLink";
 
 const ICONS: Record<string, ReactNode> = {
+  home: <path d="M2.5 8.3 9 2.8l6.5 5.5M4.3 7v8h9.4V7M7.3 15v-4h3.4v4" />,
   portfolio: (
     <>
       <path d="M9 2.5A6.5 6.5 0 1 0 15.5 9H9z" />
@@ -28,7 +29,7 @@ export function Menu({ current, narrow }: { current?: Page; narrow: boolean }) {
       <p className={`hidden pt-1 pb-3 font-semibold md:block ${narrow ? "" : "px-2"}`}>FinTerminal</p>
       <ul className="flex md:flex-col md:gap-0.5">
         {MENU.map((page) => (
-          <li key={page.slug} className="min-w-0 flex-1">
+          <li key={page.slug} className="min-w-0 flex-auto">
             <PageLink
               href={`/${page.slug}`}
               aria-current={page === current ? "page" : undefined}

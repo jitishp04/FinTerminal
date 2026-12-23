@@ -19,6 +19,9 @@ export interface Page {
   tabs: Tab[];
 }
 
+/** Your portfolio and what needs you. It has an address besides "/", which some layouts give to something else. */
+export const HOME: Page = { slug: "home", title: "Home", tabs: [{ slug: "", title: "Home", fn: "HOME" }] };
+
 const PORTFOLIO: Page = {
   slug: "portfolio",
   title: "Portfolio",
@@ -36,6 +39,7 @@ export const PORTFOLIO_TABS = PORTFOLIO.tabs;
 
 /** The pages in the menu, in its order. */
 export const MENU: Page[] = [
+  HOME,
   PORTFOLIO,
   { slug: "watchlist", title: "Watchlist", tabs: [{ slug: "", title: "Watchlist", fn: "W" }] },
   {
@@ -96,7 +100,7 @@ export const SETTINGS: Page = { slug: "settings", title: "Settings", tabs: [{ sl
 export const PAGES = [...MENU, SETTINGS, HELP];
 
 /** What "/" opens. */
-const FRONT: Command = { fn: "PORT", args: [] };
+const FRONT: Command = { fn: "HOME", args: [] };
 
 /** Where the economy page's charts of one FRED series are: /economy/series/UNRATE. */
 const SERIES = "series";

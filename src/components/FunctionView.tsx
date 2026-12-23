@@ -63,6 +63,10 @@ const Watchlist =dynamic(() => import("./functions/Watchlist").then((m) => m.Wat
   ssr: false,
   loading: () => <p className="text-muted">Loading watchlist…</p>,
 });
+const Home = dynamic(() => import("./functions/Home").then((m) => m.Home), {
+  ssr: false,
+  loading: () => <p className="text-muted">Loading…</p>,
+});
 const Portfolio = dynamic(() => import("./functions/Portfolio").then((m) => m.Portfolio), {
   ssr: false,
   loading: () => <p className="text-muted">Loading your portfolio…</p>,
@@ -120,6 +124,7 @@ export function FunctionView({ command, onOpen }: { command: Command; onOpen: (c
   }
   if (command.fn === "CURV") return <YieldCurve />;
   if (command.fn === "W") return <Watchlist onOpen={onOpen} />;
+  if (command.fn === "HOME") return <Home onOpen={onOpen} />;
   if (command.fn === "PORT") return <Portfolio view={command.args[0]} onOpen={onOpen} />;
   if (command.fn === "BRIEF") return <Brief onOpen={onOpen} />;
   if (command.fn === "SECT") return <SectorHeatmap onOpen={onOpen} />;

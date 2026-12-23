@@ -11,6 +11,7 @@ import { CommandLink } from "../PageLink";
 import { Move, toneOf } from "./Move";
 import { PortfolioExposure } from "./PortfolioExposure";
 import { ImportButton, type PickedFile, PortfolioImport } from "./PortfolioImport";
+import { NotInTotal } from "./NotInTotal";
 import { BUTTON, FIELD, formatShares, holdingLabel } from "./portfolioLook";
 import { PortfolioMoney } from "./PortfolioMoney";
 import { PortfolioReturn } from "./PortfolioReturn";
@@ -49,7 +50,6 @@ function PortfolioPanel({ view, portfolio, save, onOpen }: PanelProps & { view?:
   const [typedRules, setTypedRules] = useState<TypedRules | null>(null);
   const [money, setMoney] = useState("");
   const { valued, loading, error, hasData } = useValued(portfolio);
-  const leftOut = [...valued.holdings.map(({ symbol, missing }) => ({ name: symbol, missing })), ...valued.cash.map(({ currency, missing }) => ({ name: `${currency} cash`, missing }))].filter(({ missing }) => missing);
   const empty = valued.holdings.length === 0 && valued.cash.length === 0;
   const names = new Map(valued.holdings.map(({ symbol, quote, own }) => [symbol, holdingLabel(symbol, quote?.name ?? own?.name)]));
   const label = (symbol: string) => names.get(symbol) ?? symbol;
@@ -84,11 +84,7 @@ function PortfolioPanel({ view, portfolio, save, onOpen }: PanelProps & { view?:
       {!loading && valued.gain && <GainParts {...valued.gain} />}
 
       <QuotesError error={error} hasData={hasData} />
-      {!loading && leftOut.length > 0 && (
-        <p role="status" className="text-warn">
-          Not in the total: {leftOut.map(({ name, missing }) => `${name} (${missing})`).join(", ")}.
-        </p>
-      )}
+      {!loading && <NotInTotal valued={valued} />}
       {save.error && (
         <p role="alert" className="text-down">
           Couldn&apos;t save: {save.error.message}

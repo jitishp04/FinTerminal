@@ -19,9 +19,6 @@ export function Brief({ onOpen }: { onOpen: (command: Command) => void }) {
     queryFn: () => fetchApi<BriefDay>(picked ? `/api/brief?date=${picked}` : "/api/brief"),
     placeholderData: keepPreviousData,
   });
-  const symbols = data?.symbols;
-  const components = useMemo(() => markdownComponents(new Set(symbols), onOpen), [symbols, onOpen]);
-
   if (!data) {
     return error ? (
       <p role="alert" className="text-down">
@@ -74,11 +71,19 @@ export function Brief({ onOpen }: { onOpen: (command: Command) => void }) {
         )}
       </div>
       <article className="min-w-0">
-        <Markdown remarkPlugins={[remarkGfm]} components={components}>
-          {data.text}
-        </Markdown>
+        <BriefText text={data.text} symbols={data.symbols} onOpen={onOpen} />
       </article>
     </div>
+  );
+}
+
+/** A brief, or part of one. `symbols` are those in its table. */
+export function BriefText({ text, symbols, onOpen }: { text: string; symbols?: string[]; onOpen: (command: Command) => void }) {
+  const components = useMemo(() => markdownComponents(new Set(symbols), onOpen), [symbols, onOpen]);
+  return (
+    <Markdown remarkPlugins={[remarkGfm]} components={components}>
+      {text}
+    </Markdown>
   );
 }
 

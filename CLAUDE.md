@@ -34,6 +34,7 @@ src/components/Shell.tsx         the menu, search, a page's heading and tabs, an
 src/lib/pages.ts                 the menu, each page's tabs, and an address for every command ("KO DCA" is /stock/KO/buy-zone) and back
 src/lib/stockTabs.ts             which tabs a symbol's page has, by what it is and where it trades (pure). components/StockHeading.tsx is the top of that page on every tab, and functions/StockOverview.tsx its first tab: the chart, "In short", what you own, news and what it does, each part failing on its own
 src/lib/stockList.ts             the list of your stocks beside a stock's page (components/StockList.tsx): what you own or watch, its order, and the tab the next stock opens on (pure). /api/lines gives its small lines
+src/lib/home.ts                  what Home picks out (functions/Home.tsx): its markets, today's largest moves, the coming reports, the start of a brief that's recent, and when your own return is long enough to draw (pure). Until then HomeChart.tsx draws risk.ts's `recentReturns`: today's holdings over three months
 src/lib/looks.ts                 the four looks, saved in the browser and set before the first paint. Their values are in globals.css, named by job (`accent`, `selected`, `warn`, `up`): never write a colour in a component
 src/lib/layouts.ts               the layouts (Pages, List and detail, Desk), saved in the browser. components/settings.ts marks the look and the layout in use on <html>, and everything reads them there
 src/app/api/*/route.ts           server routes; the only place that calls data providers
@@ -77,7 +78,7 @@ demo/                            the README's demo video in Remotion (copy in fe
 | Macro series, Treasury yield curve | FRED | `FRED_API_KEY` |
 
 ## Function codes
-`<SYM> GP` chart · `<SYM> DES` description · `<SYM> FA` financials · `<SYM> CF` filings · `<SYM> INS` insiders · `<SYM> DCA` DCA optimizer · `<SYM> DCF` DCF valuation · `<SYM> THS` thesis check · `<SYM> OMON` options chain · `W` watchlist · `PORT` portfolio · `BRIEF` daily brief · `WEI` world indices · `SECT` sectors · `ROT` sector rotation · `VAL` index valuation · `MOST` movers · `EQS` stock screener · `N` / `<SYM> N` news · `FX` currencies · `CRYPTO` crypto · `CMDTY` commodities · `ECO [FRED_ID]` macro · `CURV` yield curve · `SET` settings · `HELP`
+`<SYM> GP` chart · `<SYM> DES` description · `<SYM> FA` financials · `<SYM> CF` filings · `<SYM> INS` insiders · `<SYM> DCA` DCA optimizer · `<SYM> DCF` DCF valuation · `<SYM> THS` thesis check · `<SYM> OMON` options chain · `HOME` home · `W` watchlist · `PORT` portfolio · `BRIEF` daily brief · `WEI` world indices · `SECT` sectors · `ROT` sector rotation · `VAL` index valuation · `MOST` movers · `EQS` stock screener · `N` / `<SYM> N` news · `FX` currencies · `CRYPTO` crypto · `CMDTY` commodities · `ECO [FRED_ID]` macro · `CURV` yield curve · `SET` settings · `HELP`
 
 ## Commands
 - `npm run setup`: for a fresh clone. Plain Node, so it runs before `npm ci`: installs if needed, asks for `SEC_USER_AGENT`, `FRED_API_KEY` and `FINNHUB_API_KEY` and checks each with one request, writes `.env.local` (never printing a key), builds, and starts at the first free port from 3000. `node scripts/setup.mjs --no-start` stops after the build

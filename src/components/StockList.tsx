@@ -1,24 +1,19 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
 import { type KeyboardEvent, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { Command } from "@/lib/commands";
-import { fetchApi } from "@/lib/fetchApi";
 import { formatFraction, formatPercent, formatPrice } from "@/lib/format";
-import { sparkPoints } from "@/lib/macro";
 import { commandAt, placeOf, STOCK, type Tab } from "@/lib/pages";
 import type { Portfolio } from "@/lib/portfolio";
 import { type ListId, listStore, parseChoice, pickList, type Sort, sortStocks, type StockRow, tabFor } from "@/lib/stockList";
 import { toneOf } from "./functions/Move";
 import { QuotesError, useQuotes } from "./functions/quotes";
 import { SourceError } from "./functions/SourceError";
+import { SmallLine, useLines } from "./functions/SmallLine";
 import { Toggle } from "./functions/Toggle";
 import { usePortfolio, useValued } from "./functions/usePortfolio";
 import { useWatchlist } from "./functions/useWatchlist";
 import { CommandLink, PageLink } from "./PageLink";
-
-const HOUR = 60 * 60_000;
-const LINE = { width: 40, height: 20 };
 
 /** The list's id, for the button that opens it where there's no room for it. */
 export const STOCK_LIST = "your-stocks";
@@ -151,12 +146,7 @@ interface RowsProps extends SharedProps {
 }
 
 function Rows({ rows, drawn, loading, error, hasData, current, sort, onOpen, onPick }: RowsProps) {
-  const lines = useQuery({
-    queryKey: ["lines", drawn],
-    queryFn: async () => (await fetchApi<{ lines: Record<string, number[]> }>(`/api/lines?symbols=${drawn.map(encodeURIComponent).join(",")}`)).lines,
-    enabled: drawn.length > 0,
-    staleTime: HOUR,
-  });
+  const lines = useLines(drawn);
   // Prices keep moving. While you're in the list it keeps its order, so the next one down is the one you see there.
   const [held, setHeld] = useState<string[]>();
   const sorted = sortStocks(rows, sort, held);
@@ -214,7 +204,6 @@ function Rows({ rows, drawn, loading, error, hasData, current, sort, onOpen, onP
       >
         {sorted.map((row, i) => {
           const selected = i === onScreen;
-          const line = lines.data?.[row.symbol] ?? [];
           return (
             <li key={row.symbol} className="border-b border-border">
               <CommandLink
@@ -233,9 +222,7 @@ function Rows({ rows, drawn, loading, error, hasData, current, sort, onOpen, onP
                   <span className={`block truncate font-semibold ${selected ? "text-on-selected" : ""}`}>{row.name}</span>
                   <span className="block truncate text-xs text-muted">{[row.symbol, row.weight !== undefined && formatFraction(row.weight)].filter(Boolean).join(" · ")}</span>
                 </span>
-                <svg aria-hidden width={LINE.width} height={LINE.height} className="overflow-visible text-muted">
-                  {line.length > 1 && <polyline points={sparkPoints(line, LINE.width, LINE.height)} fill="none" stroke="currentColor" strokeWidth="1.25" strokeLinejoin="round" />}
-                </svg>
+                <SmallLine closes={lines[row.symbol]} />
                 <span className="text-right whitespace-nowrap">
                   <span className="block">{row.price === undefined ? (loading ? "…" : "—") : formatPrice(row.price)}</span>
                   <span className={`block text-xs ${toneOf(Math.round(100 * (row.move ?? 0)))}`}>{row.move === undefined ? "\u00a0" : formatPercent(row.move)}</span>

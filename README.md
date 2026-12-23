@@ -2,7 +2,7 @@
 
 A market terminal for your own portfolio that runs on your own PC, built only on free data sources, and an MCP server that lets Claude use it.
 
-https://github.com/user-attachments/assets/ecdd9a44-452f-4aa7-a6f5-3d40d39833e3
+https://github.com/user-attachments/assets/e0b086b5-fda7-4c3c-8b73-f1fd039c808b
 
 **The terminal:** your portfolio, a page for every stock, the markets and the US economy, from one menu and one search. Charts, a thesis check, a DCA optimizer, DCF valuation, SEC filings, options, screens and live prices, in three layouts, dark or light. [Using it](#using-it).
 

@@ -3,6 +3,7 @@
 import { type Command, tickerCommand } from "@/lib/commands";
 import { formatDay, formatFraction, formatInteger } from "@/lib/format";
 import { currencyOfRate, type ValuedPortfolio } from "@/lib/portfolio";
+import { shortName } from "@/lib/shortName";
 import { type Fall, heldIn, MARKET_FALL, type Risk, riskOf } from "@/lib/risk";
 import { StockName } from "./StockName";
 import { NAME, Table } from "./Table";
@@ -48,7 +49,7 @@ export function PortfolioRisk({ valued, base, label, names, onOpen }: RiskProps)
   const name = (symbol: string) => (isCash(symbol) ? `${currencyOfRate(symbol, base)} cash` : label(symbol));
   const risk = riskOf(held, cash, data);
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex flex-col gap-4">
       {data.failed.length > 0 && (
         <p role="status" className="text-warn">
           Yahoo didn&apos;t answer for {data.failed.map(name).join(", ")}, so {data.failed.length === 1 ? "it isn't" : "they aren't"} counted here.
@@ -76,6 +77,9 @@ function Figures({ risk, failed, total, base, name, isCash, names, onOpen }: Fig
   const { covered, leftOut, from, to, volatility, worst, market, marketFall, holdings, pairs } = risk;
   const young = leftOut.filter(({ symbol }) => !failed.includes(symbol));
   // Two digits, as the estimate is no better than that.
+  const called = (symbol: string) => (isCash(symbol) ? name(symbol) : shortName(names.get(symbol) ?? name(symbol)));
+  // By symbol where the names say the same, as two classes of one company's shares do.
+  const pairName = ({ a, b }: Risk["pairs"][number]) => (called(a) === called(b) ? `${name(a)} and ${name(b)}` : `${called(a)} and ${called(b)}`);
   const lost = Number(Math.abs(marketFall * covered * total).toPrecision(2));
   return (
     <>
@@ -91,49 +95,53 @@ function Figures({ risk, failed, total, base, name, isCash, names, onOpen }: Fig
           The figures are about the other {formatFraction(covered)} of the portfolio.
         </p>
       )}
-      <div className="grid gap-x-6 gap-y-3 @3xl:grid-cols-2">
-        <Table
-          label="Each holding's risk"
-          rows={holdings}
-          id={({ symbol }) => symbol}
-          open={({ symbol }) => (isCash(symbol) ? undefined : () => onOpen(tickerCommand(symbol)))}
-          columns={[
-            {
-              id: "name",
-              title: "Holding",
-              left: true,
-              className: NAME,
-              value: ({ symbol }) => names.get(symbol) ?? name(symbol),
-              cell: ({ symbol }) => (isCash(symbol) ? name(symbol) : <StockName symbol={symbol} name={names.get(symbol)} onOpen={onOpen} />),
-            },
-            { id: "weight", title: "Share", value: ({ weight }) => weight, cell: ({ weight }) => formatFraction(weight) },
-            { id: "swing", title: "Yearly swing", value: ({ volatility: swing }) => swing, cell: ({ volatility: swing }) => `±${rough(swing)}` },
-            {
-              id: "market",
-              title: `If S&P -${rough(MARKET_FALL)}`,
-              about: "By how much it has moved for each 1% the S&P 500 did",
-              value: ({ beta }) => -beta,
-              cell: ({ beta, weeks }) => <span title={`Has moved ${beta.toFixed(2)}% for each 1% the S&P 500 did, over ${weeks} weeks`}>{rough(-MARKET_FALL * beta)}</span>,
-            },
-          ]}
-        />
-        {pairs.length > 0 && (
+      <div className="grid gap-x-10 gap-y-5 @4xl:grid-cols-[3fr_2fr] *:@container *:min-w-0">
+        <div>
           <Table
-            label="Holdings that move alike"
-            rows={pairs.slice(0, PAIRS)}
-            id={({ a, b }) => `${a} ${b}`}
+            label="Each holding's risk"
+            rows={holdings}
+            id={({ symbol }) => symbol}
+            open={({ symbol }) => (isCash(symbol) ? undefined : () => onOpen(tickerCommand(symbol)))}
             columns={[
               {
-                id: "pair",
-                title: pairs.length > PAIRS ? `The ${PAIRS} most alike` : "Most alike first",
+                id: "name",
+                title: "Holding",
                 left: true,
-                className: `${NAME} truncate`,
-                value: ({ a, b }) => `${name(a)} and ${name(b)}`,
-                cell: ({ a, b }) => `${name(a)} and ${name(b)}`,
+                className: NAME,
+                value: ({ symbol }) => names.get(symbol) ?? name(symbol),
+                cell: ({ symbol }) => (isCash(symbol) ? name(symbol) : <StockName symbol={symbol} name={names.get(symbol)} onOpen={onOpen} />),
               },
-              { id: "together", title: "Move together", value: ({ correlation }) => correlation, cell: ({ correlation }) => correlation.toFixed(2) },
+              { id: "weight", title: "Share", value: ({ weight }) => weight, cell: ({ weight }) => formatFraction(weight) },
+              { id: "swing", title: "Yearly swing", value: ({ volatility: swing }) => swing, cell: ({ volatility: swing }) => `±${rough(swing)}` },
+              {
+                id: "market",
+                title: `If S&P -${rough(MARKET_FALL)}`,
+                about: "By how much it has moved for each 1% the S&P 500 did",
+                value: ({ beta }) => -beta,
+                cell: ({ beta, weeks }) => <span title={`Has moved ${beta.toFixed(2)}% for each 1% the S&P 500 did, over ${weeks} weeks`}>{rough(-MARKET_FALL * beta)}</span>,
+              },
             ]}
           />
+        </div>
+        {pairs.length > 0 && (
+          <div>
+            <Table
+              label="Holdings that move alike"
+              rows={pairs.slice(0, PAIRS)}
+              id={({ a, b }) => `${a} ${b}`}
+              columns={[
+                {
+                  id: "pair",
+                  title: pairs.length > PAIRS ? `The ${PAIRS} most alike` : "Most alike first",
+                  left: true,
+                  className: `${NAME} truncate`,
+                  value: pairName,
+                  cell: (pair) => <span title={`${name(pair.a)} and ${name(pair.b)}`}>{pairName(pair)}</span>,
+                },
+                { id: "together", title: "Move together", value: ({ correlation }) => correlation, cell: ({ correlation }) => correlation.toFixed(2) },
+              ]}
+            />
+          </div>
         )}
       </div>
       <div className="flex flex-col gap-1 text-xs text-muted">

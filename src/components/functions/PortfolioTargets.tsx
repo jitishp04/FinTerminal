@@ -49,7 +49,7 @@ export function PortfolioTargets({ portfolio, valued, label, names, typed, onTyp
         if (put.ok) onSave(put.portfolio);
         else setInvalid(put.error);
       }}
-      className="flex flex-col gap-3"
+      className="flex flex-col gap-4"
     >
       <Summary holdings={holdings} sectors={loading ? [] : sectors} currencies={currencies} label={label} set={sum > 0 || holdings.some(({ target }) => target !== undefined) || [...sectors, ...currencies].some(({ limit }) => limit !== undefined)} />
       {error && (
@@ -87,32 +87,34 @@ export function PortfolioTargets({ portfolio, valued, label, names, typed, onTyp
           {invalid}
         </p>
       )}
-      <div className="grid gap-x-6 gap-y-3 @4xl:grid-cols-2">
-        <Table
-          label="Holdings"
-          rows={holdings}
-          id={({ symbol }) => symbol}
-          columns={[
-            { id: "name", title: "Holding", left: true, className: NAME, value: ({ symbol }) => names.get(symbol) ?? symbol, cell: ({ symbol }) => <StockName symbol={symbol} name={names.get(symbol)} onOpen={onOpen} /> },
-            { id: "now", title: "Now", value: ({ weight }) => weight, cell: ({ weight }) => (weight === undefined ? "no price" : formatFraction(weight)) },
-            {
-              id: "target",
-              title: "Target %",
-              // By what's saved, so that the rows don't move while you type.
-              value: ({ target }) => target,
-              cell: ({ symbol }) => <Percent name={`Target for ${label(symbol)}`} value={boxes.holdings[symbol] ?? ""} onChange={(text) => type({ holdings: { ...boxes.holdings, [symbol]: text } })} />,
-            },
-            { id: "gap", title: "Gap", value: ({ gap }) => gap, cell: ({ gap }) => (gap === undefined ? NONE : points(gap)) },
-            { id: "amount", title: `Gap, ${base}`, value: ({ amount }) => amount, cell: ({ amount }) => (amount === undefined ? NONE : formatChange(Math.round(amount), 0)) },
-            {
-              id: "mark",
-              title: "Mark",
-              untitled: true,
-              cell: ({ mark, target, weight }) => <span className={mark ? "text-warn" : "text-muted"}>{mark === "above" ? "Above" : mark === "below" ? "Below" : target !== undefined && weight !== undefined ? "On target" : ""}</span>,
-            },
-          ]}
-        />
-        <div className="flex flex-col gap-3">
+      <div className="grid gap-x-10 gap-y-5 @4xl:grid-cols-[3fr_2fr] *:@container *:min-w-0">
+        <div>
+          <Table
+            label="Holdings"
+            rows={holdings}
+            id={({ symbol }) => symbol}
+            columns={[
+              { id: "name", title: "Holding", left: true, className: NAME, value: ({ symbol }) => names.get(symbol) ?? symbol, cell: ({ symbol }) => <StockName symbol={symbol} name={names.get(symbol)} onOpen={onOpen} /> },
+              { id: "now", title: "Now", value: ({ weight }) => weight, cell: ({ weight }) => (weight === undefined ? "no price" : formatFraction(weight)) },
+              {
+                id: "target",
+                title: "Target %",
+                // By what's saved, so that the rows don't move while you type.
+                value: ({ target }) => target,
+                cell: ({ symbol }) => <Percent name={`Target for ${label(symbol)}`} value={boxes.holdings[symbol] ?? ""} onChange={(text) => type({ holdings: { ...boxes.holdings, [symbol]: text } })} />,
+              },
+              { id: "gap", title: "Gap", value: ({ gap }) => gap, cell: ({ gap }) => (gap === undefined ? NONE : points(gap)) },
+              { id: "amount", title: `Gap, ${base}`, show: "hidden @md:table-cell", value: ({ amount }) => amount, cell: ({ amount }) => (amount === undefined ? NONE : formatChange(Math.round(amount), 0)) },
+              {
+                id: "mark",
+                title: "Mark",
+                untitled: true,
+                cell: ({ mark, target, weight }) => <span className={mark ? "text-warn" : "text-muted"}>{mark === "above" ? "Above" : mark === "below" ? "Below" : target !== undefined && weight !== undefined ? "On target" : ""}</span>,
+              },
+            ]}
+          />
+        </div>
+        <div className="flex flex-col gap-5">
           {loading ? (
             <p role="status" className="text-muted">
               Loading sectors…
@@ -167,7 +169,7 @@ function Limits({ title, rows, base, boxes, onType }: { title: string; rows: Lim
         { id: "now", title: "Now", value: ({ weight }) => weight, cell: ({ weight }) => formatFraction(weight) },
         { id: "limit", title: "Limit %", value: ({ limit }) => limit, cell: ({ name }) => <Percent name={`Limit for ${name}`} value={boxes[name] ?? ""} onChange={(text) => onType({ ...boxes, [name]: text })} /> },
         { id: "over", title: "Over by", value: ({ over }) => over, cell: ({ over }) => (over === undefined ? NONE : points(over)) },
-        { id: "amount", title: `Over, ${base}`, value: ({ amount }) => amount, cell: ({ amount }) => (amount === undefined ? NONE : formatChange(Math.round(amount), 0)) },
+        { id: "amount", title: `Over, ${base}`, show: "hidden @md:table-cell", value: ({ amount }) => amount, cell: ({ amount }) => (amount === undefined ? NONE : formatChange(Math.round(amount), 0)) },
         {
           id: "mark",
           title: "Mark",

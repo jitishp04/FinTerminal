@@ -42,10 +42,10 @@ export function PortfolioMoney({ portfolio, valued, label, names, typed, onType,
   const unpriced = aimed.filter(({ value }) => value === undefined);
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex flex-col gap-4">
       <label className="flex items-center gap-2">
-        Amount to put in, {base}
-        <input value={typed} onChange={(e) => onType(e.target.value)} placeholder="5000" inputMode="decimal" autoComplete="off" className={`${FIELD} w-28`} />
+        <span className="text-muted">Amount to put in, {base}</span>
+        <input value={typed} onChange={(e) => onType(e.target.value)} placeholder="5000" inputMode="decimal" autoComplete="off" className={`${FIELD} w-28 text-right`} />
       </label>
       {amount && !amount.ok && (
         <p role="alert" className="text-down">
@@ -80,7 +80,7 @@ export function PortfolioMoney({ portfolio, valued, label, names, typed, onType,
               id: "name",
               title: "Holding",
               left: true,
-              className: "max-w-32 @2xl:max-w-56",
+              className: "max-w-32 @2xl:max-w-64",
               value: ({ symbol = "" }) => names.get(symbol) ?? symbol,
               cell: ({ symbol }) => (symbol ? <StockName symbol={symbol} name={names.get(symbol)} onOpen={onOpen} /> : "Left as cash"),
             },
@@ -98,22 +98,22 @@ export function PortfolioMoney({ portfolio, valued, label, names, typed, onType,
               id: "why",
               title: "Why",
               left: true,
-              className: "text-xs whitespace-normal text-muted",
+              className: "whitespace-normal text-muted",
               cell: (line) => (isLine(line) ? reason(line, base) : `of ${formatInteger(amount.value)}`),
             },
           ]}
         />
       )}
-      <div className="flex flex-col gap-1 text-xs text-muted">
-        <p>How it&apos;s split, by your own rules:</p>
-        <ol className="list-decimal pl-5">
+      <div className="flex max-w-[80ch] flex-col gap-2">
+        <h2 className="font-semibold">How it&apos;s split, by your own rules</h2>
+        <ol className="flex list-decimal flex-col gap-1 pl-5 marker:text-muted">
           <li>Only holdings below their target get money. The gap is counted with the new money in the total.</li>
           <li>Each one&apos;s share is its gap times its DCA zone this month: 2X counts double, and a trim zone gets nothing. One DCA can&apos;t grade counts as 1X.</li>
           <li>No holding goes past its target, and no sector or currency past its limit. One that&apos;s over already only gets what brings its share down.</li>
           <li>What&apos;s left stays as cash.</li>
         </ol>
-        {unpriced.length > 0 && <p>Without a price, so not in the split: {unpriced.map(({ symbol }) => label(symbol)).join(", ")}.</p>}
-        <p>It&apos;s the result of your rules, not advice, and FinTerminal places no order. Fees aren&apos;t counted.</p>
+        {unpriced.length > 0 && <p className="text-muted">Without a price, so not in the split: {unpriced.map(({ symbol }) => label(symbol)).join(", ")}.</p>}
+        <p className="text-xs text-muted">It&apos;s the result of your rules, not advice, and FinTerminal places no order. Fees aren&apos;t counted.</p>
       </div>
     </div>
   );

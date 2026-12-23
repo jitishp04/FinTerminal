@@ -7,8 +7,8 @@ import { formatChange, formatPrice } from "@/lib/format";
 import { MACRO_REFRESH } from "@/lib/macro";
 import type { YieldCurve as Curve } from "@/lib/types";
 import { MacroError } from "./MacroError";
-import { QUOTE_TABLE } from "./quotes";
 import { Redrawn } from "./Redrawn";
+import { Table } from "./Table";
 import { YieldCurveChart } from "./YieldCurveChart";
 
 const percent = (value: number) => formatPrice(value, 2);
@@ -53,40 +53,20 @@ export function YieldCurve() {
               <YieldCurveChart curve={curve.data} />
             </Redrawn>
           </div>
-          <div className="shrink-0 @md:w-60 @2xl:w-80">
-            {/* Tighter rows, so that all eleven fit a quarter of the screen beside the chart. */}
-            <table className={`${QUOTE_TABLE} [&_td]:py-0! [&_th]:py-0!`}>
-              <thead className="text-xs text-muted">
-                <tr className="border-b border-border">
-                  <th scope="col" className="text-left">
-                    Tenor
-                  </th>
-                  <th scope="col">Latest</th>
-                  <th scope="col" className="hidden @2xl:table-cell">
-                    1M ago
-                  </th>
-                  <th scope="col" className="hidden @2xl:table-cell">
-                    1Y ago
-                  </th>
-                  <th scope="col">1M bp</th>
-                  <th scope="col">1Y bp</th>
-                </tr>
-              </thead>
-              <tbody>
-                {points.map(({ tenor, latest, monthAgo, yearAgo, inverted: down }) => (
-                  <tr key={tenor}>
-                    <th scope="row" className="text-left font-semibold!">
-                      {tenor}
-                    </th>
-                    <td className={down ? "text-down" : undefined}>{percent(latest)}</td>
-                    <td className="hidden text-muted @2xl:table-cell">{percent(monthAgo)}</td>
-                    <td className="hidden text-muted @2xl:table-cell">{percent(yearAgo)}</td>
-                    <td>{bp(latest, monthAgo)}</td>
-                    <td>{bp(latest, yearAgo)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+          <div className="shrink-0 @md:w-64 @2xl:w-96">
+            <Table
+              label="Yields"
+              rows={points}
+              id={({ tenor }) => tenor}
+              columns={[
+                { id: "tenor", title: "Tenor", left: true, cell: ({ tenor }) => <span className="font-semibold">{tenor}</span> },
+                { id: "latest", title: "Latest", value: ({ latest }) => latest, cell: ({ latest, inverted: down }) => <span className={down ? "text-down" : ""}>{percent(latest)}</span> },
+                { id: "month", title: "1M ago", show: "hidden @2xl:table-cell", className: "text-muted", value: ({ monthAgo }) => monthAgo, cell: ({ monthAgo }) => percent(monthAgo) },
+                { id: "year", title: "1Y ago", show: "hidden @2xl:table-cell", className: "text-muted", value: ({ yearAgo }) => yearAgo, cell: ({ yearAgo }) => percent(yearAgo) },
+                { id: "month-change", title: "1M bp", about: "Change in a month, in hundredths of a point", value: ({ latest, monthAgo }) => latest - monthAgo, cell: ({ latest, monthAgo }) => bp(latest, monthAgo) },
+                { id: "year-change", title: "1Y bp", about: "Change in a year, in hundredths of a point", value: ({ latest, yearAgo }) => latest - yearAgo, cell: ({ latest, yearAgo }) => bp(latest, yearAgo) },
+              ]}
+            />
           </div>
         </div>
         <p className="text-xs text-muted">

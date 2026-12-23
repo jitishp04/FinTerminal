@@ -4,11 +4,15 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import Markdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
+import { labelCells, linkSymbols } from "@/lib/briefMarkup";
 import type { BriefDay } from "@/lib/briefStore";
 import { localDate } from "@/lib/changes";
 import type { Command } from "@/lib/commands";
 import { fetchApi } from "@/lib/fetchApi";
+import { commandAt } from "@/lib/pages";
+import { CommandLink } from "../PageLink";
 import { OpenButtons } from "./OpenButtons";
+import { FIELD } from "./portfolioLook";
 
 /** Claude's brief of the watchlist, from npm run brief: the latest, or an earlier day picked from the list. */
 export function Brief({ onOpen }: { onOpen: (command: Command) => void }) {
@@ -47,14 +51,14 @@ export function Brief({ onOpen }: { onOpen: (command: Command) => void }) {
 
   const today = localDate(new Date());
   return (
-    <div className="flex flex-col gap-2">
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+    <div className="flex max-w-5xl flex-col gap-3">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <label className="flex items-center gap-1.5 text-muted">
           Day
           <select
             value={data.date}
             onChange={(e) => setPicked(e.target.value === data.dates[0] ? null : e.target.value)}
-            className="rounded-sm border border-border bg-panel px-1 py-0.5 text-foreground focus:border-accent focus:outline-none"
+            className={`${FIELD} text-foreground`}
           >
             {data.dates.map((date) => (
               <option key={date} value={date}>
@@ -70,18 +74,18 @@ export function Brief({ onOpen }: { onOpen: (command: Command) => void }) {
           </p>
         )}
       </div>
-      <article className="min-w-0">
+      <article className="min-w-0 leading-relaxed">
         <BriefText text={data.text} symbols={data.symbols} onOpen={onOpen} />
       </article>
     </div>
   );
 }
 
-/** A brief, or part of one. `symbols` are those in its table. */
-export function BriefText({ text, symbols, onOpen }: { text: string; symbols?: string[]; onOpen: (command: Command) => void }) {
-  const components = useMemo(() => markdownComponents(new Set(symbols), onOpen), [symbols, onOpen]);
+/** A brief, or part of one. `symbols` are those in its table, each a link to its page wherever the text has it. */
+export function BriefText({ text, symbols, onOpen }: { text: string; symbols: string[]; onOpen: (command: Command) => void }) {
+  const [components, rehypePlugins] = useMemo(() => [markdownComponents(new Set(symbols), onOpen), [linkSymbols(symbols), labelCells]], [symbols, onOpen]);
   return (
-    <Markdown remarkPlugins={[remarkGfm]} components={components}>
+    <Markdown remarkPlugins={[remarkGfm]} rehypePlugins={rehypePlugins} components={components}>
       {text}
     </Markdown>
   );
@@ -95,44 +99,64 @@ interface TreeNode {
 /** A Markdown node's text, however it's formatted, e.g. **NVDA**. */
 const textOf = (node?: TreeNode): string => node?.value ?? node?.children?.map(textOf).join("") ?? "";
 
-/** The brief's Markdown in the terminal's look, under the panel's own heading, with buttons for its trend and buy zone beside each symbol in the table. */
+/** The most a line of text runs, to be easy to read. A table takes the whole width. */
+const LINE = "max-w-[46rem]";
+
+const CELL = "@[62rem]:px-2 @[62rem]:py-(--row) @[62rem]:first:pl-0";
+
+/** The brief's Markdown as a page of text, under the page's own heading. Beside each symbol in its table are buttons for its trend and buy zone. */
 function markdownComponents(symbols: Set<string>, onOpen: (command: Command) => void): Components {
   return {
-    h1: ({ children }) => <h3 className="font-semibold">{children}</h3>,
-    h2: ({ children }) => <h4 className="mt-3 mb-1 text-xs tracking-wider text-muted uppercase">{children}</h4>,
-    h3: ({ children }) => <h5 className="mt-2 mb-1 font-semibold">{children}</h5>,
-    p: ({ children }) => <p className="my-1">{children}</p>,
-    ul: ({ children }) => <ul className="my-1 list-disc space-y-0.5 pl-4">{children}</ul>,
-    ol: ({ children }) => <ol className="my-1 list-decimal space-y-0.5 pl-5">{children}</ol>,
-    a: ({ href, children }) => (
-      <a href={href} target="_blank" rel="noreferrer" className="wrap-anywhere text-link underline hover:text-foreground">
-        {children}
-      </a>
-    ),
-    hr: () => <hr className="my-3 border-border" />,
-    // Only the figure check writes one, above a brief whose figures still don't match the day's report.
-    blockquote: ({ children }) => <blockquote className="my-2 border-l-2 border-down bg-down/10 py-1 pr-2 pl-2 text-down [&_strong]:text-down">{children}</blockquote>,
-    em: ({ children }) => <em className="text-muted">{children}</em>,
-    strong: ({ children }) => <strong className="font-semibold text-foreground">{children}</strong>,
-    // One line a row, scrolling sideways in a narrow panel, as the app's other tables do. The last column wraps: it's
-    // DCA's zone, where a symbol it can't check says why at length.
-    table: ({ children }) => (
-      <div className="my-2 overflow-x-auto">
-        <table className="w-full whitespace-nowrap [&_td]:px-1 [&_td]:py-(--row) [&_td:last-child]:min-w-40 [&_td:last-child]:whitespace-normal [&_th]:px-1 [&_th]:py-(--row) [&_th]:text-left [&_th]:font-normal">
+    h1: ({ children }) => <h2 className="mb-3 text-xl font-semibold">{children}</h2>,
+    h2: ({ children }) => <h3 className="mt-7 mb-1 text-lg font-semibold">{children}</h3>,
+    h3: ({ children }) => <h4 className="mt-4 mb-1 font-semibold">{children}</h4>,
+    // A symbol on a line of its own starts what changed for it.
+    p: ({ node, children }) => <p className={`${LINE} ${symbols.has(textOf(node).trim()) ? "mt-4 mb-1 text-base" : "my-2"}`}>{children}</p>,
+    ul: ({ children }) => <ul className={`my-1 list-disc space-y-1 pl-5 ${LINE}`}>{children}</ul>,
+    ol: ({ children }) => <ol className={`my-1 list-decimal space-y-1 pl-5 ${LINE}`}>{children}</ol>,
+    a: ({ href = "", children }) => {
+      const command = href.startsWith("/") ? commandAt(href) : null;
+      return command ? (
+        <CommandLink command={command} onOpen={onOpen} className="font-semibold text-link hover:underline focus-visible:outline focus-visible:outline-accent">
           {children}
-        </table>
+        </CommandLink>
+      ) : (
+        <a href={href} target="_blank" rel="noreferrer" className="wrap-anywhere text-link underline hover:text-foreground">
+          {children}
+        </a>
+      );
+    },
+    hr: () => <hr className="my-4 border-border" />,
+    // Only the figure check writes one, above a brief whose figures still don't match the day's report.
+    blockquote: ({ children }) => <blockquote className={`${LINE} my-2 border-l-2 border-down bg-down/10 py-1 pr-2 pl-2 text-down [&_strong]:text-down`}>{children}</blockquote>,
+    em: ({ children }) => <em className="text-xs text-muted not-italic">{children}</em>,
+    strong: ({ children }) => <strong className="font-semibold text-foreground">{children}</strong>,
+    // One line a row where there's room. Where there isn't, a row is the symbol over its figures, each with its heading.
+    // The last column wraps: it's DCA's zone, where a symbol it can't check says why at length.
+    table: ({ children }) => (
+      <div className="@container my-2">
+        <table className="block w-full @[62rem]:table @[62rem]:whitespace-nowrap [&_td:last-child]:whitespace-normal @[62rem]:[&_td:last-child]:min-w-40">{children}</table>
       </div>
     ),
-    thead: ({ children }) => <thead className="text-xs text-muted">{children}</thead>,
-    tr: ({ children }) => <tr className="border-b border-border">{children}</tr>,
-    th: ({ children }) => <th scope="col">{children}</th>,
+    thead: ({ children }) => <thead className="hidden text-xs text-muted @[62rem]:table-header-group">{children}</thead>,
+    tbody: ({ children }) => <tbody className="block border-t border-border @[62rem]:table-row-group @[62rem]:border-t-0">{children}</tbody>,
+    tr: ({ children }) => <tr className="flex flex-wrap gap-x-4 border-b border-border py-2 @[62rem]:table-row">{children}</tr>,
+    th: ({ children }) => (
+      <th scope="col" className={`${CELL} text-left font-normal`}>
+        {children}
+      </th>
+    ),
     td: ({ node, children }) => {
       const symbol = textOf(node).trim();
+      const label = node?.properties["data-label"];
       return (
-        <td>
+        <td
+          data-label={label}
+          className={`${CELL} ${label ? "before:mr-1.5 before:text-xs before:text-muted before:content-[attr(data-label)] @[62rem]:before:content-none" : "basis-full"}`}
+        >
           {symbols.has(symbol) ? (
-            <span className="flex items-center gap-1.5 whitespace-nowrap">
-              <span className="font-semibold">{symbol}</span>
+            <span className="flex items-center justify-between gap-2">
+              {children}
               <OpenButtons symbol={symbol} onOpen={onOpen} />
             </span>
           ) : (

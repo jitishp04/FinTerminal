@@ -31,11 +31,11 @@ export function NewsFeed({ symbol }: { symbol?: string }) {
   const news = useNews({ symbol, topic });
 
   return (
-    <div className="flex h-full flex-col gap-1.5">
+    <div className="@container flex max-w-3xl flex-col gap-2">
       {symbol ? (
         <QuoteLine symbol={symbol} />
       ) : (
-        <div role="group" aria-label="Topic" className="flex items-center gap-0.5 text-xs">
+        <div role="group" aria-label="Topic" className="flex items-center gap-0.5">
           {TOPICS.map(({ key, label }) => (
             <Toggle key={key} pressed={key === topic} onClick={() => setTopic(key)}>
               {label}
@@ -69,10 +69,9 @@ function Headlines({ news: { items, notes }, empty }: { news: News; empty: strin
           </p>
         )
       ) : (
-        // Keeps a usable height in a short panel, which then scrolls to it.
-        <ul className="min-h-40 flex-1 overflow-auto">
+        <ul>
           {items.map((item) => (
-            <Headline key={item.url} item={item} />
+            <Headline key={item.url} item={item} full />
           ))}
         </ul>
       )}
@@ -84,18 +83,29 @@ function Headlines({ news: { items, notes }, empty }: { news: News; empty: strin
   );
 }
 
-export function Headline({ item: { title, url, time, source, summary } }: { item: NewsItem }) {
+/** A headline and where it's from, with the start of its summary: two lines of it when `full`. */
+export function Headline({ item: { title, url, time, source, summary }, full }: { item: NewsItem; full?: boolean }) {
+  const from = (
+    <span className="shrink-0">
+      {source} · {formatUpdated(time, new Date())}
+    </span>
+  );
   return (
-    <li className="border-b border-border py-1 last:border-b-0">
-      <a href={url} target="_blank" rel="noreferrer" className="block hover:underline">
+    <li className={`border-b border-border last:border-b-0 ${full ? "py-2.5" : "py-1"}`}>
+      <a href={url} target="_blank" rel="noreferrer" className={`block hover:underline ${full ? "text-base font-medium" : ""}`}>
         {title}
       </a>
-      <p className="flex gap-2 text-xs text-muted">
-        <span className="shrink-0">
-          {source} · {formatUpdated(time, new Date())}
-        </span>
-        {summary && <span className="min-w-0 truncate">{summary}</span>}
-      </p>
+      {full ? (
+        <>
+          {summary && <p className="mt-0.5 line-clamp-2 text-muted">{summary}</p>}
+          <p className="mt-0.5 text-xs text-muted">{from}</p>
+        </>
+      ) : (
+        <p className="flex gap-2 text-xs text-muted">
+          {from}
+          {summary && <span className="min-w-0 truncate">{summary}</span>}
+        </p>
+      )}
     </li>
   );
 }

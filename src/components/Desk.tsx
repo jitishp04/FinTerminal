@@ -37,6 +37,8 @@ export function Desk() {
   const [past, setPast] = useState<Desks[]>([]);
   /** Whether what you search for next goes on a tile of its own. */
   const [adding, setAdding] = useState(false);
+  /** The desk's name while it's typed. */
+  const [typed, setTyped] = useState<string | null>(null);
   const search = useRef<SearchHandle>(null);
   const used = desk.tiles.find(({ id }) => id === desk.used);
 
@@ -73,6 +75,7 @@ export function Desk() {
   }
   function done() {
     setArranging(false);
+    setTyped(null);
     setPast([]);
   }
 
@@ -143,13 +146,15 @@ export function Desk() {
             <span className="text-muted">Name</span>
             <input
               key={saved.open}
-              defaultValue={desk.name}
+              value={typed ?? desk.name}
               maxLength={40}
               autoFocus={desk.tiles.length === 0}
               onFocus={(e) => e.target.select()}
-              onBlur={(e) => {
-                const name = e.target.value.trim();
+              onChange={(e) => setTyped(e.target.value)}
+              onBlur={() => {
+                const name = typed?.trim();
                 if (name && name !== desk.name) arrangeDesk((each) => ({ ...each, name }));
+                setTyped(null);
               }}
               onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
               className={`${FIELD} w-40`}

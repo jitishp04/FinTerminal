@@ -110,7 +110,7 @@ function Summary({ rows }: { rows: SummaryRow[] }) {
       {rows.map(({ label, value, tone, title }) => (
         <div key={label} className="flex items-baseline justify-between gap-3 border-b border-line py-1.5 @4xl:py-2.5">
           <dt className="text-muted">{LABELS[label] ?? label}</dt>
-          <dd title={title} className={`shrink-0 font-semibold whitespace-pre ${tone === "warn" ? "text-warn" : ""}`}>
+          <dd title={title} className={`shrink-0 font-semibold whitespace-pre ${label === "Trend" && tone === "down" ? "text-warn" : ""}`}>
             {value}
           </dd>
         </div>

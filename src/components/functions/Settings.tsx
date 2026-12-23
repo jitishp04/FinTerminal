@@ -121,7 +121,7 @@ function Picture({ layout, look }: { layout: LayoutId; look?: Look }) {
             <Bar className="w-1/3 bg-muted" />
           </span>
           <span className="grid flex-1 grid-cols-[2fr_1.5fr_1.5fr] grid-rows-2 gap-px bg-border">
-            <span className="row-span-2 flex flex-col gap-1 bg-background p-1.5 outline outline-accent">
+            <span className="row-span-2 flex flex-col gap-1 bg-background p-1.5">
               <Row up />
               <Row />
               <Row up />

@@ -1,7 +1,7 @@
 "use client";
 
 import { keepPreviousData, queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Fragment, useEffect, useEffectEvent, useId, useRef, useState } from "react";
+import { Fragment, type Ref, useEffect, useEffectEvent, useId, useImperativeHandle, useRef, useState } from "react";
 import { type Command, formatCommand, parseCommand } from "@/lib/commands";
 import { fetchApi } from "@/lib/fetchApi";
 import { FUNCTION_BY_CODE } from "@/lib/functions";
@@ -14,12 +14,26 @@ interface Option extends Suggestion {
   section?: string;
 }
 
+export interface SearchHandle {
+  show: () => void;
+}
+
+/** The tile results open in, on a desk. */
+export interface Into {
+  title: string;
+  /** Goes to the next tile, or the one before. */
+  next?: (back: boolean) => void;
+}
+
 interface SearchProps {
-  /** The panel in use, where results open. None on a page, which they replace. */
-  panel?: number;
-  /** What the panel or page shows: a stock's page named alone is that stock's. */
+  /** To open it from elsewhere. */
+  ref?: Ref<SearchHandle>;
+  /** None on a page, which results replace. */
+  into?: Into;
+  /** What the tile or page shows: a stock's page named alone is that stock's. */
   current?: Command;
   onRun: (command: Command) => void;
+  onClosed?: () => void;
 }
 
 const MINUTE = 60_000;
@@ -44,7 +58,7 @@ const lookUp = (query: string) =>
   });
 
 /** The search button, and the search it opens over the page: a click, Ctrl K, or typing anywhere. */
-export function Search({ panel, current, onRun }: SearchProps) {
+export function Search({ ref, into, current, onRun, onClosed }: SearchProps) {
   const dialog = useRef<HTMLDialogElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const listId = useId();
@@ -61,9 +75,9 @@ export function Search({ panel, current, onRun }: SearchProps) {
   const looking = lookup.isFetching;
 
   const typed = value.trim() !== "";
-  const onPage = panel === undefined;
+  const onPage = into === undefined;
   const offered: Option[] = typed ? suggest(value, current, { mine: mine.data, found: lookup.data }) : browse(recent, current?.symbol);
-  // KO's chart and what KO does are two panels, but one page.
+  // KO's chart and what KO does are two tiles, but one page.
   const options = onPage ? offered.filter(({ command }, i) => offered.findIndex((each) => pathOf(each.command) === pathOf(command)) === i) : offered;
   const activeIndex = Math.max(0, options.findIndex(({ command }) => formatCommand(command) === active));
 
@@ -73,6 +87,7 @@ export function Search({ panel, current, onRun }: SearchProps) {
     input.current!.focus();
     setOpen(true);
   }
+  useImperativeHandle(ref, () => ({ show }));
 
   const onKey = useEffectEvent((e: KeyboardEvent) => {
     if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "k") {
@@ -113,9 +128,12 @@ export function Search({ panel, current, onRun }: SearchProps) {
 
   function onKeyDown(e: React.KeyboardEvent) {
     if (e.key === "Escape") {
-      // Closed here, so a maximized panel's Esc knows this one is spent.
+      // Closed here, so a desk being arranged knows this Esc is spent.
       e.preventDefault();
       dialog.current!.close();
+    } else if (e.key === "Tab" && into?.next) {
+      e.preventDefault();
+      into.next(e.shiftKey);
     } else if (e.target !== input.current) {
       return;
     } else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
@@ -155,6 +173,7 @@ export function Search({ panel, current, onRun }: SearchProps) {
           setOpen(false);
           setValue("");
           setActive(undefined);
+          onClosed?.();
         }}
         className="mx-auto mt-0 w-full max-w-2xl border border-border bg-panel text-foreground shadow-lg shadow-black/25 backdrop:bg-black/40 md:mt-[8dvh] md:rounded-sm"
       >
@@ -225,7 +244,15 @@ export function Search({ panel, current, onRun }: SearchProps) {
                     : options.length === 0 && `Nothing is called “${value.trim()}”. Try a company, a ticker or a word like movers.`}
             </p>
             <p className="hidden border-t border-border px-3 py-1.5 text-xs text-muted md:block">
-              ↑ ↓ to choose, Enter to open{panel !== undefined && ` in panel ${panel + 1}, Tab for another panel`}, Esc to close
+              ↑ ↓ to choose, Enter to open
+              {into && (
+                <>
+                  {" "}
+                  in <b className="font-semibold text-foreground">{into.title}</b>
+                  {into.next && ", Tab for another tile"}
+                </>
+              )}
+              , Esc to close
             </p>
           </>
         )}
@@ -245,11 +272,11 @@ function browse(recent: Command[], symbol: string | undefined): Option[] {
   return all.filter((option) => first.get(formatCommand(option.command)) === option);
 }
 
-/** Which company it is, where that's worth saying, or else what the page or panel shows. */
+/** Which company it is, where that's worth saying, or else what the page or tile shows. */
 function detail(command: Command, onPage: boolean, company?: Company) {
   if (company?.name) return [company.name, company.exchange].filter(Boolean).join(" · ");
   const { tab } = placeOf(command);
-  // A panel shows one part of a tab that has several.
+  // A tile shows one part of a tab that has several.
   return (onPage || !tab.also ? tab.description : undefined) ?? FUNCTION_BY_CODE.get(command.fn)?.description;
 }
 

@@ -6,6 +6,7 @@ import { useEffect, useRef } from "react";
 import { type Command, formatCommand } from "@/lib/commands";
 import type { LayoutId } from "@/lib/layouts";
 import { commandAt, pageTitle, pathOf, placeOf } from "@/lib/pages";
+import { Desk } from "./Desk";
 import { FirstStock } from "./FirstStock";
 import { FunctionView } from "./FunctionView";
 import { NamedAbove } from "./functions/QuoteLine";
@@ -17,7 +18,6 @@ import { PanelBoundary } from "./PanelBoundary";
 import { useLayout, useWindowChanges } from "./settings";
 import { StockHeading } from "./StockHeading";
 import { STOCK_LIST, StockList } from "./StockList";
-import { Terminal } from "./Terminal";
 import { TopBar } from "./TopBar";
 
 const StockOverview = dynamic(() => import("./functions/StockOverview").then((m) => m.StockOverview), {
@@ -27,13 +27,13 @@ const StockOverview = dynamic(() => import("./functions/StockOverview").then((m)
 
 const open = (command: Command) => go(pathOf(command));
 
-/** The whole window: the page at the browser's address, in the layout you chose. With Desk, "/" is the four panels, and with List and detail your largest holding. */
+/** The whole window: the page at the browser's address, in the layout you chose. With Desk, "/" is your tiles, and with List and detail your largest holding. */
 export function Shell() {
   const path = usePathname();
   const layout = useLayout();
   useWindowChanges();
 
-  if (layout === "desk" && path === "/") return <Terminal />;
+  if (layout === "desk" && path === "/") return <Desk />;
   return <PageFrame path={path} layout={layout} />;
 }
 

@@ -133,16 +133,20 @@ function Picture({ layout, look }: { layout: LayoutId; look?: Look }) {
           <span className="border-b border-border bg-panel p-1.5">
             <Bar className="w-1/3 bg-muted" />
           </span>
-          <span className="grid flex-1 grid-cols-2 gap-px bg-border">
-            <span className="flex flex-col justify-center gap-1 bg-background p-1.5 outline outline-accent">
+          <span className="grid flex-1 grid-cols-[2fr_1.5fr_1.5fr] grid-rows-2 gap-px bg-border">
+            <span className="row-span-2 flex flex-col gap-1 bg-background p-1.5 outline outline-accent">
+              <Row up />
+              <Row />
+              <Row up />
               <Row up />
               <Row />
             </span>
-            <span className="flex bg-background p-1.5">
+            <span className="col-span-2 flex bg-background p-1.5">
               <Line />
             </span>
-            <span className="flex bg-background p-1.5">
-              <Line />
+            <span className="flex flex-col justify-center gap-1 bg-background p-1.5">
+              <Row up />
+              <Row />
             </span>
             <span className="flex flex-col justify-center gap-1 bg-background p-1.5">
               <Row />

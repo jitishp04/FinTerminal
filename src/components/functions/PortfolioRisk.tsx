@@ -1,9 +1,12 @@
 "use client";
 
+import { type Command, tickerCommand } from "@/lib/commands";
 import { formatFraction, formatInteger } from "@/lib/format";
 import { currencyOfRate, type ValuedPortfolio } from "@/lib/portfolio";
 import { type Fall, heldIn, MARKET_FALL, type Risk, riskOf } from "@/lib/risk";
 import { Figure } from "./PortfolioExposure";
+import { StockName } from "./StockName";
+import { NAME, Table } from "./Table";
 import { usePriceWeeks } from "./usePortfolio";
 
 /** The pairs shown: the most alike are the ones worth knowing about. */
@@ -14,8 +17,17 @@ const rough = (fraction: number) => `${Math.round(100 * fraction)}%`;
 const day = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 const formatDay = (date: string) => day.format(new Date(date));
 
+interface RiskProps {
+  valued: ValuedPortfolio;
+  base: string;
+  label: (symbol: string) => string;
+  /** What each holding is called in full. */
+  names: ReadonlyMap<string, string | undefined>;
+  onOpen: (command: Command) => void;
+}
+
 /** How much the portfolio could fall, going by the past five years with today's weights. */
-export function PortfolioRisk({ valued, base, label }: { valued: ValuedPortfolio; base: string; label: (symbol: string) => string }) {
+export function PortfolioRisk({ valued, base, label, names, onOpen }: RiskProps) {
   const { held, cash } = heldIn(valued, base);
   const { data, error } = usePriceWeeks(held, base);
   if (held.length === 0) return <p className="text-muted">Cash in {base} alone can&apos;t fall in {base}.</p>;
@@ -34,7 +46,8 @@ export function PortfolioRisk({ valued, base, label }: { valued: ValuedPortfolio
     );
   }
 
-  const name = (symbol: string) => (currencyOfRate(symbol, base) ? `${currencyOfRate(symbol, base)} cash` : label(symbol));
+  const isCash = (symbol: string) => currencyOfRate(symbol, base) !== undefined;
+  const name = (symbol: string) => (isCash(symbol) ? `${currencyOfRate(symbol, base)} cash` : label(symbol));
   const risk = riskOf(held, cash, data);
   return (
     <div className="flex flex-col gap-3">
@@ -48,12 +61,20 @@ export function PortfolioRisk({ valued, base, label }: { valued: ValuedPortfolio
           Yahoo&apos;s price for {name(symbol)} jumps more than fivefold on {formatDay(date)}. That&apos;s probably a mistake in it, so it counts as no move.
         </p>
       ))}
-      {risk ? <Figures risk={risk} failed={data.failed} total={valued.total} base={base} name={name} /> : <p className="text-muted">Nothing here has a year of prices yet, so there&apos;s nothing to measure.</p>}
+      {risk ? <Figures risk={risk} failed={data.failed} total={valued.total} base={base} name={name} isCash={isCash} names={names} onOpen={onOpen} /> : <p className="text-muted">Nothing here has a year of prices yet, so there&apos;s nothing to measure.</p>}
     </div>
   );
 }
 
-function Figures({ risk, failed, total, base, name }: { risk: Risk; failed: string[]; total: number; base: string; name: (symbol: string) => string }) {
+interface FiguresProps extends Pick<RiskProps, "base" | "names" | "onOpen"> {
+  risk: Risk;
+  failed: string[];
+  total: number;
+  name: (symbol: string) => string;
+  isCash: (symbol: string) => boolean;
+}
+
+function Figures({ risk, failed, total, base, name, isCash, names, onOpen }: FiguresProps) {
   const { covered, leftOut, from, to, volatility, worst, market, marketFall, holdings, pairs } = risk;
   const young = leftOut.filter(({ symbol }) => !failed.includes(symbol));
   // Two digits, as the estimate is no better than that.
@@ -73,49 +94,48 @@ function Figures({ risk, failed, total, base, name }: { risk: Risk; failed: stri
         </p>
       )}
       <div className="grid gap-x-6 gap-y-3 @3xl:grid-cols-2">
-        <table className="w-full self-start">
-          <thead className="text-xs text-muted">
-            <tr className="border-b border-border text-right [&>th]:py-(--row) [&>th]:pl-2 [&>th]:font-normal">
-              <th scope="col" className="!pl-0 text-left">
-                Holding
-              </th>
-              <th scope="col">Weight</th>
-              <th scope="col">Yearly swing</th>
-              <th scope="col">If S&amp;P -{rough(MARKET_FALL)}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {holdings.map(({ symbol, weight, volatility: swing, beta, weeks }) => (
-              <tr key={symbol} title={`Has moved ${beta.toFixed(2)}% for each 1% the S&P 500 did, over ${weeks} weeks`} className="text-right hover:bg-hover [&>td]:py-(--row) [&>td]:pl-2">
-                <td className="max-w-32 truncate !pl-0 text-left @7xl:max-w-64">{name(symbol)}</td>
-                <td>{formatFraction(weight)}</td>
-                <td>±{rough(swing)}</td>
-                <td>{rough(-MARKET_FALL * beta)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <Table
+          label="Each holding's risk"
+          rows={holdings}
+          id={({ symbol }) => symbol}
+          open={({ symbol }) => (isCash(symbol) ? undefined : () => onOpen(tickerCommand(symbol)))}
+          columns={[
+            {
+              id: "name",
+              title: "Holding",
+              left: true,
+              className: NAME,
+              value: ({ symbol }) => names.get(symbol) ?? name(symbol),
+              cell: ({ symbol }) => (isCash(symbol) ? name(symbol) : <StockName symbol={symbol} name={names.get(symbol)} onOpen={onOpen} />),
+            },
+            { id: "weight", title: "Share", value: ({ weight }) => weight, cell: ({ weight }) => formatFraction(weight) },
+            { id: "swing", title: "Yearly swing", value: ({ volatility: swing }) => swing, cell: ({ volatility: swing }) => `±${rough(swing)}` },
+            {
+              id: "market",
+              title: `If S&P -${rough(MARKET_FALL)}`,
+              about: "By how much it has moved for each 1% the S&P 500 did",
+              value: ({ beta }) => -beta,
+              cell: ({ beta, weeks }) => <span title={`Has moved ${beta.toFixed(2)}% for each 1% the S&P 500 did, over ${weeks} weeks`}>{rough(-MARKET_FALL * beta)}</span>,
+            },
+          ]}
+        />
         {pairs.length > 0 && (
-          <table className="w-full self-start">
-            <thead className="text-xs text-muted">
-              <tr className="border-b border-border text-right [&>th]:py-(--row) [&>th]:font-normal">
-                <th scope="col" className="text-left">
-                  {pairs.length > PAIRS ? `The ${PAIRS} most alike` : "Most alike first"}
-                </th>
-                <th scope="col">Move together</th>
-              </tr>
-            </thead>
-            <tbody>
-              {pairs.slice(0, PAIRS).map(({ a, b, correlation }) => (
-                <tr key={`${a} ${b}`} className="text-right hover:bg-hover [&>td]:py-(--row)">
-                  <td className="text-left">
-                    {name(a)} and {name(b)}
-                  </td>
-                  <td>{correlation.toFixed(2)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <Table
+            label="Holdings that move alike"
+            rows={pairs.slice(0, PAIRS)}
+            id={({ a, b }) => `${a} ${b}`}
+            columns={[
+              {
+                id: "pair",
+                title: pairs.length > PAIRS ? `The ${PAIRS} most alike` : "Most alike first",
+                left: true,
+                className: `${NAME} truncate`,
+                value: ({ a, b }) => `${name(a)} and ${name(b)}`,
+                cell: ({ a, b }) => `${name(a)} and ${name(b)}`,
+              },
+              { id: "together", title: "Move together", value: ({ correlation }) => correlation, cell: ({ correlation }) => correlation.toFixed(2) },
+            ]}
+          />
         )}
       </div>
       <div className="flex flex-col gap-1 text-xs text-muted">

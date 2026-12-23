@@ -1,12 +1,13 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { type Exposure, exposure, type Slice } from "@/lib/exposure";
 import { fetchApi } from "@/lib/fetchApi";
 import { formatFraction } from "@/lib/format";
 import type { ValuedPortfolio } from "@/lib/portfolio";
 import type { Makeup } from "@/lib/types";
+import { Table } from "./Table";
 
 /** What each holding is made of. It changes rarely, so it's asked for once a session. */
 export function useMakeups(symbols: string[]) {
@@ -51,7 +52,7 @@ export function PortfolioExposure({ valued, label }: { valued: ValuedPortfolio; 
         {!loading && <Split title="Country" slices={countries} label={label} />}
       </div>
       <div className="flex flex-col gap-1 text-xs text-muted">
-        <p>A fund counts in each sector it holds. A company&apos;s sector and country are Yahoo&apos;s, the country being where it&apos;s based.</p>
+        <p>Click a row to see what&apos;s in it. A fund counts in each sector it holds. A company&apos;s sector and country are Yahoo&apos;s, the country being where it&apos;s based.</p>
         <p>Currency is what a holding trades in, not what&apos;s inside it: a world fund quoted in SEK still holds mostly dollars.</p>
       </div>
     </div>
@@ -79,33 +80,48 @@ export function Figure({ name, value, note }: { name: string; value: string; not
   );
 }
 
-/** One way of splitting the portfolio, as a table whose bars start from the same line. */
+/** One way of splitting the portfolio, as a table whose bars start from the same line. A click on a row says what's in it. */
 function Split({ title, slices, label }: { title: string; slices: Slice[]; label: (symbol: string) => string }) {
+  const [shown, setShown] = useState<string>();
   const longest = slices.reduce((most, { weight }) => Math.max(most, weight), 0);
+  const toggle = (name: string) => setShown(shown === name ? undefined : name);
   return (
-    <table className="w-full self-start">
-      <thead className="text-left text-xs text-muted">
-        <tr className="border-b border-border [&>th]:py-(--row) [&>th]:font-normal">
-          <th scope="col">{title}</th>
-          <th scope="col">
-            <span className="sr-only">Bar</span>
-          </th>
-          <th scope="col" className="text-right">
-            Weight
-          </th>
-        </tr>
-      </thead>
-      <tbody>
-        {slices.map(({ name, weight, from }) => (
-          <tr key={name} title={from.map((each) => `${label(each.symbol)} ${formatFraction(each.weight)}`).join("\n")} className="hover:bg-hover [&>td]:py-(--row)">
-            <td className="w-px pr-2 whitespace-nowrap">{name}</td>
-            <td>
-              <div className="h-2 min-w-0.5 rounded-r-sm bg-link" style={{ width: `${(100 * weight) / longest}%` }} />
-            </td>
-            <td className="w-px pl-2 text-right whitespace-nowrap">{formatFraction(weight)}</td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
+    <Table
+      label={title}
+      rows={slices}
+      id={({ name }) => name}
+      open={({ name }) => () => toggle(name)}
+      under={({ name, from }) => name === shown && <p className="text-xs text-muted">{from.map((each) => `${label(each.symbol)} ${formatFraction(each.weight)}`).join(", ")}</p>}
+      columns={[
+        {
+          id: "name",
+          title,
+          left: true,
+          className: "w-px",
+          value: ({ name }) => name,
+          cell: ({ name }) => (
+            <button
+              type="button"
+              aria-expanded={name === shown}
+              onClick={(e) => {
+                e.stopPropagation();
+                toggle(name);
+              }}
+              className="focus-visible:outline focus-visible:outline-accent"
+            >
+              {name}
+            </button>
+          ),
+        },
+        {
+          id: "bar",
+          title: "Bar",
+          untitled: true,
+          className: "w-full",
+          cell: ({ weight }) => <div className="h-2 min-w-0.5 rounded-r-sm bg-link" style={{ width: `${(100 * weight) / longest}%` }} />,
+        },
+        { id: "weight", title: "Share", value: ({ weight }) => weight, cell: ({ weight }) => formatFraction(weight) },
+      ]}
+    />
   );
 }

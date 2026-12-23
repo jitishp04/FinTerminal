@@ -2,14 +2,14 @@
 
 import { type KeyboardEvent, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { Command } from "@/lib/commands";
-import { formatFraction, formatPercent, formatPrice } from "@/lib/format";
+import { formatPercent } from "@/lib/format";
 import { commandAt, placeOf, STOCK, type Tab } from "@/lib/pages";
 import type { Portfolio } from "@/lib/portfolio";
+import { shortName } from "@/lib/shortName";
 import { type ListId, listStore, parseChoice, pickList, type Sort, sortStocks, type StockRow, tabFor } from "@/lib/stockList";
 import { toneOf } from "./functions/Move";
 import { QuotesError, useQuotes } from "./functions/quotes";
 import { SourceError } from "./functions/SourceError";
-import { SmallLine, useLines } from "./functions/SmallLine";
 import { Toggle } from "./functions/Toggle";
 import { usePortfolio, useValued } from "./functions/usePortfolio";
 import { useWatchlist } from "./functions/useWatchlist";
@@ -49,9 +49,9 @@ export function StockList({ className = "", current, onOpen }: StockListProps) {
       popover="auto"
       aria-label="Your stocks"
       onToggle={(e) => e.newState === "open" && panel.current?.querySelector<HTMLElement>("li a[tabindex='0']")?.focus()}
-      className={`fixed inset-y-0 left-0 h-dvh max-h-none w-76 max-w-[85vw] flex-col border-r border-border bg-background text-foreground backdrop:bg-background/70 open:flex beside:static beside:flex beside:h-auto beside:min-h-0 ${className}`}
+      className={`fixed inset-y-0 left-0 h-dvh max-h-none w-66 max-w-[85vw] flex-col border-r border-border bg-background text-foreground backdrop:bg-background/70 open:flex beside:static beside:flex beside:h-auto beside:min-h-0 ${className}`}
     >
-      <div className="flex min-h-11 shrink-0 items-center justify-between gap-2 border-b border-border px-3 text-xs">
+      <div className="flex min-h-11 shrink-0 items-center justify-between gap-1 border-b border-border pr-3 pl-2.5 text-xs">
         <div role="group" aria-label="Which stocks" className="-ml-1.5 flex gap-0.5">
           {(["own", "watched"] as const).map((id) => (
             <Toggle
@@ -70,7 +70,7 @@ export function StockList({ className = "", current, onOpen }: StockListProps) {
           aria-label="Sort by"
           value={last.sort}
           onChange={(e) => save({ sort: e.target.value as Sort })}
-          className="rounded-sm border border-border bg-panel px-1 py-0.5 focus-visible:outline focus-visible:outline-accent"
+          className="min-w-0 rounded-sm bg-background py-0.5 text-right text-muted hover:text-foreground focus-visible:outline focus-visible:outline-accent"
         >
           <option value="size">{list === "own" ? "Largest first" : "Your order"}</option>
           <option value="move">Today&apos;s move</option>
@@ -109,12 +109,9 @@ function Owned({ portfolio, ...shared }: SharedProps & { portfolio: Portfolio })
     type: quote ? quote.type : loading || error ? undefined : null,
     // Until every price is in, each share would come out too large.
     weight: loading ? undefined : weight,
-    price: quote?.price ?? (loading ? undefined : own?.price),
     move: quote?.changePercent,
   }));
-  // Yahoo has nothing to draw for a holding with a price of your own.
-  const drawn = portfolio.holdings.flatMap(({ symbol, own }) => (own ? [] : symbol));
-  return <Rows rows={rows} drawn={drawn} loading={loading} error={error} hasData={hasData} {...shared} />;
+  return <Rows rows={rows} loading={loading} error={error} hasData={hasData} {...shared} />;
 }
 
 function Watched({ symbols, ...shared }: SharedProps & { symbols: string[] }) {
@@ -122,9 +119,9 @@ function Watched({ symbols, ...shared }: SharedProps & { symbols: string[] }) {
   if (symbols.length === 0) return <Empty href="/watchlist">Add stocks on the Watchlist page</Empty>;
   const rows = symbols.map((symbol): StockRow => {
     const quote = quotes.get(symbol);
-    return { symbol, name: quote?.name ?? symbol, type: quote ? quote.type : loading || error ? undefined : null, price: quote?.price, move: quote?.changePercent };
+    return { symbol, name: quote?.name ?? symbol, type: quote ? quote.type : loading || error ? undefined : null, move: quote?.changePercent };
   });
-  return <Rows rows={rows} drawn={symbols} loading={loading} error={error} hasData={hasData} {...shared} />;
+  return <Rows rows={rows} loading={loading} error={error} hasData={hasData} {...shared} />;
 }
 
 const Empty = ({ href, children }: { href: string; children: string }) => (
@@ -138,15 +135,12 @@ const Empty = ({ href, children }: { href: string; children: string }) => (
 
 interface RowsProps extends SharedProps {
   rows: StockRow[];
-  /** The symbols with a line. */
-  drawn: string[];
   loading: boolean;
   error: Error | null;
   hasData: boolean;
 }
 
-function Rows({ rows, drawn, loading, error, hasData, current, sort, onOpen, onPick }: RowsProps) {
-  const lines = useLines(drawn);
+function Rows({ rows, loading, error, hasData, current, sort, onOpen, onPick }: RowsProps) {
   // Prices keep moving. While you're in the list it keeps its order, so the next one down is the one you see there.
   const [held, setHeld] = useState<string[]>();
   const sorted = sortStocks(rows, sort, held);
@@ -205,28 +199,21 @@ function Rows({ rows, drawn, loading, error, hasData, current, sort, onOpen, onP
         {sorted.map((row, i) => {
           const selected = i === onScreen;
           return (
-            <li key={row.symbol} className="border-b border-border">
+            <li key={row.symbol} className="border-b border-line">
               <CommandLink
                 command={commandFor(row, tab)}
                 onOpen={() => {
                   open(row);
                   onPick();
                 }}
-                title={row.name}
+                title={`${row.symbol}: ${row.name}`}
                 // Tab goes to the list once, and the arrow keys through it.
                 tabIndex={i === Math.max(onScreen, 0) ? 0 : -1}
                 aria-current={selected ? "page" : undefined}
-                className={`grid grid-cols-[minmax(0,1fr)_2.5rem_4.5rem] items-center gap-2 border-l-3 py-(--row) pr-3 pl-2.25 focus-visible:outline focus-visible:-outline-offset-1 focus-visible:outline-accent ${selected ? "border-accent bg-selected" : "border-transparent hover:bg-hover"}`}
+                className={`flex justify-between gap-3 border-l-2 py-2.5 pr-4 pl-3.5 focus-visible:outline focus-visible:-outline-offset-1 focus-visible:outline-accent ${selected ? "border-foreground bg-selected text-on-selected" : "border-transparent hover:bg-hover"}`}
               >
-                <span className="min-w-0">
-                  <span className={`block truncate font-semibold ${selected ? "text-on-selected" : ""}`}>{row.name}</span>
-                  <span className="block truncate text-xs text-muted">{[row.symbol, row.weight !== undefined && formatFraction(row.weight)].filter(Boolean).join(" · ")}</span>
-                </span>
-                <SmallLine closes={lines[row.symbol]} />
-                <span className="text-right whitespace-nowrap">
-                  <span className="block">{row.price === undefined ? (loading ? "…" : "—") : formatPrice(row.price)}</span>
-                  <span className={`block text-xs ${toneOf(Math.round(100 * (row.move ?? 0)))}`}>{row.move === undefined ? "\u00a0" : formatPercent(row.move)}</span>
-                </span>
+                <span className="min-w-0 truncate font-semibold">{shortName(row.name)}</span>
+                <span className={toneOf(Math.round(100 * (row.move ?? 0)))}>{row.move === undefined ? (loading ? "…" : "—") : formatPercent(row.move)}</span>
               </CommandLink>
             </li>
           );

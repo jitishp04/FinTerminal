@@ -4,11 +4,12 @@ import type { Grade } from "./allocate";
 import { type Change, type DayRow, rowChanges } from "./changes";
 import type { Command } from "./commands";
 import { ZONES, type ZoneId } from "./dca";
-import { formatFraction } from "./format";
+import { formatChange, formatFraction } from "./format";
 import { formatReportDay, reportsAhead } from "./home";
 import { daysUntil, inDays } from "./inShort";
 import type { ValuedPortfolio } from "./portfolio";
 import { type Drift, percentText } from "./targets";
+import { shortName } from "./shortName";
 import { readWeeks, summaryRows, toWeeks } from "./thesis";
 import type { Bar, Chart, NextReport } from "./types";
 
@@ -56,6 +57,10 @@ export interface Look {
   /** A holding's name, or a sector's or currency's. */
   name: string;
   fact: string;
+  /** What happened at a glance: how many points it's off by, which way its trend went, or in how many days it reports. */
+  mark: string;
+  /** Its buy zone now, drawn in place of the mark. */
+  zone?: ZoneId;
   tab: string;
   command: Command;
 }
@@ -82,9 +87,19 @@ function trendFact(changes: Change[]): string {
   return `From ${verdict(trend.from)} to ${verdict(trend.to)} in a week${line ? `, and now ${line.to} its 40-week line` : ""}`;
 }
 
+/** Which way it went: to the verdict it has now, or without a new one, over or under its line. */
+function trendMark(changes: Change[]): string {
+  const trend = changes.find((each) => "from" in each);
+  if (trend) return { Uptrend: "\u2197", Mixed: "\u2192", Downtrend: "\u2198" }[verdict(trend.to)] ?? "";
+  return changes.some((each) => each.kind === "line" && each.to === "above") ? "\u2197" : "\u2198";
+}
+
+/** A share's distance in points: "+4.1". */
+const points = (share: number) => formatChange(100 * share, 1);
+
 const nameIn = ({ holdings }: ValuedPortfolio, symbol: string) => {
   const holding = holdings.find((each) => each.symbol === symbol);
-  return holding?.quote?.name ?? holding?.own?.name ?? symbol;
+  return shortName(holding?.quote?.name ?? holding?.own?.name ?? symbol);
 };
 
 /** Everything that's worth a look: limits and targets, the furthest off first, trends and buy zones, the largest holding first, and then the soonest reports. */
@@ -97,21 +112,25 @@ export function worthALook({ valued, drift, trends, grades, reports }: Sources, 
     ...[...drift.sectors, ...drift.currencies]
       .filter(({ over }) => over !== undefined)
       .sort((a, b) => b.over! - a.over!)
-      .map(({ name: slice, weight, limit }) => ({ name: slice, fact: `${formatFraction(weight)}, over your limit of ${percentText(limit!)}%`, ...TARGETS })),
+      .map(({ name: slice, weight, limit, over }) => ({ name: slice, fact: `${formatFraction(weight)}, over your limit of ${percentText(limit!)}%`, mark: points(over!), ...TARGETS })),
     ...drift.holdings
       .filter(({ mark }) => mark)
       .sort((a, b) => Math.abs(b.gap!) - Math.abs(a.gap!))
-      .map(({ symbol, weight, target, mark }) => ({ name: name(symbol), fact: `${formatFraction(weight!)}, ${mark} your target of ${percentText(target!)}%`, ...TARGETS })),
-    ...changed.map((symbol) => ({ name: name(symbol), fact: trendFact(trends.filter((each) => each.symbol === symbol)), tab: "Trend", command: { symbol, fn: "THS", args: [] } })),
+      .map(({ symbol, weight, target, gap, mark }) => ({ name: name(symbol), fact: `${formatFraction(weight!)}, ${mark} your target of ${percentText(target!)}%`, mark: points(-gap!), ...TARGETS })),
+    ...changed.map((symbol) => {
+      const changes = trends.filter((each) => each.symbol === symbol);
+      return { name: name(symbol), fact: trendFact(changes), mark: trendMark(changes), tab: "Trend", command: { symbol, fn: "THS", args: [] } };
+    }),
     ...grades
       .filter(({ zone, before }) => before && before !== zone)
       .sort((a, b) => largest(a.symbol, b.symbol))
-      .map(({ symbol, zone, before }) => ({ name: name(symbol), fact: `From ${ZONES[before!].label} to ${ZONES[zone].label} in a month`, tab: "Buy zone", command: { symbol, fn: "DCA", args: [] } })),
+      .map(({ symbol, zone, before }) => ({ name: name(symbol), fact: `From ${ZONES[before!].label} to ${ZONES[zone].label} in a month`, mark: "", zone, tab: "Buy zone", command: { symbol, fn: "DCA", args: [] } })),
     ...reportsAhead(reports, now, Infinity)
       .filter(({ time }) => daysUntil(time, now) <= REPORT_DAYS)
       .map((report) => ({
         name: name(report.symbol),
         fact: `Reports ${report.estimate ? "around" : "on"} ${formatReportDay(report)}, ${inDays(daysUntil(report.time, now)).toLowerCase()}`,
+        mark: `${daysUntil(report.time, now)} d`,
         tab: "Overview",
         command: { symbol: report.symbol, fn: "GP", args: [] },
       })),

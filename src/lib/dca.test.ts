@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { backtest, gradeMonths, type MonthVerdict, rankAmong, verdictReason, windowStats, type ZoneId, zoneFor, zoneStats, xirr } from "./dca";
+import { backtest, buyLevels, gradeMonths, type MonthVerdict, rankAmong, verdictReason, windowStats, type ZoneId, zoneFor, zoneStats, xirr } from "./dca";
 import type { DailyClose, Dividend } from "./types";
 
 /** Months of 21 trading days each, every day at that month's close. Dates run from 2000-01. */
@@ -52,6 +52,29 @@ describe("verdictReason", () => {
     const reason = verdictReason(month("1X", { graded: false, drawdown: 0.1 }), undefined);
     expect(reason).toContain("46 months of closes");
     expect(reason).not.toContain("undefined");
+  });
+});
+
+describe("buyLevels", () => {
+  /** Up and down by a few percent a month, and by more now and then, for `months` months. */
+  const wander = (months: number) => monthly(Array.from({ length: months }, (_, m) => 100 + m / 2 + 9 * Math.sin(m) + 14 * Math.sin(m / 5)));
+  /** The zone the last month would have, had it closed at `close`. */
+  const zoneAt = (days: DailyClose[], close: number) => gradeMonths([...days.slice(0, -1), { ...days[days.length - 1], close }]).at(-1)!.zone;
+
+  it.each([47, 50, 60, 77, 110, 240])("are where the rule turns, with %i months of history", (months) => {
+    const days = wander(months);
+    const levels = buyLevels(gradeMonths(days));
+    expect(levels.map(({ zone }) => zone)).toEqual(["2X", "3X", "4X"]);
+    for (const [i, { zone, under }] of levels.entries()) {
+      expect(zoneAt(days, under * (1 - 1e-9))).toBe(zone);
+      // A hair over it, the month is in the zone before.
+      expect(["1X", "LIGHT_TRIM", "STRONG_TRIM", "2X", "3X"].indexOf(zoneAt(days, under * (1 + 1e-9)))).toBe(i === 0 ? 0 : i + 2);
+    }
+  });
+
+  it("has none before a month can be graded", () => {
+    expect(buyLevels(gradeMonths(wander(45)))).toEqual([]);
+    expect(buyLevels([])).toEqual([]);
   });
 });
 

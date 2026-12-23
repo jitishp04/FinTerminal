@@ -71,11 +71,17 @@ export function rankAmong(value: number, past: number[]): number {
   return past.filter((earlier) => earlier < value).length / past.length;
 }
 
+/** The share of its earlier drawdowns a month's has to be deeper than for each buy zone, the deepest first. */
+const BUY_RANKS = [
+  ["4X", 0.95],
+  ["3X", 0.85],
+  ["2X", 0.7],
+] as const;
+
 /** The zone for a month's ranks. A drawdown deep enough for a buy zone comes first. */
 export function zoneFor(drawdownRank: number, premiumRank: number): ZoneId {
-  if (drawdownRank >= 0.95) return "4X";
-  if (drawdownRank >= 0.85) return "3X";
-  if (drawdownRank >= 0.7) return "2X";
+  const buy = BUY_RANKS.find(([, rank]) => drawdownRank >= rank);
+  if (buy) return buy[0];
   if (premiumRank >= 0.95) return "STRONG_TRIM";
   if (premiumRank >= 0.85) return "LIGHT_TRIM";
   return "1X";
@@ -125,6 +131,25 @@ export function gradeMonths(days: DailyClose[]): MonthVerdict[] {
     }
     return verdict;
   });
+}
+
+/** A buy zone, and the price under which this month is in it. */
+export interface BuyLevel {
+  zone: ZoneId;
+  under: number;
+}
+
+/** The prices where the last month turns 2X, 3X and 4X, the highest first: its 52-week high, less the drawdown each takes. None before it can be graded. */
+export function buyLevels(verdicts: MonthVerdict[]): BuyLevel[] {
+  const latest = verdicts.at(-1);
+  if (!latest?.graded) return [];
+  const high = latest.close / (1 - latest.drawdown);
+  const past = verdicts
+    .slice(0, -1)
+    .flatMap(({ premium, drawdown }) => (premium === undefined ? [] : [drawdown]))
+    .sort((a, b) => a - b);
+  // Deeper than the one that makes up the share. The hair keeps 0.7 of 30 at 21.
+  return BUY_RANKS.map(([zone, rank]) => ({ zone, under: high * (1 - past[Math.ceil(rank * past.length - 1e-9) - 1]) })).reverse();
 }
 
 export interface PlanResult {

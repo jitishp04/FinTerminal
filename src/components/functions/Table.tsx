@@ -21,7 +21,7 @@ export interface Column<Row> {
 export const NAME = "w-full max-w-0";
 
 const TABLE =
-  "w-full self-start text-right whitespace-nowrap [&_td]:px-1 [&_td]:py-(--row) [&_td:first-child]:pl-0 [&_td:last-child]:pr-0 [&_th]:px-1 [&_th]:py-(--row) [&_th]:font-normal [&_th:first-child]:pl-0 [&_th:last-child]:pr-0 @4xl:[&_td]:px-2 @4xl:[&_th]:px-2";
+  "w-full self-start text-right whitespace-nowrap [&_td]:px-1.5 [&_td]:py-(--row) [&_td:first-child]:pl-(--edge) [&_td:last-child]:pr-(--edge) [&_th]:px-1.5 [&_th]:py-(--row) [&_th]:font-normal [&_th:first-child]:pl-(--edge) [&_th:last-child]:pr-(--edge) @4xl:[&_td]:px-2.5 @4xl:[&_th]:px-2.5";
 
 interface TableProps<Row> {
   label: string;
@@ -52,7 +52,7 @@ export function Table<Row>({ label, columns, rows, id, start, last = [], open, u
 
   return (
     <table aria-label={label} className={TABLE}>
-      <thead className="sticky top-0 z-1 bg-background text-xs text-muted shadow-[inset_0_-1px_var(--border)]">
+      <thead className="sticky top-0 z-1 bg-background text-muted shadow-[inset_0_-1px_var(--border)]">
         <tr>
           {columns.map((column) => {
             const { id: each, title, untitled, about, value, left } = column;
@@ -88,7 +88,7 @@ export function Table<Row>({ label, columns, rows, id, start, last = [], open, u
           const point = onActive && { onPointerEnter: () => onActive(id(row)), onPointerLeave: () => onActive(undefined), onFocus: () => onActive(id(row)), onBlur: () => onActive(undefined) };
           return (
             <Fragment key={id(row)}>
-              <tr onClick={onClick} {...point} className={`${more ? "" : "border-b border-border"} ${onClick ? "cursor-pointer" : ""} ${active === id(row) ? "bg-hover" : ""} hover:bg-hover`}>
+              <tr onClick={onClick} {...point} className={`${more ? "" : "border-b border-line"} ${onClick ? "cursor-pointer" : ""} ${active === id(row) ? "bg-hover" : ""} hover:bg-hover`}>
                 {columns.map((column) => (
                   <td key={column.id} className={place(column)}>
                     {column.cell(row)}
@@ -96,7 +96,7 @@ export function Table<Row>({ label, columns, rows, id, start, last = [], open, u
                 ))}
               </tr>
               {more && (
-                <tr className="border-b border-border">
+                <tr className="border-b border-line">
                   <td colSpan={columns.length} className="text-left whitespace-normal">
                     {more}
                   </td>

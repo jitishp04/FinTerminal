@@ -1,30 +1,19 @@
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { localDate } from "@/lib/changes";
 import { type Command, tickerCommand } from "@/lib/commands";
-import { formatFraction, formatInteger, formatPercent, formatPrice } from "@/lib/format";
-import type { Cash, Portfolio, ValuedPortfolio, Worth } from "@/lib/portfolio";
-import { driftOf, NO_RULES, percentText, type TargetRow } from "@/lib/targets";
-import { Move, toneOf } from "./Move";
+import { formatPrice } from "@/lib/format";
+import type { Portfolio, ValuedPortfolio } from "@/lib/portfolio";
+import { NO_RULES, percentText } from "@/lib/targets";
+import { type Holding, holdingColumns, NONE, type Row, rowsOf } from "./holdingRows";
+import { Move } from "./Move";
 import { CashForm, HoldingForm } from "./PortfolioForms";
 import { ImportButton, type PickedFile, PortfolioImport } from "./PortfolioImport";
 import { BUTTON, EDGED, formatShares, SUMMARY } from "./portfolioLook";
+import { TAB_ROW } from "../PageTabs";
 import { signalColumns, useSignals } from "./signals";
-import { StockName } from "./StockName";
-import { type Column, NAME, Table } from "./Table";
+import { type Column, Table } from "./Table";
 import { Toggle } from "./Toggle";
 import type { usePortfolio } from "./usePortfolio";
-
-type Holding = ValuedPortfolio["holdings"][number];
-
-/** A holding, or some cash. */
-interface Row {
-  name: string;
-  worth: Worth;
-  symbol?: string;
-  holding?: Holding;
-  cash?: Cash;
-  target?: TargetRow;
-}
 
 /** What's open beside the table. */
 type Beside = { what: "holding"; symbol?: string } | { what: "cash"; currency?: string } | { what: "import"; file: PickedFile };
@@ -76,37 +65,14 @@ export function PortfolioHoldings({ portfolio, valued, loading, save, tabs, onOp
   }
 
   const empty = valued.holdings.length === 0 && valued.cash.length === 0;
-  const targets = new Map(driftOf(valued, { sectors: [], currencies: [] }, portfolio.rules).holdings.map((each) => [each.symbol, each]));
-  const rows = valued.holdings.map((holding): Row => ({ name: holding.quote?.name ?? holding.own?.name ?? holding.symbol, worth: holding, symbol: holding.symbol, holding, target: targets.get(holding.symbol) }));
-  const cash = valued.cash.map((each): Row => ({ name: `${each.currency} cash`, worth: each, cash: each }));
-  const longest = Math.max(...[...rows, ...cash].flatMap(({ worth, target }) => [worth.weight ?? 0, target?.target ?? 0]));
-
-  const name: Column<Row> = {
-    id: "name",
-    title: "Holding",
-    left: true,
-    className: NAME,
-    value: (row) => row.name,
-    cell: (row) => (row.symbol ? <StockName symbol={row.symbol} name={row.name} onOpen={onOpen} /> : row.name),
-  };
-  const value: Column<Row> = {
-    id: "value",
-    title: "Value",
-    value: ({ worth }) => worth.value,
-    cell: ({ worth }) => (worth.value === undefined ? <span className="text-muted">{loading ? "…" : worth.missing}</span> : formatInteger(worth.value)),
-  };
+  const { rows, cash } = rowsOf(valued, portfolio.rules);
+  const { name, value, share, todayPercent, gainPercent } = holdingColumns([...rows, ...cash], loading, onOpen);
   const gain: Column<Row> = {
     id: "gain",
     title: "Gain",
     show: "hidden @4xl:table-cell",
     value: ({ holding }) => holding?.gain?.total,
     cell: ({ holding }) => (holding?.gain ? <Move amount={holding.gain.total} /> : NONE),
-  };
-  const gainPercent: Column<Row> = {
-    id: "gain-percent",
-    title: "Gain %",
-    value: ({ holding }) => holding?.gain?.percent,
-    cell: ({ holding }) => (holding?.gain ? <span className={toneOf(holding.gain.total)}>{formatPercent(holding.gain.percent)}</span> : NONE),
   };
   const edit: Column<Row> = {
     id: "edit",
@@ -131,13 +97,7 @@ export function PortfolioHoldings({ portfolio, valued, loading, save, tabs, onOp
   const overview: Column<Row>[] = [
     name,
     value,
-    {
-      id: "share",
-      title: "Share",
-      about: "Its share of the whole portfolio, cash included. The line on a bar is your target.",
-      value: ({ worth }) => worth.weight,
-      cell: (row) => <Share {...row} longest={longest} />,
-    },
+    share,
     {
       id: "today",
       title: "Today",
@@ -146,15 +106,9 @@ export function PortfolioHoldings({ portfolio, valued, loading, save, tabs, onOp
       value: ({ worth }) => worth.today,
       cell: ({ worth }) => (worth.today === undefined ? NONE : <Move amount={worth.today} />),
     },
-    {
-      id: "today-percent",
-      title: "Today %",
-      show: "hidden @md:table-cell",
-      value: ({ worth }) => todayPercent(worth),
-      cell: ({ worth }) => (todayPercent(worth) === undefined ? NONE : <span className={toneOf(Math.round(worth.today!))}>{formatPercent(todayPercent(worth)!)}</span>),
-    },
+    { ...todayPercent, title: "Today %", show: "hidden @md:table-cell" },
     gain,
-    gainPercent,
+    { ...gainPercent, title: "Gain %" },
     ...signalColumns<Row>(signals, onOpen, { trend: "hidden @xl:table-cell", zone: "hidden @2xl:table-cell" }),
     edit,
   ];
@@ -180,7 +134,7 @@ export function PortfolioHoldings({ portfolio, valued, loading, save, tabs, onOp
     },
     value,
     gain,
-    gainPercent,
+    { ...gainPercent, title: "Gain %" },
     ...(["price", "rate"] as const).map(
       (part): Column<Row> => ({
         id: `from-${part}`,
@@ -203,9 +157,9 @@ export function PortfolioHoldings({ portfolio, valued, loading, save, tabs, onOp
 
   return (
     <>
-      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
+      <div className={`flex flex-wrap items-center justify-between gap-x-6 gap-y-2 ${TAB_ROW}`}>
         {tabs}
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5 py-1">
           {!empty && (
             <div role="group" aria-label="Columns" className="mr-3 flex gap-0.5">
               <Toggle pressed={!costs} onClick={() => setCosts(false)}>
@@ -296,8 +250,6 @@ export function PortfolioHoldings({ portfolio, valued, loading, save, tabs, onOp
   );
 }
 
-const NONE = <span className="text-muted">—</span>;
-
 const titleOf = (beside: Beside) => {
   if (beside.what === "import") return "Import a file";
   if (beside.what === "cash") return beside.currency ? `Change ${beside.currency} cash` : "Add cash";
@@ -328,9 +280,6 @@ function SidePanel({ title, stays, onClose, children }: { title: string; stays: 
   );
 }
 
-/** What it moved today, in percent of what it was worth before. */
-const todayPercent = ({ value, today }: Worth) => (value === undefined || today === undefined || value === today ? undefined : (100 * today) / (value - today));
-
 /** Yahoo's price, or yours where it has none. */
 const priceOf = (holding?: Holding) => holding?.quote ?? holding?.own;
 
@@ -340,23 +289,6 @@ function gainParts(holding?: Holding) {
   if (gain?.price === undefined) return undefined;
   const price = Math.round(gain.price);
   return { price, rate: Math.round(gain.total) - price };
-}
-
-/** A row's share of the portfolio, as a bar with a line at its target. */
-function Share({ worth: { weight }, target, longest }: Row & { longest: number }) {
-  if (weight === undefined) return NONE;
-  const width = (part: number) => `${(100 * part) / longest}%`;
-  const color = target?.mark ? "text-warn" : "";
-  return (
-    <span title={target?.target === undefined ? undefined : `${percentText(target.target)}% is your target`} className="flex items-center justify-end gap-2">
-      <span className={color}>{formatFraction(weight)}</span>
-      {target?.mark && <span className="sr-only">, {target.mark} your target</span>}
-      <span aria-hidden className={`relative hidden h-1.5 w-24 rounded-full bg-border @3xl:block @5xl:w-36 ${color}`}>
-        <span className="absolute inset-y-0 left-0 rounded-full bg-current" style={{ width: width(weight) }} />
-        {target?.target !== undefined && <span className="absolute -inset-y-1 w-0.5 -translate-x-1/2 bg-foreground ring-1 ring-background" style={{ left: width(target.target) }} />}
-      </span>
-    </span>
-  );
 }
 
 /** Costs that look mistyped. */

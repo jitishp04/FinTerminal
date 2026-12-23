@@ -36,7 +36,7 @@ interface Handles {
   strength: ISeriesApi<"Histogram">;
   rsi: ISeriesApi<"Line">;
   marks: ISeriesMarkersPluginApi<Time>;
-  colors: { up: string; down: string; muted: string; link: string; yellow: string };
+  colors: { up: string; down: string; muted: string; blue: string; yellow: string };
 }
 
 const at = (time: number) => time as UTCTimestamp;
@@ -65,7 +65,7 @@ export function ThesisChart({
   const viewed = useRef(false);
 
   useEffect(() => {
-    const [up, down, border, muted, link, violet, yellow] = ["--up", "--down", "--border", "--muted", "--link", "--violet", "--yellow"].map(color);
+    const [up, down, border, muted, blue, violet, yellow] = ["--up", "--down", "--border", "--muted", "--blue", "--violet", "--yellow"].map(color);
     const look = chartLook();
 
     const chart = createChart(container.current!, {
@@ -121,7 +121,7 @@ export function ThesisChart({
       strength,
       rsi,
       marks: createSeriesMarkers(candles, [], { autoScale: false }),
-      colors: { up, down, muted, link, yellow },
+      colors: { up, down, muted, blue, yellow },
     };
     // A mark's id is its week, and a bar is too thin to point at, so this goes by the mark under the pointer.
     chart.subscribeCrosshairMove(({ hoveredObjectId }) => onHover(typeof hoveredObjectId === "string" ? Number(hoveredObjectId) : undefined));
@@ -136,7 +136,7 @@ export function ThesisChart({
   useEffect(() => {
     const h = handles.current;
     if (!h) return;
-    const { up, down, muted, link, yellow } = h.colors;
+    const { up, down, muted, blue, yellow } = h.colors;
     const decimals = priceDecimals(weeks.at(-1)?.bar.close ?? 100);
     // The labels' room below the candles can reach under zero, where the axis has nothing to say.
     const formatter = (price: number) => (price < 0 ? "" : price.toFixed(decimals));
@@ -171,7 +171,7 @@ export function ThesisChart({
               position: "belowBar",
               shape: "arrowUp",
               text: signal,
-              color: signal === "VOL" ? link : up,
+              color: signal === "VOL" ? blue : up,
             } as const,
           ]
         : []),

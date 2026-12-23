@@ -10,7 +10,7 @@ import { Desk } from "./Desk";
 import { FirstStock } from "./FirstStock";
 import { FunctionView } from "./FunctionView";
 import { NamedAbove } from "./functions/QuoteLine";
-import { Menu, TopMenu } from "./Menu";
+import { BottomMenu, TopMenu } from "./Menu";
 import { go, useScroll } from "./navigate";
 import { PageLink } from "./PageLink";
 import { PageTabs } from "./PageTabs";
@@ -58,50 +58,43 @@ function PageFrame({ path, layout }: { path: string; layout: LayoutId }) {
 
   // The portfolio draws its own tabs, under its totals.
   const tabs = place && command.fn !== "PORT" && place.page.tabs.length > 1 ? place.page.tabs : [];
-  const menuOnTop = layout === "list";
-  const withList = menuOnTop || command?.symbol !== undefined;
-
-  const top = (
-    <TopBar key="top" className={menuOnTop ? "col-span-full row-start-1" : "row-start-1 md:col-start-3"} current={command ?? undefined} onRun={open} menu={layout === "pages"} tight={menuOnTop}>
-      {menuOnTop && <TopMenu current={place?.page} />}
-      {layout === "desk" && (
-        <PageLink href="/" className="-ml-1.5 shrink-0 rounded-sm px-1.5 py-0.5 font-semibold hover:bg-hover">
-          Back to the desk
-        </PageLink>
-      )}
-    </TopBar>
+  const withList = layout === "list" || command?.symbol !== undefined;
+  // These open with their total, and the menu says which they are.
+  const untitled = command?.fn === "HOME" || command?.fn === "PORT";
+  const listButton = withList && (
+    <button type="button" popoverTarget={STOCK_LIST} className="self-start text-link focus-visible:outline focus-visible:outline-accent beside:hidden">
+      Your stocks
+    </button>
   );
-  const list = withList && <StockList key="list" className={menuOnTop ? "col-start-2 row-start-2" : "col-start-2 row-span-2 row-start-1"} current={command ?? undefined} onOpen={open} />;
 
   return (
-    <div data-frame={layout} className="grid h-dvh grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)] md:grid-cols-[auto_auto_minmax(0,1fr)]">
-      {layout === "pages" && <Menu key="menu" current={place?.page} narrow={withList} />}
-      {/* In the order they're seen, which is the order Tab goes through them. */}
-      {menuOnTop ? [top, list] : [list, top]}
-      <div key="page" className="row-start-2 flex min-h-0 min-w-0 flex-col md:col-start-3">
-        <div className="relative flex flex-col gap-1 border-b border-border px-3 pt-2 pb-1">
-          {withList && (
-            <button
-              type="button"
-              popoverTarget={STOCK_LIST}
-              className="absolute top-1.5 right-1.5 rounded-sm px-1.5 py-0.5 text-xs text-link hover:bg-hover focus-visible:outline focus-visible:outline-accent beside:hidden"
-            >
-              Your stocks
-            </button>
-          )}
+    <div data-frame={layout} className="grid h-dvh grid-cols-[auto_minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)_auto]">
+      <TopBar className="col-span-full" current={command ?? undefined} onRun={open}>
+        {layout === "desk" ? (
+          <PageLink href="/" className="shrink-0 rounded-sm font-semibold focus-visible:outline focus-visible:outline-accent">
+            Back to the desk
+          </PageLink>
+        ) : (
+          <TopMenu current={place?.page} />
+        )}
+      </TopBar>
+      {withList && <StockList className="col-start-1 row-start-2" current={command ?? undefined} onOpen={open} />}
+      <div className="col-start-2 row-start-2 flex min-h-0 min-w-0 flex-col">
+        <div className={`flex flex-col ${untitled ? "px-(--pad)" : "gap-1.5 border-b border-border px-(--pad) pt-3"}`}>
+          {listButton && <div className="flex pt-2 beside:hidden">{listButton}</div>}
           {command?.symbol ? (
             <StockHeading ref={heading} symbol={command.symbol} open={placeOf(command).tab} onOpen={open} />
           ) : (
             <>
-              <h1 ref={heading} tabIndex={-1} className="text-base font-semibold outline-none">
+              <h1 ref={heading} tabIndex={-1} className={untitled ? "sr-only" : `text-xl font-semibold tracking-tight outline-none ${tabs.length > 0 ? "" : "pb-2"}`}>
                 {title}
               </h1>
               {place && tabs.length > 0 && <PageTabs label={place.page.title} tabs={tabs} open={place.tab} onOpen={open} />}
             </>
           )}
         </div>
-        {/* relative: a screen reader's label far down a list would otherwise make the whole page scroll. */}
-        <main ref={main} className="relative min-h-0 flex-1 overflow-auto p-3">
+        {/* relative: a screen reader's label far down a list would otherwise make the whole page scroll. Its size is a container's, for a chart that fills it. */}
+        <main ref={main} className="relative min-h-0 flex-1 overflow-auto p-(--pad) [container-type:size]">
           {opening ? (
             <FirstStock />
           ) : command ? (
@@ -120,6 +113,11 @@ function PageFrame({ path, layout }: { path: string; layout: LayoutId }) {
           )}
         </main>
       </div>
+      {layout === "pages" && (
+        <div className="col-span-full">
+          <BottomMenu current={place?.page} />
+        </div>
+      )}
     </div>
   );
 }

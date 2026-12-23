@@ -1,6 +1,6 @@
 # FinTerminal
 
-A market terminal for one person's portfolio, stocks and markets, that runs locally on one PC. It's pages with a menu, in three layouts (Pages, List and detail, Desk) and four looks (Dark, Light, White and blue, Black and orange), chosen in Settings. A screen is written once and fits any width: a page, or a tile on a desk. Every data source must be free: the only paid tool is the Claude subscription.
+A market terminal for one person's portfolio, stocks and markets, that runs locally on one PC. It's pages with a menu, in three layouts (Pages, List and detail, Desk) and two looks (Dark, Light), chosen in Settings. A screen is written once and fits any width: a page, or a tile on a desk. Every data source must be free: the only paid tool is the Claude subscription.
 
 ## Hard rules
 - **Free data only.** Never add a paid API, a paid tier, or a source that needs a credit card. Free-key tiers (FRED, Finnhub) are fine.
@@ -34,10 +34,10 @@ src/components/Shell.tsx         the menu, search, a page's heading and tabs, an
 src/lib/desks.ts                 the Desk layout: tiles of any size on named desks. Moving, sizing, adding and removing one, which tiles follow the stock you click, and reading the saved desks, the four panels they replaced included (pure). deskStore.ts keeps them in the browser; components/Desk.tsx has the desks' tabs and Arrange, DeskTiles.tsx the grid with its mouse and keys, DeskTile.tsx one tile
 src/lib/pages.ts                 the menu, each page's tabs, and an address for every command ("KO DCA" is /stock/KO/buy-zone) and back
 src/lib/stockTabs.ts             which tabs a symbol's page has, by what it is and where it trades (pure). components/StockHeading.tsx is the top of that page on every tab, and functions/StockOverview.tsx its first tab: the chart, "In short", what you own, news and what it does, each part failing on its own
-src/lib/stockList.ts             the list of your stocks beside a stock's page (components/StockList.tsx): what you own or watch, its order, and the tab the next stock opens on (pure). /api/lines gives its small lines
+src/lib/stockList.ts             the list of your stocks beside a stock's page (components/StockList.tsx): what you own or watch, its order, and the tab the next stock opens on (pure). shortName.ts gives a company's name as people say it, wherever one is shown
 src/lib/home.ts                  what Home picks out (functions/Home.tsx): its markets, today's largest moves, the coming reports, the start of a brief that's recent, and when your own return is long enough to draw (pure). Until then HomeChart.tsx draws risk.ts's `recentReturns`: today's holdings over three months
 src/lib/worthALook.ts            Home's "Worth a look" (functions/WorthALook.tsx): its rules, wording and order, and what couldn't be checked (pure). /api/trends gives each symbol's trend, and compares it with a week before through changes.ts, sending only the changes. It says what happened, never what to do
-src/lib/looks.ts                 the four looks, saved in the browser and set before the first paint. Their values are in globals.css, named by job (`accent`, `selected`, `warn`, `up`): never write a colour in a component
+src/lib/looks.ts                 the two looks, saved in the browser and set before the first paint. Their values are in globals.css, named by job (`accent`, `selected`, `warn`, `up`): never write a colour in a component. The design is neutral: green and red are only for up and down, amber only for what needs a look, and what's selected is white on graphite
 src/lib/layouts.ts               the layouts (Pages, List and detail, Desk), saved in the browser. components/settings.ts marks the look and the layout in use on <html>, and everything reads them there
 src/lib/marketsToday.ts          the sentence at the top of Markets (functions/MarketsToday.tsx): how the US, Europe and Asia are doing, and on which day (pure)
 src/app/api/*/route.ts           server routes; the only place that calls data providers
@@ -62,6 +62,8 @@ src/lib/briefMarkup.ts           what BRIEF (functions/Brief.tsx) does to a brie
 src/lib/filingIndex.ts           the watched companies' 10-Ks, 10-Qs and 8-Ks (with press releases) as passages, in that folder's filings/: watchlist_report updates them, search_filings searches them
 src/lib/filingText.ts, search.ts splitting a filing into passages by Item, and keyword search (BM25). No imports, as the retrieval eval loads them straight into Node
 src/components/functions/*.tsx   one component per function code
+src/components/functions/holdingRows.tsx, Totals.tsx the columns and the total that Home and PORT share
+src/components/functions/zoneBands.ts what shades a price chart from the prices where the buy zone turns, dca.ts's `buyLevels`
 src/components/functions/Table.tsx the table every list of rows uses: sorts by any column (lib/sort.ts, pure) and drops columns as it gets narrower. signals.tsx has its Trend and Buy zone columns, quotes.tsx its price columns
 scripts/setup.mjs                `npm run setup`: from a fresh clone to a running copy with the user's own keys
 scripts/service.mjs              `npm run service`: serves `main` in the background from Windows sign-in

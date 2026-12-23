@@ -41,7 +41,7 @@ export function YieldCurve() {
         <ul aria-label="Curves" className="flex flex-wrap gap-x-3 text-xs text-muted">
           <Key line="border-solid border-foreground">Latest {dates.latest}</Key>
           <Key line="border-dashed border-orange">1M ago {dates.monthAgo}</Key>
-          <Key line="border-dotted border-link">1Y ago {dates.yearAgo}</Key>
+          <Key line="border-dotted border-blue">1Y ago {dates.yearAgo}</Key>
           <Key line="border-solid border-down">
             {inverted.length > 0 ? `Inverted ${inverted.join(", ")}` : "No inversions"}
           </Key>

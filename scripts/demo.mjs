@@ -116,15 +116,15 @@ async function shots(d) {
   await d.open("/");
   await d.shot("desk", async () => {
     await d.hold(1200);
-    await d.clickText("Portfolio", "The Coca-Cola Company");
+    await d.clickText("Portfolio", "Coca-Cola");
     await d.hold(1200);
-    await d.clickText("Portfolio", "McDonald's Corporation");
+    await d.clickText("Portfolio", "McDonald's");
     await d.hold(2000);
   });
   await d.setting("finterminal.frame.v1", "pages");
 
   // One page in each look.
-  for (const look of ["light", "blue", "orange", "dark"]) {
+  for (const look of ["light", "dark"]) {
     await d.setting("finterminal.look.v1", look);
     await d.open("/home");
     await d.shot(`look-${look}`, () => d.hold(4800));

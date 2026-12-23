@@ -11,11 +11,11 @@ export interface ReturnLine {
   returns: number[];
 }
 
-/** The lines' looks, in order: yours, then the markets'. The last is dashed too, so color isn't all that tells them apart. */
+/** The lines' looks, in order: yours stands out, and the markets are behind it, the second dashed. */
 export const LINE_LOOKS = [
   { color: "--foreground", dashed: false },
-  { color: "--link", dashed: false },
-  { color: "--orange", dashed: true },
+  { color: "--muted", dashed: false },
+  { color: "--muted", dashed: true },
 ];
 
 /** Returns over the same dates, in percent. Fills its parent. */
@@ -34,18 +34,17 @@ export function ReturnChart({
   const container = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    const border = cssColor("--border");
     const chart: IChartApi = createChart(container.current!, {
       ...chartLook(),
       autoSize: true,
       localization: { priceFormatter: (value: number) => `${value.toFixed(1)}%` },
-      rightPriceScale: { borderColor: border },
-      timeScale: { borderColor: border, lockVisibleTimeRangeOnResize: true, minBarSpacing: minBarSpacing(dates.length) },
+      rightPriceScale: { borderVisible: false },
+      timeScale: { borderVisible: false, lockVisibleTimeRangeOnResize: true, minBarSpacing: minBarSpacing(dates.length) },
     });
     // Yours is drawn last, on top.
     for (const [i, { returns }] of [...lines.entries()].reverse()) {
       const { color, dashed } = LINE_LOOKS[i];
-      const series = chart.addSeries(LineSeries, { color: cssColor(color), lineWidth: 2, lineStyle: dashed ? LineStyle.Dashed : LineStyle.Solid, priceLineVisible: false });
+      const series = chart.addSeries(LineSeries, { color: cssColor(color), lineWidth: i === 0 ? 2 : 1, lineStyle: dashed ? LineStyle.Dashed : LineStyle.Solid, priceLineVisible: false });
       series.setData(returns.map((each, at) => ({ time: (Date.parse(dates[at]) / 1000) as UTCTimestamp, value: 100 * each })));
       if (i === 0) series.createPriceLine({ price: 0, color: cssColor("--muted"), lineWidth: 1, lineStyle: LineStyle.Dotted, axisLabelVisible: false });
     }
@@ -53,7 +52,8 @@ export function ReturnChart({
       const index = typeof time === "number" ? dates.indexOf(new Date(time * 1000).toISOString().slice(0, 10)) : -1;
       onHover(index < 0 ? undefined : index);
     });
-    chart.timeScale().fitContent();
+    // A little to the left of the first day, whose name would be cut in half.
+    chart.timeScale().setVisibleLogicalRange({ from: -dates.length / 25, to: dates.length - 1 });
     return () => chart.remove();
   }, [dates, lines, onHover]);
 

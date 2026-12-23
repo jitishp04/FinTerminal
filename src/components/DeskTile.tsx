@@ -71,7 +71,7 @@ export function DeskTile({ tile, used, arranging, held, className, style, onUse,
         )}
       </header>
       {/* relative: a screen reader's label far down a list would otherwise make the whole page scroll. */}
-      <div inert={arranging} className={`relative min-h-0 flex-1 overflow-auto p-2 [scrollbar-width:thin] ${arranging ? "opacity-30" : ""}`}>
+      <div inert={arranging} className={`relative min-h-0 flex-1 overflow-auto p-(--pad) [--pad:0.625rem] [container-type:size] [scrollbar-width:thin] ${arranging ? "opacity-30" : ""}`}>
         <PanelBoundary command={formatCommand(command)}>
           <FunctionView command={command} onOpen={onOpen} />
         </PanelBoundary>

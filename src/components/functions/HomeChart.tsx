@@ -6,11 +6,12 @@ import { currencyOfRate, type Portfolio, type ValuedPortfolio } from "@/lib/port
 import { heldIn, recentReturns } from "@/lib/risk";
 import { CommandLink } from "../PageLink";
 import { Part } from "./Part";
+import { SUMMARY } from "./portfolioLook";
 import { formatDay, Returns } from "./Returns";
 import { SourceError } from "./SourceError";
 import { usePerformance, usePriceWeeks } from "./usePortfolio";
 
-const HEIGHT = "h-48 @2xl:h-60";
+const HEIGHT = "h-48";
 const [YOURS, MARKET] = ["Your portfolio", "S&P 500"];
 
 interface HomeChartProps {
@@ -82,10 +83,15 @@ function TodaysHoldings({ valued, base, days }: { valued: ValuedPortfolio; base:
   return (
     <Part title="Today&apos;s holdings, over three months" command={YOURS}>
       <Returns dates={dates} lines={lines} base={base} className={HEIGHT} />
-      <p className="text-xs text-muted">
-        How what you hold now did, week by week, even what you bought later: not your own return. Yours takes its place in {left} {left === 1 ? "weekday" : "weekdays"}. Dividends count for your holdings, but not in the index.
-        {leftOut.length > 0 && ` Not in it, without prices from Yahoo: ${leftOut.map(name).join(", ")}.`}
-      </p>
+      <details className="text-xs text-muted">
+        <summary className={SUMMARY}>
+          Not your own return, which takes its place in {left} {left === 1 ? "weekday" : "weekdays"}
+        </summary>
+        <p>
+          It&apos;s how what you hold now did, week by week, even what you bought later. Dividends count for your holdings, but not in the index.
+          {leftOut.length > 0 && ` Not in it, without prices from Yahoo: ${leftOut.map(name).join(", ")}.`}
+        </p>
+      </details>
     </Part>
   );
 }

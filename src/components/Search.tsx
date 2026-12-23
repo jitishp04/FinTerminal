@@ -154,11 +154,11 @@ export function Search({ ref, into, current, onRun, onClosed }: SearchProps) {
         data-search
         onClick={show}
         aria-haspopup="dialog"
-        className="flex min-w-0 max-w-md flex-1 items-center gap-2 rounded-sm border border-border bg-background px-2 py-1 text-left text-muted hover:border-muted focus-visible:border-accent focus-visible:outline-none"
+        className="flex min-w-0 items-center gap-2 rounded-sm border border-border px-2 py-1 text-left text-muted hover:border-muted hover:text-foreground focus-visible:border-accent focus-visible:outline-none max-md:flex-1"
       >
         <Glass />
-        <span className="min-w-0 truncate">Search a stock or a page</span>
-        <kbd className="ml-auto hidden shrink-0 rounded-sm border border-border px-1 font-[inherit] text-xs md:inline">Ctrl K</kbd>
+        <span className="min-w-0 truncate">Search</span>
+        <kbd className="ml-2 hidden shrink-0 font-[inherit] text-xs lg:inline">Ctrl K</kbd>
       </button>
 
       <dialog

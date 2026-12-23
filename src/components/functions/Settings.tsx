@@ -86,31 +86,18 @@ function Picture({ layout, look }: { layout: LayoutId; look?: Look }) {
   return (
     <span data-look={look} className="absolute inset-0 flex bg-background">
       {layout === "pages" ? (
-        <>
-          <span className="flex w-1/4 flex-col gap-1 border-r border-border bg-panel p-1.5">
-            <Bar className="w-full bg-foreground" />
-            <span className="-mx-0.5 rounded-xs bg-selected p-0.5">
-              <Bar className="w-3/4 bg-on-selected" />
-            </span>
-            <Bar className="w-3/4 bg-muted" />
-            <Bar className="w-1/2 bg-muted" />
-            <Bar className="w-2/3 bg-muted" />
-          </span>
+        <span className="flex flex-1 flex-col">
+          <MenuBar />
           <span className="flex flex-1 flex-col gap-1.5 p-2">
             <Bar className="w-1/3 bg-foreground" />
             <Line />
             <Row up />
             <Row />
           </span>
-        </>
+        </span>
       ) : layout === "list" ? (
         <span className="flex flex-1 flex-col">
-          <span className="flex gap-1.5 border-b border-border bg-panel p-1.5">
-            <Bar className="w-1/6 bg-foreground" />
-            <Bar className="w-1/8 bg-muted" />
-            <Bar className="w-1/8 bg-muted" />
-            <Bar className="w-1/8 bg-muted" />
-          </span>
+          <MenuBar />
           <span className="flex flex-1">
             <span className="flex w-1/3 flex-col gap-1 border-r border-border p-1.5">
               <Row up />
@@ -130,7 +117,7 @@ function Picture({ layout, look }: { layout: LayoutId; look?: Look }) {
         </span>
       ) : (
         <span className="flex flex-1 flex-col">
-          <span className="border-b border-border bg-panel p-1.5">
+          <span className="border-b border-border p-1.5">
             <Bar className="w-1/3 bg-muted" />
           </span>
           <span className="grid flex-1 grid-cols-[2fr_1.5fr_1.5fr] grid-rows-2 gap-px bg-border">
@@ -160,6 +147,15 @@ function Picture({ layout, look }: { layout: LayoutId; look?: Look }) {
 }
 
 const Bar = ({ className }: { className: string }) => <span className={`block h-0.75 rounded-full ${className}`} />;
+
+const MenuBar = () => (
+  <span className="flex gap-1.5 border-b border-border p-1.5">
+    <Bar className="w-1/6 bg-foreground" />
+    <Bar className="w-1/8 bg-muted" />
+    <Bar className="w-1/8 bg-muted" />
+    <Bar className="w-1/8 bg-muted" />
+  </span>
+);
 
 /** A table's row: a name, and a move up or down. */
 const Row = ({ up }: { up?: boolean }) => (

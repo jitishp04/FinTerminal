@@ -27,10 +27,11 @@ describe("worthALook", () => {
     expect(facts({ drift })).toEqual([
       "SEK | 100.00%, over your limit of 50% | Targets",
       "Consumer staples | 85.00%, over your limit of 70% | Targets",
-      "PepsiCo, Inc. | 25.00%, below your target of 40% | Targets",
-      "The Coca-Cola Company | 60.00%, above your target of 50% | Targets",
+      "PepsiCo | 25.00%, below your target of 40% | Targets",
+      "Coca-Cola | 60.00%, above your target of 50% | Targets",
     ]);
     expect(look({ drift })[0].command).toEqual({ fn: "PORT", args: ["TARGETS"] });
+    expect(look({ drift }).map(({ mark }) => mark)).toEqual(["+50.0", "+15.0", "-15.0", "+10.0"]);
   });
 
   it("has a symbol's trend and its 40-week line in one line, the largest holding first, without the table's advice", () => {
@@ -41,11 +42,12 @@ describe("worthALook", () => {
       { symbol: "KO", kind: "line", to: "below" },
     ];
     expect(facts({ trends })).toEqual([
-      "The Coca-Cola Company | From Uptrend to Mixed in a week, and now below its 40-week line | Trend",
-      "PepsiCo, Inc. | Now above its 40-week line, unlike a week ago | Trend",
-      "AB Volvo (publ) | From Mixed to Downtrend in a week | Trend",
+      "Coca-Cola | From Uptrend to Mixed in a week, and now below its 40-week line | Trend",
+      "PepsiCo | Now above its 40-week line, unlike a week ago | Trend",
+      "Volvo | From Mixed to Downtrend in a week | Trend",
     ]);
     expect(look({ trends })[0].command).toEqual({ symbol: "KO", fn: "THS", args: [] });
+    expect(look({ trends }).map(({ mark }) => mark)).toEqual(["\u2192", "\u2197", "\u2198"]);
   });
 
   it("has a buy zone that isn't the month before's", () => {
@@ -54,15 +56,16 @@ describe("worthALook", () => {
       { symbol: "PEP", zone: "1X", graded: true, before: "1X" },
       { symbol: "VOLV-B.ST", zone: "1X", graded: false },
     ];
-    expect(facts({ grades })).toEqual(["The Coca-Cola Company | From 1X Add to 2X Buy in a month | Buy zone"]);
+    expect(facts({ grades })).toEqual(["Coca-Cola | From 1X Add to 2X Buy in a month | Buy zone"]);
+    expect(look({ grades })[0].zone).toBe("2X");
   });
 
   it("has the reports of the next 14 days, the soonest first", () => {
     const report = (symbol: string, month: number, day: number, estimate = false): NextReport => ({ symbol, time: new Date(2026, month - 1, day, 14).getTime() / 1000, estimate });
     expect(facts({ reports: [report("KO", 13, 6, true), report("PEP", 12, 23), report("VOLV-B.ST", 12, 24), report("GONE", 13, 7), report("GONE", 12, 22)] })).toEqual([
-      "PepsiCo, Inc. | Reports on Wed 23 Dec, today | Overview",
-      "AB Volvo (publ) | Reports on Thu 24 Dec, tomorrow | Overview",
-      "The Coca-Cola Company | Reports around Wed 6 Jan, in 14 days | Overview",
+      "PepsiCo | Reports on Wed 23 Dec, today | Overview",
+      "Volvo | Reports on Thu 24 Dec, tomorrow | Overview",
+      "Coca-Cola | Reports around Wed 6 Jan, in 14 days | Overview",
     ]);
   });
 
@@ -78,7 +81,7 @@ describe("worthALook", () => {
 });
 
 describe("shortList", () => {
-  const looks = (...tabs: string[]) => tabs.map((tab, i) => ({ name: `${i}`, fact: "", tab, command: { fn: "PORT", args: [] } }));
+  const looks = (...tabs: string[]) => tabs.map((tab, i) => ({ name: `${i}`, fact: "", mark: "", tab, command: { fn: "PORT", args: [] } }));
   const kept = (most: number, ...tabs: string[]) => shortList(looks(...tabs), most).map(({ name, tab }) => `${tab}${name}`);
 
   it("takes turns between the kinds, and keeps their order", () => {
@@ -108,10 +111,10 @@ describe("notChecked", () => {
       }),
     ).toEqual([
       "Not checked, as there's no price: the target of GONE.",
-      "Not checked, as Yahoo didn't answer: the sector, trend and buy zone of The Coca-Cola Company.",
-      "Not checked, as Yahoo didn't answer: the buy zone of PepsiCo, Inc..",
+      "Not checked, as Yahoo didn't answer: the sector, trend and buy zone of Coca-Cola.",
+      "Not checked, as Yahoo didn't answer: the buy zone of PepsiCo.",
       "Not checked, as Yahoo has too few prices: the trend of GONE.",
-      "Not checked, as Yahoo has too few prices: the buy zone of AB Volvo (publ).",
+      "Not checked, as Yahoo has too few prices: the buy zone of Volvo.",
     ]);
   });
 });

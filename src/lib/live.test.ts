@@ -70,11 +70,17 @@ describe("withTrade", () => {
   });
 
   it("counts a crypto trade at any hour, even on a Sunday night, as long as it's newer", () => {
-    const btc: Quote = { ...AAPL, symbol: "BTC-USD", type: "CRYPTOCURRENCY", price: 77_000, previousClose: 76_000, marketState: "REGULAR", time: at(-2, 0) };
+    const btc: Quote = { ...AAPL, symbol: "BTC-USD", type: "CRYPTOCURRENCY", price: 77_000, change: 1_000, previousClose: 76_000, marketState: "REGULAR", time: at(-2, 0) };
     // 22:30 on Sunday in New York.
     const sunday = Date.UTC(2026, 10, 2, 3, 30) / 1000;
     expect(withTrade(btc, { symbol: "BTC-USD", price: 77_500, time: sunday })).toMatchObject({ price: 77_500, change: 1_500 });
     expect(withTrade(btc, { symbol: "BTC-USD", price: 77_500, time: at(-3, 0) })).toBe(btc);
+  });
+
+  it("measures a coin's change from where Yahoo does, a day earlier, not from its last close", () => {
+    // Up 1,000 in 24 hours, but down 500 since midnight's close.
+    const coin: Quote = { ...AAPL, symbol: "BTC-USD", type: "CRYPTOCURRENCY", price: 51_000, change: 1_000, changePercent: 2, previousClose: 51_500 };
+    expect(withTrade(coin, { symbol: "BTC-USD", price: 51_500, time: at(10, 1) })).toMatchObject({ price: 51_500, change: 1_500, changePercent: 3 });
   });
 
   it("leaves a quote with no previous close, and one with no trade", () => {

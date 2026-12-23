@@ -28,7 +28,8 @@ const AFTER_THE_CLOSE = new Set(["POST", "POSTPOST", "CLOSED"]);
  * The quote moved on to a newer trade: its last price, change, day's range and time.
  * A stock's quote is Yahoo's regular-session one, so only a trade in that session counts: 09:30 to 16:00
  * in New York, and not once Yahoo says the market has closed, as it does early on some holiday eves.
- * Crypto trades around the clock, so any newer trade counts.
+ * Crypto trades around the clock, so any newer trade counts, and Yahoo gives its change over 24 hours:
+ * the change goes on from the price Yahoo's is from, which for a stock is the previous close.
  */
 export function withTrade(quote: Quote, trade: Trade | undefined): Quote {
   if (!trade || quote.previousClose === undefined) return quote;
@@ -36,12 +37,13 @@ export function withTrade(quote: Quote, trade: Trade | undefined): Quote {
   const inSession = isUsMarketOpen(new Date(trade.time * 1000)) && !AFTER_THE_CLOSE.has(quote.marketState ?? "");
   if (quote.type !== "CRYPTOCURRENCY" && !inSession) return quote;
   const { price, time } = trade;
-  const change = price - quote.previousClose;
+  const from = quote.change === undefined ? quote.previousClose : quote.price - quote.change;
+  const change = price - from;
   return {
     ...quote,
     price,
     change,
-    changePercent: (change / quote.previousClose) * 100,
+    changePercent: (change / from) * 100,
     dayHigh: Math.max(quote.dayHigh ?? price, price),
     dayLow: Math.min(quote.dayLow ?? price, price),
     time,

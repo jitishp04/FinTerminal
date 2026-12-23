@@ -192,6 +192,7 @@ export function PortfolioImport({ portfolio, file, busy, onSave, onCancel }: Por
             id: "status",
             title: "Status",
             left: true,
+            show: "hidden @sm:table-cell",
             value: ({ isin }) => changeOf(isin)?.kind,
             cell: ({ isin }) => {
               const kind = changeOf(isin)?.kind;

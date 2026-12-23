@@ -272,7 +272,7 @@ function SidePanel({ title, stays, onClose, children }: { title: string; stays: 
         e.preventDefault();
         onClose();
       }}
-      className={`order-first flex min-w-0 flex-col gap-2 rounded-sm border border-border p-3 @4xl:order-none ${stays ? "@4xl:sticky @4xl:top-0" : ""}`}
+      className={`order-first flex min-w-0 flex-col gap-3 border-b border-border pb-4 @4xl:order-none @4xl:border-b-0 @4xl:border-l @4xl:pt-1 @4xl:pl-6 ${stays ? "@4xl:sticky @4xl:top-0" : ""}`}
     >
       <h2 className="text-base font-semibold">{title}</h2>
       {children}

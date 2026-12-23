@@ -29,7 +29,7 @@ export function PortfolioExposure({ valued, label }: { valued: ValuedPortfolio; 
   const { makeups, failed, error, loading } = useMakeups(valued.holdings.map(({ symbol }) => symbol));
   const { sectors, currencies, countries, concentration } = exposure(valued, makeups);
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex flex-col gap-4">
       {concentration && <Concentration {...concentration} label={label} />}
       {error && (
         <p role="alert" className="text-down">
@@ -41,7 +41,7 @@ export function PortfolioExposure({ valued, label }: { valued: ValuedPortfolio; 
           Yahoo didn&apos;t answer for {failed.map(label).join(", ")}, so {failed.length === 1 ? "it counts" : "they count"} as not known.
         </p>
       )}
-      <div className="grid gap-x-6 gap-y-3 @3xl:grid-cols-3">
+      <div className="grid gap-x-10 gap-y-5 @3xl:grid-cols-3">
         {loading ? (
           <p role="status" className="text-muted">
             Loading sectors and countries…
@@ -62,7 +62,7 @@ export function PortfolioExposure({ valued, label }: { valued: ValuedPortfolio; 
 
 function Concentration({ largest, five, equal, label }: NonNullable<Exposure["concentration"]> & { label: (symbol: string) => string }) {
   return (
-    <dl className="flex flex-wrap gap-x-6 gap-y-1">
+    <dl className="flex flex-wrap gap-x-8 gap-y-2">
       <Fact name="Largest holding" value={formatFraction(largest.weight)} note={label(largest.symbol)} />
       <Fact name="Five largest" value={formatFraction(five)} />
       <Fact name="As concentrated as" value={equal.toFixed(1)} note="equal holdings, a fund counting as one" />
@@ -108,7 +108,7 @@ function Split({ title, slices, label }: { title: string; slices: Slice[]; label
           title: "Bar",
           untitled: true,
           className: "w-full",
-          cell: ({ weight }) => <div className="h-2 min-w-0.5 rounded-r-sm bg-link" style={{ width: `${(100 * weight) / longest}%` }} />,
+          cell: ({ weight }) => <div className="h-1.5 min-w-0.5 bg-foreground/70" style={{ width: `${(100 * weight) / longest}%` }} />,
         },
         { id: "weight", title: "Share", value: ({ weight }) => weight, cell: ({ weight }) => formatFraction(weight) },
       ]}

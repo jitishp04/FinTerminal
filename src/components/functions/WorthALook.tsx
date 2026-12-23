@@ -5,6 +5,7 @@ import type { Portfolio, ValuedPortfolio } from "@/lib/portfolio";
 import { driftOf } from "@/lib/targets";
 import { notChecked, REPORT_DAYS, shortList, worthALook } from "@/lib/worthALook";
 import { CommandLink } from "../PageLink";
+import { ZoneBars } from "./DcaChart";
 import { Part } from "./Part";
 import { useMakeups } from "./PortfolioExposure";
 import { useGrades, useTrends } from "./usePortfolio";
@@ -68,28 +69,30 @@ export function WorthALook({ portfolio, valued, loading, className, onOpen }: Wo
       command={TITLE}
       className={className}
       more={
-        <span role="status" className="text-xs text-muted">
-          {waiting ? "Checking…" : looks.length > 0 && (looks.length === 1 ? "1 thing" : `${looks.length} things`)}
+        <span role="status" className="text-muted">
+          {waiting ? "Checking…" : looks.length > 0 && (
+            <>
+              {looks.length} <span className="sr-only">{looks.length === 1 ? "thing" : "things"}</span>
+            </>
+          )}
         </span>
       }
     >
       {looks.length > 0 && (
-        <ul className="border-b border-border">
-          {(all ? looks : shortList(looks, MOST)).map(({ name, fact, tab, command }) => (
-            <li key={`${tab} ${name}`} className="border-t border-border">
-              <CommandLink command={command} onOpen={onOpen} className="flex items-baseline gap-3 py-(--row) hover:bg-hover focus-visible:outline focus-visible:outline-accent">
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate font-semibold">{name}</span>
-                  <span className="block">{fact}</span>
-                </span>
-                <span className="shrink-0 text-xs text-link">{tab}</span>
+        <ul className="@container mt-1">
+          {(all ? looks : shortList(looks, MOST)).map(({ name, fact, mark, zone, tab, command }) => (
+            <li key={`${tab} ${name}`} className="border-t border-line">
+              <CommandLink command={command} onOpen={onOpen} title={`Open ${tab}`} className="grid grid-cols-[3rem_minmax(0,1fr)] items-baseline gap-x-2 py-2 hover:bg-hover focus-visible:outline focus-visible:outline-accent @md:grid-cols-[3rem_minmax(0,9.5rem)_minmax(0,1fr)]">
+                <span aria-hidden>{zone ? <ZoneBars zone={zone} /> : mark}</span>
+                <span className="truncate font-semibold">{name}</span>
+                <span className="text-muted @max-md:col-start-2">{fact}</span>
               </CommandLink>
             </li>
           ))}
         </ul>
       )}
       {looks.length > MOST && (
-        <button type="button" aria-expanded={all} onClick={() => setAll(!all)} className="self-start text-link hover:underline focus-visible:outline focus-visible:outline-accent">
+        <button type="button" aria-expanded={all} onClick={() => setAll(!all)} className="self-start text-link focus-visible:outline focus-visible:outline-accent">
           {all ? "Show fewer" : `Show all ${looks.length}`}
         </button>
       )}

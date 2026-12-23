@@ -199,10 +199,8 @@ export const MORE: { clip: string; title: string; x: number }[] = [
   { clip: "w", title: "Watchlist", x: 0.36 },
 ];
 
-/** The four looks, each a clip of Home. */
+/** The looks, each a clip of Home. */
 export const LOOKS: { clip: string; title: string }[] = [
   { clip: "look-dark", title: "Dark" },
   { clip: "look-light", title: "Light" },
-  { clip: "look-blue", title: "White and blue" },
-  { clip: "look-orange", title: "Black and orange" },
 ];

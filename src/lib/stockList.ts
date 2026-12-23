@@ -13,7 +13,6 @@ export interface StockRow {
   type?: string | null;
   /** Its share of the portfolio. */
   weight?: number;
-  price?: number;
   /** Today's, in percent. */
   move?: number;
 }

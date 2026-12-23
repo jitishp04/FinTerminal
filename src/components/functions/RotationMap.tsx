@@ -9,7 +9,7 @@ export const QUADRANT_COLORS: Record<Quadrant, string> = {
   Leading: "var(--up)",
   Weakening: "var(--warn)",
   Lagging: "var(--down)",
-  Improving: "var(--link)",
+  Improving: "var(--blue)",
 };
 
 export interface MapSector {
@@ -28,7 +28,7 @@ interface RotationMapProps {
   onOpen: (symbol: string) => void;
 }
 
-// JetBrains Mono is 0.6em wide a character, so text can be measured without the DOM.
+// No character of a ticker is much over 0.6em wide, so text can be measured without the DOM.
 const LABEL_FONT = 12;
 const SMALL_FONT = 11;
 const textWidth = (text: string, font: number) => text.length * font * 0.6;

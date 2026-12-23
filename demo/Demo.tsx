@@ -1,5 +1,5 @@
 // The demo: a hook, the name, the search, a chapter each on your portfolio, stocks, the market and Claude, a wall of the
-// rest, a desk of several pages at once, the four looks, and where to find it. What it says is in features.ts.
+// rest, a desk of several pages at once, the looks, and where to find it. What it says is in features.ts.
 // The app's clips come from `npm run demo`, which shoots them into demo/public/clips.
 import type { CSSProperties, ReactNode } from "react";
 import { AbsoluteFill, Easing, interpolate, Series, useCurrentFrame } from "remotion";
@@ -248,7 +248,7 @@ function Desk() {
   );
 }
 
-/** Home in each of the four looks. */
+/** Home in each look. */
 function Looks() {
   return (
     <FadeOut length={LOOK} frames={10}>

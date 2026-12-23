@@ -1,4 +1,5 @@
 import { type Command, tickerCommand } from "@/lib/commands";
+import { shortName } from "@/lib/shortName";
 import { CommandLink } from "../PageLink";
 import { holdingLabel } from "./portfolioLook";
 
@@ -15,7 +16,7 @@ export function StockName({ symbol, name = symbol, onOpen }: StockNameProps) {
   const className = "flex flex-col @lg:flex-row @lg:items-baseline @lg:gap-2";
   const parts = (
     <>
-      <span className="truncate font-semibold">{name}</span>
+      <span className="truncate font-semibold">{shortName(name)}</span>
       {/* Some symbols are only a code, which says nothing beside the name. */}
       {name !== symbol && holdingLabel(symbol, name) === symbol && <span className="shrink-0 text-xs text-muted">{symbol}</span>}
     </>

@@ -2,7 +2,7 @@
 
 import { useEffect, useSyncExternalStore } from "react";
 import { getSavedFrame, getServerFrame, type LayoutId, pickLayout, saveFrame, subscribeFrame, WIDE } from "@/lib/layouts";
-import { getSavedLook, getServerLook, LIGHT, type Look, LOOKS, pickLook, saveLook, subscribeLook } from "@/lib/looks";
+import { AS_WINDOWS, getSavedLook, getServerLook, LIGHT, type Look, pickLook, saveLook, subscribeLook } from "@/lib/looks";
 
 // The look and the layout in use are marked on the page's <html> tag: by the script in its head the first time, and
 // by `show` after that. Everything reads them from there, so there's one answer.
@@ -13,8 +13,8 @@ function show() {
   dataset.layout = pickLayout(getSavedFrame(), matchMedia(WIDE).matches);
 }
 
-/** Changes the look at once, and keeps it. "" follows Windows. */
-export function chooseLook(look: Look | "") {
+/** Changes the look at once, and keeps it. */
+export function chooseLook(look: Look | typeof AS_WINDOWS) {
   saveLook(look);
   show();
 }
@@ -25,10 +25,10 @@ export function chooseLayout(layout: LayoutId) {
   show();
 }
 
-/** The look you chose, or "" for as Windows. */
-export function useChosenLook(): Look | "" {
+/** The look you chose, or that it's as Windows. */
+export function useChosenLook(): Look | typeof AS_WINDOWS {
   const saved = useSyncExternalStore(subscribeLook, getSavedLook, getServerLook);
-  return LOOKS.find(({ id }) => id === saved)?.id ?? "";
+  return saved === AS_WINDOWS ? AS_WINDOWS : pickLook(saved, false);
 }
 
 /** The layout you chose, which a narrow window may not show. */

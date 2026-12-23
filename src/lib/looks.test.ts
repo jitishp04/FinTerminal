@@ -4,7 +4,7 @@ import { LOOK_SCRIPT, LOOKS, pickLook } from "./looks";
 
 const css = readFileSync("src/app/globals.css", "utf8");
 
-/** A look's values, by name: { "--panel": "#171b20", … }. */
+/** A look's values, by name: { "--panel": "#181818", … }. */
 function valuesOf(id: string): Record<string, string> {
   const block = css.split(`[data-look="${id}"] {`)[1].split("}")[0];
   return Object.fromEntries([...block.matchAll(/(--[\w-]+): ([^;]+);/g)].map(([, name, value]) => [name, value]));
@@ -50,7 +50,7 @@ describe.each(LOOKS)("$title", ({ id }) => {
   });
 
   it("has chart lines that stand out from what's behind them", () => {
-    for (const line of ["--violet", "--orange", "--yellow", "--link", "--up", "--down"]) {
+    for (const line of ["--violet", "--orange", "--yellow", "--blue", "--up", "--down"]) {
       expect(contrast(color(line), color("--background")), line).toBeGreaterThanOrEqual(3);
     }
   });
@@ -70,18 +70,19 @@ describe("which look shows", () => {
   }
 
   it.each([
-    ["orange", true, "orange"],
+    ["light", false, "light"],
     ["dark", true, "dark"],
-    [null, true, "light"],
+    [null, true, "dark"],
     [null, false, "dark"],
     ["", true, "light"],
-    ["sepia", false, "dark"],
+    ["", false, "dark"],
+    ["blue", true, "dark"],
   ])("with %j saved and Windows light: %j, it's %s, before the first paint and after", (saved, light, look) => {
     expect(pickLook(saved, light)).toBe(look);
     expect(runScript(saved, light)).toBe(look);
   });
 
-  it("follows Windows where the browser keeps nothing", () => {
+  it("is dark where the browser keeps nothing", () => {
     vi.stubGlobal("document", { documentElement: { dataset: {} } });
     vi.stubGlobal("matchMedia", () => ({ matches: true }));
     vi.stubGlobal("localStorage", {
@@ -90,6 +91,6 @@ describe("which look shows", () => {
       },
     });
     new Function(LOOK_SCRIPT)();
-    expect(document.documentElement.dataset.look).toBe("light");
+    expect(document.documentElement.dataset.look).toBe("dark");
   });
 });

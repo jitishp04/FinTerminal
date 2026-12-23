@@ -38,9 +38,10 @@ const money = (value: number) => formatPrice(value, 2);
 const monthName = new Intl.DateTimeFormat("en-US", { month: "short", year: "numeric", timeZone: "UTC" });
 const dayName = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
 
-/** Every daily close of a symbol. */
-export const useHistory = (symbol: string) =>
+/** Every daily close of a symbol, where they're needed. */
+export const useHistory = (symbol: string, enabled = true) =>
   useQuery({
+    enabled,
     queryKey: ["history", symbol],
     queryFn: () => fetchApi<History>(`/api/history?symbol=${encodeURIComponent(symbol)}`),
     // Asked again only after a failure.

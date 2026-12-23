@@ -2,12 +2,12 @@
 
 import { type ReactNode, useMemo } from "react";
 import type { Command } from "@/lib/commands";
-import { comparedSince, DCA_TYPES, gradeMonths, verdictReason } from "@/lib/dca";
+import { buyLevels, comparedSince, DCA_TYPES, gradeMonths, verdictReason, ZONES } from "@/lib/dca";
 import { formatFraction, formatInteger, formatPercent, formatPrice } from "@/lib/format";
 import { peLine, reportLine } from "@/lib/inShort";
 import type { Portfolio } from "@/lib/portfolio";
 import { kindOf } from "@/lib/stockTabs";
-import { type ShortLine, trendLines } from "@/lib/thesis";
+import { trendLines } from "@/lib/thesis";
 import { CommandLink } from "../PageLink";
 import { PanelBoundary } from "../PanelBoundary";
 import { About } from "./CompanyOverview";
@@ -27,9 +27,8 @@ import { useReports } from "./useReports";
 
 const HEADLINES = 4;
 const FUNDS = new Set(["ETF", "MUTUALFUND"]);
-const TONES = { up: "text-up", down: "text-down", warn: "text-warn" };
 
-/** A stock's first tab: its chart, the verdicts in short, what you own of it, its news and what it is. Each part stands on its own. */
+/** A stock's first tab: its chart, beside it the verdicts in short and what you own of it, and under it its news and what it is. Each part stands on its own. */
 export function StockOverview({ symbol, onOpen }: { symbol: string; onOpen: (command: Command) => void }) {
   const { quote } = useQuote(symbol);
   const own = usePortfolio().portfolio?.holdings.find((holding) => holding.symbol === symbol)?.own;
@@ -41,61 +40,69 @@ export function StockOverview({ symbol, onOpen }: { symbol: string; onOpen: (com
           Yahoo Finance has no prices for {own?.name ?? symbol}, so there&apos;s no chart or trend.{" "}
           {own ? `Your portfolio counts it at the price you gave: ${formatPrice(own.price)} ${own.currency} on ${own.date}.` : "If you meant another stock, search for it by name."}
         </p>
-        <Owned symbol={symbol} />
+        <dl className="max-w-md">
+          <OwnedRows symbol={symbol} />
+        </dl>
       </div>
     );
   }
   return (
-    <div className="@container">
-      <div className="grid gap-x-8 gap-y-5 @4xl:grid-cols-[minmax(0,1fr)_20rem]">
-        <section aria-label="Price chart" className="h-88 min-w-0">
+    <div className="@container -m-(--pad)">
+      <div className="grid min-h-[calc(100cqh+2*var(--pad))] grid-cols-[minmax(0,1fr)] @4xl:grid-cols-[minmax(0,1fr)_20rem] @4xl:grid-rows-[auto_1fr]">
+        {/* As tall as the page, less the top of what's under it, so it shows that there's more. */}
+        <section aria-label="Price chart" className="h-88 min-w-0 pt-2 [--edge:var(--pad)] @4xl:h-[max(22rem,calc(100cqh+2*var(--pad)-3.5rem))]">
           <PanelBoundary command={symbol}>
             <PriceChart symbol={symbol} />
           </PanelBoundary>
         </section>
-        {/* Beside all three, however long it gets. */}
-        <Part title="In short" command={symbol} className="@4xl:row-span-3">
-          <InShort symbol={symbol} kind={kindOf(symbol, quote?.type)} />
-        </Part>
-        <Owned symbol={symbol} />
-        <Part
-          title="Latest news"
-          command={symbol}
-          more={
-            <CommandLink command={{ fn: "N", symbol, args: [] }} onOpen={onOpen} className="text-link hover:underline">
-              All news
-            </CommandLink>
-          }
-        >
-          <LatestNews symbol={symbol} />
-        </Part>
-        <Part title="About" command={symbol} className="@4xl:col-span-2">
-          <About symbol={symbol} />
-        </Part>
+        {/* Beside all the rest, however long it gets. */}
+        <section aria-label="In short" className="border-t border-border px-(--pad) py-1 @4xl:row-span-2 @4xl:border-t-0 @4xl:border-l">
+          <PanelBoundary command={symbol}>
+            <InShort symbol={symbol} kind={kindOf(symbol, quote?.type)} />
+          </PanelBoundary>
+        </section>
+        <div className="flex min-w-0 flex-col">
+          <Part
+            title="Latest news"
+            command={symbol}
+            className="border-t border-border p-(--pad)"
+            more={
+              <CommandLink command={{ fn: "N", symbol, args: [] }} onOpen={onOpen} className="text-link">
+                All news
+              </CommandLink>
+            }
+          >
+            <LatestNews symbol={symbol} />
+          </Part>
+          <Part title="About" command={symbol} className="border-t border-border p-(--pad)">
+            <About symbol={symbol} />
+          </Part>
+        </div>
       </div>
     </div>
   );
 }
 
-/** The Trend and Buy zone tabs' verdicts, the P/E and the next report, each with why. */
+/** The Trend and Buy zone tabs' verdicts, what you own of it, the P/E and the next report, each with why. */
 function InShort({ symbol, kind }: { symbol: string; kind: string }) {
   const company = kind === "EQUITY";
   return (
-    <dl className="border-b border-border">
-      <TrendRows symbol={symbol} />
+    <dl>
       {DCA_TYPES.has(kind) && <ZoneRow symbol={symbol} />}
+      <TrendRows symbol={symbol} />
+      <OwnedRows symbol={symbol} />
       {(company || FUNDS.has(kind)) && <PeRow symbol={symbol} />}
       {company && <ReportRow symbol={symbol} />}
     </dl>
   );
 }
 
-function Row({ label, value, why, tone }: Omit<ShortLine, "value"> & { value: ReactNode }) {
+function Row({ label, value, why }: { label: string; value: ReactNode; why: ReactNode }) {
   return (
-    <div className="border-t border-border py-2">
-      <div className="flex items-center justify-between gap-3">
+    <div className="border-line py-2.5 not-first:border-t">
+      <div className="flex items-baseline justify-between gap-3">
         <dt className="text-muted">{label}</dt>
-        <dd className={`text-right font-semibold ${tone ? TONES[tone] : ""}`}>{value}</dd>
+        <dd className="text-right font-semibold">{value}</dd>
       </div>
       <dd className="text-xs text-pretty text-muted">{why}</dd>
     </div>
@@ -109,7 +116,7 @@ function TrendRows({ symbol }: { symbol: string }) {
   const { thesis, weeks } = useThesis(symbol);
   if (!thesis.data) return <Waiting label="Trend" error={thesis.error} />;
   if (weeks.length === 0) return <Row label="Trend" value="n/a" why={`No price history for ${symbol}.`} />;
-  return trendLines(symbol, thesis.data, weeks).map((line) => <Row key={line.label} {...line} />);
+  return trendLines(symbol, thesis.data, weeks).map(({ label, value, why }) => <Row key={label} label={label} value={value} why={why} />);
 }
 
 function ZoneRow({ symbol }: { symbol: string }) {
@@ -120,7 +127,19 @@ function ZoneRow({ symbol }: { symbol: string }) {
   if (!data) return <Waiting label={label} error={error} />;
   if (!latest) return <Row label={label} value="n/a" why={`Yahoo has no daily closes for ${symbol}.`} />;
   const why = `${verdictReason(latest, comparedSince(verdicts))}${latest.falling ? " Still falling: below a falling 10-month average." : ""}`;
-  return <Row label={label} value={<ZoneName zone={latest.zone} />} why={why} />;
+  const next = buyLevels(verdicts).find(({ zone }) => ZONES[zone].multiple > ZONES[latest.zone].multiple);
+  return (
+    <Row
+      label={label}
+      value={<ZoneName zone={latest.zone} />}
+      why={
+        <>
+          {why}
+          {next && ` It turns ${next.zone} under ${formatPrice(next.under)}.`}
+        </>
+      }
+    />
+  );
 }
 
 function PeRow({ symbol }: { symbol: string }) {
@@ -134,21 +153,10 @@ function ReportRow({ symbol }: { symbol: string }) {
 }
 
 /** What you own of it, or nothing when that's none. */
-function Owned({ symbol }: { symbol: string }) {
+function OwnedRows({ symbol }: { symbol: string }) {
   const { portfolio, error } = usePortfolio();
-  if (error && !portfolio) {
-    return (
-      <Part title="What you own" command={symbol}>
-        <SourceError error={error} />
-      </Part>
-    );
-  }
-  if (!portfolio?.holdings.some((holding) => holding.symbol === symbol)) return null;
-  return (
-    <Part title="What you own" command={symbol}>
-      <OwnedFigures symbol={symbol} portfolio={portfolio} />
-    </Part>
-  );
+  if (error && !portfolio) return <Waiting label="You own" error={error} />;
+  return portfolio?.holdings.some((holding) => holding.symbol === symbol) ? <OwnedFigures symbol={symbol} portfolio={portfolio} /> : null;
 }
 
 function OwnedFigures({ symbol, portfolio }: { symbol: string; portfolio: Portfolio }) {
@@ -157,43 +165,37 @@ function OwnedFigures({ symbol, portfolio }: { symbol: string; portfolio: Portfo
   const { shares, value, weight, target, gain, needs, missing } = valued.holdings.find((holding) => holding.symbol === symbol)!;
   const waiting = loading ? "…" : "n/a";
   return (
-    <dl className="grid grid-cols-[repeat(auto-fit,minmax(9rem,1fr))] gap-x-6 gap-y-2 border-t border-border pt-2">
-      <Figure label={`Value, ${base}`} value={value === undefined ? waiting : formatInteger(value)} note={`${formatShares(shares)} shares${value === undefined && !loading && missing ? `, ${missing}` : ""}`} />
-      <Figure
-        label={`Gain, ${base}`}
+    <>
+      <Row
+        label="You own"
+        value={value === undefined ? waiting : `${formatInteger(value)} ${base}`}
+        why={`${formatShares(shares)} shares${value === undefined && !loading && missing ? `, ${missing}` : ""}.`}
+      />
+      <Row
+        label="Gain"
         value={
           gain ? (
             <>
-              <Move amount={gain.total} /> <span className={toneOf(gain.total)}>({formatPercent(gain.percent)})</span>
+              <Move amount={gain.total} /> <span className={`ml-1 text-xs font-normal ${toneOf(gain.total)}`}>{formatPercent(gain.percent)}</span>
             </>
           ) : (
             waiting
           )
         }
-        note={
+        why={
           gain?.price !== undefined && gain.rate ? (
             <>
-              Price <Move amount={gain.price} />, currency <Move amount={Math.round(gain.total) - Math.round(gain.price)} />
+              <Move amount={gain.price} /> from the price, <Move amount={Math.round(gain.total) - Math.round(gain.price)} /> from the exchange rate.
             </>
           ) : gain || loading ? (
-            "Since you bought"
+            "Since you bought."
           ) : (
-            needs && `Add its average cost in ${needs} to your portfolio to see it`
+            needs && `Add its average cost in ${needs} to your portfolio to see it.`
           )
         }
       />
-      <Figure label="Share of your portfolio" value={weight === undefined || loading ? waiting : formatFraction(weight)} note={target === undefined ? "No target set" : `Your target is ${formatFraction(target)}`} />
-    </dl>
-  );
-}
-
-function Figure({ label, value, note }: { label: string; value: ReactNode; note: ReactNode }) {
-  return (
-    <div>
-      <dt className="text-xs text-muted">{label}</dt>
-      <dd className="text-base font-semibold">{value}</dd>
-      <dd className="text-xs text-muted">{note}</dd>
-    </div>
+      <Row label="Share of your portfolio" value={weight === undefined || loading ? waiting : formatFraction(weight)} why={target === undefined ? "You have no target for it." : `Your target is ${formatFraction(target)}.`} />
+    </>
   );
 }
 
@@ -210,7 +212,7 @@ function LatestNews({ symbol }: { symbol: string }) {
   }
   if (data.items.length === 0) return <p className="text-muted">{data.notes[0] ?? `No headlines for ${symbol} right now.`}</p>;
   return (
-    <ul className="border-t border-border">
+    <ul>
       {data.items.slice(0, HEADLINES).map((item) => (
         <Headline key={item.url} item={item} />
       ))}

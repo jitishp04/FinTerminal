@@ -12,15 +12,20 @@ import {
 import { useEffect, useRef } from "react";
 import { minBarSpacing, OVERLAYS, toSeries, type Overlay } from "@/lib/chartData";
 import { priceDecimals } from "@/lib/format";
+import type { BuyLevel } from "@/lib/dca";
 import type { Chart } from "@/lib/types";
 import { chartLook, cssColor as color } from "./chartLook";
+import { ZoneBands } from "./zoneBands";
 
 export type ChartStyle = "Candles" | "Line";
 
 /** Each overlay's line color: a CSS variable from globals.css. */
-export const OVERLAY_COLORS: Record<Overlay, string> = { "EMA 20": "--violet", "SMA 50": "--orange", "SMA 200": "--link" };
+export const OVERLAY_COLORS: Record<Overlay, string> = { "EMA 20": "--violet", "SMA 50": "--orange", "SMA 200": "--blue" };
 
 const OVERLAY_NAMES = Object.keys(OVERLAYS) as Overlay[];
+
+/** One list, as another would have the chart drawn again. */
+const NO_LEVELS: BuyLevel[] = [];
 
 interface Handles {
   chart: IChartApi;
@@ -28,39 +33,49 @@ interface Handles {
   line: ISeriesApi<"Line">;
   volume: ISeriesApi<"Histogram">;
   overlays: Record<Overlay, ISeriesApi<"Line">>;
+  /** Behind the candles and behind the line: only the one on screen is drawn. */
+  bands: ZoneBands[];
   volumeUp: string;
   volumeDown: string;
 }
 
 const at = (time: number) => time as UTCTimestamp;
 
-/** TradingView Lightweight Charts with volume and moving averages. Fills its parent. */
-export function CandleChart({ data, style, overlays }: { data: Chart; style: ChartStyle; overlays: Overlay[] }) {
+interface CandleChartProps {
+  data: Chart;
+  style: ChartStyle;
+  overlays: Overlay[];
+  /** The prices to shade the buy zones from, if any. */
+  levels?: BuyLevel[];
+}
+
+/** TradingView Lightweight Charts with moving averages, the buy zones, and volume under candles. Fills its parent. */
+export function CandleChart({ data, style, overlays, levels = NO_LEVELS }: CandleChartProps) {
   const container = useRef<HTMLDivElement>(null);
   const handles = useRef<Handles | null>(null);
   // The symbol and range on screen: fit them once, then let refreshes keep the user's zoom.
   const fitted = useRef("");
 
   useEffect(() => {
-    const [up, down, border] = [color("--up"), color("--down"), color("--border")];
+    const [up, down] = [color("--up"), color("--down")];
 
     const chart = createChart(container.current!, {
       ...chartLook(),
       autoSize: true,
-      rightPriceScale: { borderColor: border, scaleMargins: { top: 0.08, bottom: 0.25 } },
-      timeScale: { borderColor: border, lockVisibleTimeRangeOnResize: true },
+      rightPriceScale: { borderVisible: false },
+      timeScale: { borderVisible: false, lockVisibleTimeRangeOnResize: true },
     });
-    const line = { lineWidth: 1, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false } as const;
+    const thin = { lineWidth: 1, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false } as const;
+    const candles = chart.addSeries(CandlestickSeries, { upColor: up, downColor: down, wickUpColor: up, wickDownColor: down, borderVisible: false });
+    const line = chart.addSeries(LineSeries, { color: color("--foreground"), lineWidth: 2 });
+    const bands = [new ZoneBands(), new ZoneBands()];
+    candles.attachPrimitive(bands[0]);
+    line.attachPrimitive(bands[1]);
     handles.current = {
       chart,
-      candles: chart.addSeries(CandlestickSeries, {
-        upColor: up,
-        downColor: down,
-        wickUpColor: up,
-        wickDownColor: down,
-        borderVisible: false,
-      }),
-      line: chart.addSeries(LineSeries, { color: color("--foreground"), lineWidth: 2, visible: false }),
+      candles,
+      line,
+      bands,
       volume: chart.addSeries(HistogramSeries, {
         priceScaleId: "volume",
         priceFormat: { type: "volume" },
@@ -70,7 +85,7 @@ export function CandleChart({ data, style, overlays }: { data: Chart; style: Cha
       overlays: Object.fromEntries(
         OVERLAY_NAMES.map((name) => [
           name,
-          chart.addSeries(LineSeries, { ...line, color: color(OVERLAY_COLORS[name]), visible: false }),
+          chart.addSeries(LineSeries, { ...thin, color: color(OVERLAY_COLORS[name]), visible: false }),
         ]),
       ) as Record<Overlay, ISeriesApi<"Line">>,
       volumeUp: `${up}55`,
@@ -101,8 +116,6 @@ export function CandleChart({ data, style, overlays }: { data: Chart; style: Cha
     h.volume.setData(
       traded.map((b) => ({ time: at(b.time), value: b.volume, color: b.close >= b.open ? h.volumeUp : h.volumeDown })),
     );
-    // With no volume at all, the price can use the space kept for it.
-    h.chart.priceScale("right").applyOptions({ scaleMargins: { top: 0.08, bottom: traded.length > 0 ? 0.25 : 0.08 } });
     for (const name of OVERLAY_NAMES) {
       h.overlays[name].applyOptions({ priceFormat });
       h.overlays[name].setData(lines[name].map((p) => ({ time: at(p.time), value: p.value })));
@@ -121,10 +134,22 @@ export function CandleChart({ data, style, overlays }: { data: Chart; style: Cha
   useEffect(() => {
     const h = handles.current;
     if (!h) return;
-    h.candles.applyOptions({ visible: style === "Candles" });
-    h.line.applyOptions({ visible: style === "Line" });
+    const candles = style === "Candles";
+    h.candles.applyOptions({ visible: candles });
+    h.line.applyOptions({ visible: !candles });
+    h.volume.applyOptions({ visible: candles });
+    // The price has all the height where there's no volume under it.
+    h.chart.priceScale("right").applyOptions({ scaleMargins: { top: 0.08, bottom: candles && h.volume.data().length > 0 ? 0.25 : 0.08 } });
+    h.bands.forEach((bands, i) => bands.set((i === 0) === candles ? levels : []));
+    h.chart.applyOptions({ grid: { horzLines: { visible: levels.length === 0 } } });
+    // Room for the zones' prices, clear of the line.
+    const room = levels.length === 0 ? 0 : 76;
+    if ((h.chart.timeScale().options().rightOffsetPixels ?? 0) !== room) {
+      h.chart.applyOptions({ timeScale: { rightOffsetPixels: room } });
+      h.chart.timeScale().fitContent();
+    }
     for (const name of OVERLAY_NAMES) h.overlays[name].applyOptions({ visible: overlays.includes(name) });
-  }, [style, overlays]);
+  }, [data, style, overlays, levels]);
 
   return <div ref={container} role="figure" aria-label={`${data.symbol} chart, ${data.range}`} className="absolute inset-0" />;
 }

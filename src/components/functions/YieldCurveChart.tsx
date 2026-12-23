@@ -44,7 +44,7 @@ export function YieldCurveChart({ curve }: { curve: YieldCurve }) {
     });
     // Oldest first, so the latest draws on top.
     const yearAgo = chart.addSeries(LineSeries, {
-      color: cssColor("--link"),
+      color: cssColor("--blue"),
       lineWidth: 1,
       lineStyle: LineStyle.Dotted,
     });

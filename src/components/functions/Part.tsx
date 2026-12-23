@@ -17,7 +17,7 @@ export function Part({ title, command, className = "", more, children }: PartPro
   return (
     <section aria-labelledby={id} className={`flex min-w-0 flex-col gap-1 ${className}`}>
       <div className="flex items-baseline justify-between gap-3">
-        <h2 id={id} className="text-base font-semibold">
+        <h2 id={id} className="font-semibold">
           {title}
         </h2>
         {more}

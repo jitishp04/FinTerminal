@@ -2,21 +2,22 @@
 
 import { useState } from "react";
 import type { Command } from "@/lib/commands";
-import { formatInteger, formatPercent } from "@/lib/format";
 import { PORTFOLIO_TABS } from "@/lib/pages";
 import { BASES, type Portfolio as Positions } from "@/lib/portfolio";
 import type { TypedRules } from "@/lib/targets";
 import { CommandLink } from "../PageLink";
-import { Move, toneOf } from "./Move";
+import { TAB, TAB_ROW } from "../PageTabs";
+import { Move } from "./Move";
 import { NotInTotal } from "./NotInTotal";
 import { PortfolioExposure } from "./PortfolioExposure";
 import { PortfolioHoldings } from "./PortfolioHoldings";
-import { FIELD, holdingLabel } from "./portfolioLook";
+import { holdingLabel } from "./portfolioLook";
 import { PortfolioMoney } from "./PortfolioMoney";
 import { PortfolioReturn } from "./PortfolioReturn";
 import { PortfolioRisk } from "./PortfolioRisk";
 import { PortfolioTargets } from "./PortfolioTargets";
 import { QuotesError } from "./quotes";
+import { Figure, Totals } from "./Totals";
 import { usePortfolio, useValued } from "./usePortfolio";
 
 /** What you own, valued in one currency on live prices. `view` is the tab: "RISK", or none for the holdings. */
@@ -47,21 +48,15 @@ function PortfolioPanel({ view, portfolio, save, onOpen }: PanelProps) {
   const [typedRules, setTypedRules] = useState<TypedRules | null>(null);
   const [money, setMoney] = useState("");
   const { valued, loading, error, hasData } = useValued(portfolio);
-  const { total, today, gain } = valued;
+  const { gain } = valued;
   const empty = valued.holdings.length === 0 && valued.cash.length === 0;
   const names = new Map(valued.holdings.map(({ symbol, quote, own }) => [symbol, quote?.name ?? own?.name]));
   const label = (symbol: string) => holdingLabel(symbol, names.get(symbol));
 
   const tabs = !empty && (
-    <nav aria-label="Portfolio" className="-ml-1.5 flex flex-wrap gap-0.5">
+    <nav aria-label="Portfolio" className="flex flex-wrap gap-x-5">
       {PORTFOLIO_TABS.map(({ title, fn, arg }) => (
-        <CommandLink
-          key={title}
-          command={{ fn, args: arg ? [arg] : [] }}
-          onOpen={onOpen}
-          aria-current={arg === view ? "page" : undefined}
-          className={`rounded-sm px-1.5 py-0.5 focus-visible:outline focus-visible:outline-accent ${arg === view ? "bg-selected text-on-selected" : "text-muted hover:bg-hover hover:text-foreground"}`}
-        >
+        <CommandLink key={title} command={{ fn, args: arg ? [arg] : [] }} onOpen={onOpen} aria-current={arg === view ? "page" : undefined} className={TAB(arg === view)}>
           {title}
         </CommandLink>
       ))}
@@ -69,35 +64,28 @@ function PortfolioPanel({ view, portfolio, save, onOpen }: PanelProps) {
   );
 
   return (
-    <div className="@container flex flex-col gap-2">
-      <div className="flex flex-wrap items-baseline gap-x-5 gap-y-1">
-        <p className="flex items-baseline gap-2">
-          <span className="sr-only">Total</span>
-          <span className="text-2xl leading-tight font-semibold tracking-tight">{loading && total === 0 ? "…" : formatInteger(total)}</span>
-          <select aria-label="Currency to value everything in" value={base} disabled={save.isPending} onChange={(e) => save.mutate({ ...portfolio, base: e.target.value })} className={FIELD}>
-            {[...new Set([base, ...BASES])].map((code) => (
-              <option key={code}>{code}</option>
-            ))}
-          </select>
-        </p>
-        {!loading && total > 0 && (
-          <p>
-            <span className="text-muted">Today </span>
-            <Move amount={today} />
-            {valued.todayPercent !== undefined && <span className={toneOf(today)}> ({formatPercent(valued.todayPercent)})</span>}
-          </p>
-        )}
-        {!loading && gain && (
-          <>
-            <p>
-              <span className="text-muted">Gain </span>
-              <Move amount={gain.total} />
-              <span className={toneOf(gain.total)}> ({formatPercent(gain.percent)})</span>
-            </p>
-            <GainParts {...gain} />
-          </>
-        )}
-      </div>
+    <div className="@container flex flex-col gap-3">
+      <Totals
+        valued={valued}
+        loading={loading}
+        label={
+          <label>
+            Portfolio, in{" "}
+            <select
+              value={base}
+              disabled={save.isPending}
+              onChange={(e) => save.mutate({ ...portfolio, base: e.target.value })}
+              className="rounded-sm bg-background text-foreground focus-visible:outline focus-visible:outline-accent"
+            >
+              {[...new Set([base, ...BASES])].map((code) => (
+                <option key={code}>{code}</option>
+              ))}
+            </select>
+          </label>
+        }
+      >
+        {gain && <GainParts {...gain} />}
+      </Totals>
 
       <QuotesError error={error} hasData={hasData} />
       {!loading && <NotInTotal valued={valued} />}
@@ -105,7 +93,7 @@ function PortfolioPanel({ view, portfolio, save, onOpen }: PanelProps) {
         <PortfolioHoldings portfolio={portfolio} valued={valued} loading={loading} save={save} tabs={tabs} onOpen={onOpen} />
       ) : (
         <>
-          {tabs}
+          <div className={TAB_ROW}>{tabs}</div>
           {save.error && (
             <p role="alert" className="text-down">
               Couldn&apos;t save: {save.error.message}
@@ -146,13 +134,18 @@ function PortfolioPanel({ view, portfolio, save, onOpen }: PanelProps) {
 function GainParts({ total, price, unsplit }: { total: number; price: number; unsplit: number }) {
   const [fromPrice, rest] = [Math.round(price), Math.round(unsplit)];
   return (
-    <p className="text-xs text-muted">
-      From share prices <Move amount={fromPrice} />, from exchange rates <Move amount={Math.round(total) - fromPrice - rest} />
+    <>
+      <Figure label="From prices">
+        <Move amount={fromPrice} />
+      </Figure>
+      <Figure label="From currencies">
+        <Move amount={Math.round(total) - fromPrice - rest} />
+      </Figure>
       {rest !== 0 && (
-        <>
-          , not split <Move amount={rest} />
-        </>
+        <Figure label="Not split">
+          <Move amount={rest} />
+        </Figure>
       )}
-    </p>
+    </>
   );
 }

@@ -2,8 +2,8 @@ import { createLocalStore } from "./localStore";
 
 /** How the window is laid out. Any of them goes with any look. */
 export const LAYOUTS = [
-  { id: "pages", title: "Pages", description: "A menu on the left, and one page at a time." },
-  { id: "list", title: "List and detail", description: "Your stocks always on the left, and the menu on top. It starts on your largest holding." },
+  { id: "pages", title: "Pages", description: "One page at a time, with your stocks beside the one you open." },
+  { id: "list", title: "List and detail", description: "Your stocks beside every page. It starts on your largest holding." },
   { id: "desk", title: "Desk", description: "Several screens at once, as tiles you size and place. Keep a desk for each job." },
 ] as const;
 

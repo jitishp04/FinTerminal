@@ -2,6 +2,7 @@ import type { Ref } from "react";
 import type { Command } from "@/lib/commands";
 import { typeLabel } from "@/lib/keyStats";
 import type { Tab } from "@/lib/pages";
+import { shortName } from "@/lib/shortName";
 import { stockTabs } from "@/lib/stockTabs";
 import { Price, useQuote } from "./functions/QuoteLine";
 import { usePortfolio } from "./functions/usePortfolio";
@@ -24,15 +25,15 @@ export function StockHeading({ symbol, open, ref, onOpen }: StockHeadingProps) {
 
   return (
     <>
-      <div className="flex flex-wrap items-end justify-between gap-x-6">
-        <div className="min-w-0">
-          <p className="truncate text-xs text-muted">{[name && symbol, quote?.exchange, kind].filter(Boolean).join(" · ") || "\u00a0"}</p>
-          <h1 ref={ref} tabIndex={-1} className="truncate text-xl font-semibold outline-none">
-            {name ?? symbol}
+      <div className="flex flex-wrap items-baseline justify-between gap-x-6">
+        <div className="flex min-w-0 items-baseline gap-x-3 max-md:flex-wrap">
+          <h1 ref={ref} tabIndex={-1} title={name} className="truncate text-[1.625rem] leading-tight font-semibold tracking-tight outline-none">
+            {name ? shortName(name) : symbol}
           </h1>
+          <p className="shrink-0 truncate text-muted">{[name && symbol, quote?.exchange, kind].filter(Boolean).join(", ") || "\u00a0"}</p>
         </div>
         <p className="flex items-baseline gap-2 whitespace-nowrap">
-          {quote ? <Price quote={quote} error={error} className="text-xl" /> : <span className="text-muted">{quote === null ? "No price" : error?.message}</span>}
+          {quote ? <Price quote={quote} error={error} className="text-[1.625rem] leading-tight tracking-tight" /> : <span className="text-muted">{quote === null ? "No price" : error?.message}</span>}
         </p>
       </div>
       <PageTabs label={name ?? symbol} tabs={stockTabs(symbol, quote === null ? null : quote?.type, open)} open={open} symbol={symbol} onOpen={onOpen} />

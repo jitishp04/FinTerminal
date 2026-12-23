@@ -108,7 +108,6 @@ export function Desk() {
         onSearchClosed={() => setAdding(false)}
         current={adding ? undefined : used?.command}
         onRun={run}
-        menu={false}
       >
         <h1 className="shrink-0 font-semibold">FinTerminal</h1>
       </TopBar>

@@ -4,7 +4,7 @@ A market terminal for your own portfolio that runs on your own PC, built only on
 
 https://github.com/user-attachments/assets/ecdd9a44-452f-4aa7-a6f5-3d40d39833e3
 
-**The terminal:** your portfolio, a page for every stock, the markets and the US economy, from one menu and one search. Charts, a thesis check, a DCA optimizer, DCF valuation, SEC filings, options, screens and live prices, in three layouts and four looks. [Using it](#using-it).
+**The terminal:** your portfolio, a page for every stock, the markets and the US economy, from one menu and one search. Charts, a thesis check, a DCA optimizer, DCF valuation, SEC filings, options, screens and live prices, in three layouts, dark or light. [Using it](#using-it).
 
 **With Claude:**
 - **An MCP server.** Claude Code uses FinTerminal's data as seven read-only tools. The app itself never calls a model. [Using it with Claude](#using-it-with-claude).
@@ -77,7 +77,7 @@ The running server picks up a new key by itself. Reload the page afterwards.
 
 ## Using it
 
-FinTerminal is a set of pages, in the menu on the left:
+FinTerminal is a set of pages, in the menu on top:
 
 | Page | What's on it |
 |---|---|
@@ -101,15 +101,15 @@ Press Ctrl K or just start typing, then press Enter to open the first result. Ty
 
 ### Layouts and looks
 
-**Settings**, at the bottom of the menu, has three layouts and four looks, to switch between as you like. They're saved in the browser.
+**Settings**, at the right of the menu, has three layouts and two looks, to switch between as you like. They're saved in the browser.
 
 | Layout | |
 |---|---|
-| **Pages** | A menu on the left, and one page at a time |
-| **List and detail** | Your stocks always on the left, and the menu on top. It starts on your largest holding |
+| **Pages** | One page at a time, with your stocks beside the one you open |
+| **List and detail** | Your stocks beside every page. It starts on your largest holding |
 | **Desk** | Several pages at once, as tiles you size and place, with a desk for each job |
 
-The looks are **Dark**, **Light**, **White and blue**, and **Black and orange**. Until you pick one, it follows Windows' light or dark setting. On a phone every layout shows as Pages.
+The looks are **Dark**, which it starts in, and **Light**. **As Windows** follows Windows' own setting. On a phone every layout shows as Pages.
 
 **Desk** starts with two desks: Morning (your portfolio, a chart, the markets and the news) and Buying day (new money, and a stock's buy zone and trend). Click a holding in one tile, and the tiles that follow it change to that stock. "Open full size", at the right of a tile's title, opens its page, and Back returns to the desk. **Arrange** changes a desk: drag a tile onto another to trade places, or by its corner to size it, name the desk, or remove a tile. **Add a tile** opens the search, and what you pick gets a tile of its own.
 

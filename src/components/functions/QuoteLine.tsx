@@ -59,7 +59,6 @@ export function Price({ quote, error, className }: { quote: Quote; error: Error 
       <span className={`font-semibold ${className}`}>{formatPrice(quote.price, decimals)}</span>
       {quote.change !== undefined && (
         <span className={tone}>
-          {change > 0 ? "▲ " : change < 0 ? "▼ " : ""}
           {formatChange(change, decimals)}
           {quote.changePercent !== undefined && ` (${formatPercent(quote.changePercent)})`}
         </span>

@@ -87,12 +87,7 @@ export function quoteColumns<Row>(quoteOf: (row: Row) => Quote | undefined, { lo
       cell: (row) => {
         const { price = 0, change } = quoteOf(row) ?? {};
         if (change === undefined) return <span className="text-muted">—</span>;
-        return (
-          <span className={toneOf(change)}>
-            {change > 0 ? "▲ " : change < 0 ? "▼ " : ""}
-            {formatChange(change, places(row, price))}
-          </span>
-        );
+        return <span className={toneOf(change)}>{formatChange(change, places(row, price))}</span>;
       },
     },
     {

@@ -13,12 +13,12 @@ const PRICE_SHARE = 3;
 /** Each zone's bar in the strip: buy zones up by their multiple, trims down. */
 const BAR: Record<ZoneId, number> = { "4X": 4, "3X": 3, "2X": 2, "1X": 1, LIGHT_TRIM: -1, STRONG_TRIM: -2 };
 
-/** A zone's colour, as a CSS variable and an alpha in hex: deeper buy zones are brighter. */
-export const ZONE_COLORS: Record<ZoneId, [string, string]> = {
-  "4X": ["--up", "ff"],
-  "3X": ["--up", "bb"],
-  "2X": ["--up", "77"],
-  "1X": ["--muted", "66"],
+/** A zone's colour in the strip, as a CSS variable and an alpha in hex: deeper buy zones stand out more. */
+const ZONE_COLORS: Record<ZoneId, [string, string]> = {
+  "4X": ["--foreground", "ff"],
+  "3X": ["--foreground", "bb"],
+  "2X": ["--foreground", "77"],
+  "1X": ["--foreground", "33"],
   LIGHT_TRIM: ["--warn", "cc"],
   STRONG_TRIM: ["--down", "ff"],
 };
@@ -102,13 +102,22 @@ export function DcaChart({
   return <div ref={container} role="figure" aria-label={label} className="absolute inset-0" />;
 }
 
-/** A zone's name with its colour, for tables and the verdict. */
-export function ZoneName({ zone, className = "" }: { zone: ZoneId; className?: string }) {
-  const [name, alpha] = ZONE_COLORS[zone];
+/** A zone as four bars, one filled for each time the normal amount. A trim has none. */
+export const ZoneBars = ({ zone }: { zone: ZoneId }) => (
+  <span aria-hidden className="inline-flex shrink-0 gap-0.75">
+    {[1, 2, 3, 4].map((bar) => (
+      <span key={bar} className={`h-3.25 w-1.25 rounded-[1px] ${bar <= ZONES[zone].multiple ? "bg-foreground" : "bg-foreground/18"}`} />
+    ))}
+  </span>
+);
+
+/** A zone's bars and its name: "4X Extreme buy", or in a table "4X". */
+export function ZoneName({ zone, short = false, className = "" }: { zone: ZoneId; short?: boolean; className?: string }) {
+  const { label, multiple } = ZONES[zone];
   return (
-    <span className={`inline-flex items-center gap-1.5 ${className}`}>
-      <span aria-hidden className="size-2 shrink-0 rounded-full" style={{ backgroundColor: `color-mix(in srgb, var(${name}) ${Math.round((parseInt(alpha, 16) / 255) * 100)}%, transparent)` }} />
-      {ZONES[zone].label}
+    <span title={short ? label : undefined} className={`inline-flex items-baseline gap-2 ${className}`}>
+      <ZoneBars zone={zone} />
+      {short && multiple > 0 ? zone : label}
     </span>
   );
 }

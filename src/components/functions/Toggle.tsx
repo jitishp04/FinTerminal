@@ -7,7 +7,7 @@ export function Toggle({ pressed, onClick, children }: { pressed: boolean; onCli
       type="button"
       aria-pressed={pressed}
       onClick={onClick}
-      className={`flex items-center rounded-sm px-1.5 py-0.5 ${pressed ? "bg-selected text-on-selected" : "text-muted hover:bg-hover hover:text-foreground"}`}
+      className={`flex shrink-0 items-center rounded-sm px-1.5 py-0.5 whitespace-nowrap focus-visible:outline focus-visible:outline-accent ${pressed ? "bg-selected text-on-selected" : "text-muted hover:bg-hover hover:text-foreground"}`}
     >
       {children}
     </button>

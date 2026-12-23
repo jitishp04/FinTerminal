@@ -1,112 +1,72 @@
 @import "tailwindcss";
 
 /*
- * The four looks. Colours are named by their job: `accent` marks what the keyboard is on, `selected` what's chosen,
- * `warn` what needs a look, and `up` and `down` are only for up and down. Violet, orange and yellow are for chart
+ * The two looks, of one design: neutral, with colour only in the data. Colours are named by their job: `accent` marks
+ * what the keyboard is on, `selected` what's chosen, `warn` what needs a look, and `up` and `down` are only for up and
+ * down. `border` parts the areas of a page and `line` the rows in one. Violet, orange, yellow and blue are for chart
  * lines. looks.test.ts checks that each look has every value, and that its text can be read.
  */
 :root,
 [data-look="dark"] {
   color-scheme: dark;
-  --background: #0f1215;
-  --panel: #171b20;
-  --border: #272d34;
-  --hover: #1d2228;
-  --selected: #262d35;
-  --on-selected: #edf0f3;
-  --foreground: #edf0f3;
-  --muted: #9aa4af;
-  --accent: #7db2ff;
-  --warn: #f2b84b;
-  --up: #4cc38a;
-  --down: #ff7a70;
-  --link: #7db2ff;
+  --background: #101010;
+  --panel: #181818;
+  --border: #2e2e2c;
+  --line: #1f1f1e;
+  --hover: #1a1a19;
+  --selected: #282826;
+  --on-selected: #ffffff;
+  --foreground: #efeeea;
+  --muted: #9c9a93;
+  --accent: #ffffff;
+  --warn: #e9b44c;
+  --up: #5fc77f;
+  --down: #ff7a5e;
+  --link: #efeeea;
   --violet: #b58cf5;
   --orange: #f0913a;
   --yellow: #e5c04b;
-  --font-text: var(--font-inter);
-  --text: 14px;
-  --radius: 6px;
-  /* Above and below a table's cells. */
-  --row: 6px;
+  --blue: #74a9ff;
 }
 
 [data-look="light"] {
   color-scheme: light;
-  --background: #f4f5f6;
-  --panel: #ffffff;
-  --border: #dfe3e7;
-  --hover: #eceff1;
-  --selected: #e6e9ec;
-  --on-selected: #14181d;
-  --foreground: #14181d;
-  --muted: #59636e;
-  --accent: #1f5fd0;
-  --warn: #8a5a00;
-  --up: #0a7547;
-  --down: #bf2f27;
-  --link: #1f5fd0;
-  --violet: #7a3fd1;
-  --orange: #c2570c;
-  --yellow: #a07400;
-  --font-text: var(--font-inter);
-  --text: 14px;
-  --radius: 6px;
-  --row: 6px;
-}
-
-[data-look="blue"] {
-  color-scheme: light;
   --background: #ffffff;
-  --panel: #f6f8fb;
-  --border: #dce1e6;
-  --hover: #eff3f8;
-  --selected: #e3edfc;
-  --on-selected: #1457c8;
-  --foreground: #14181d;
-  --muted: #5a6572;
-  --accent: #1457c8;
-  --warn: #8a5a00;
-  --up: #0a7547;
-  --down: #bc2c25;
-  --link: #1457c8;
+  --panel: #f8f8f6;
+  --border: #d9d8d3;
+  --line: #ecebe7;
+  --hover: #f5f5f2;
+  --selected: #eae9e5;
+  --on-selected: #000000;
+  --foreground: #161614;
+  --muted: #64625b;
+  --accent: #161614;
+  --warn: #875700;
+  --up: #0a7240;
+  --down: #b8361a;
+  --link: #161614;
   --violet: #7a3fd1;
   --orange: #c2570c;
   --yellow: #a07400;
-  --font-text: var(--font-inter);
-  --text: 14px;
-  --radius: 6px;
-  --row: 6px;
+  --blue: #1f5fd0;
 }
 
-[data-look="orange"] {
-  color-scheme: dark;
-  --background: #000000;
-  --panel: #101010;
-  --border: #2c2c2c;
-  --hover: #1c1c1c;
-  --selected: #2c2c2c;
-  --on-selected: #ffb224;
-  --foreground: #f0f0f0;
-  --muted: #a0a0a0;
-  --accent: #ffb224;
-  --warn: #ffb224;
-  --up: #3dd68c;
-  --down: #ff6b62;
-  --link: #5fb4ff;
-  --violet: #c38cff;
-  --orange: #ffa028;
-  --yellow: #f7c948;
-  --font-text: var(--font-jetbrains);
-  --text: 13px;
-  --radius: 3px;
-  --row: 2px;
+:root {
+  /* Around a page's contents. An area that reaches the edges takes it back. */
+  --pad: 0.75rem;
+  /* Above and below a table's cells, and at the ends of its rows. */
+  --row: 5px;
+  --edge: 0px;
+  @media (width >= 48rem) {
+    --pad: 1.25rem;
+  }
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-panel: var(--panel);
   --color-border: var(--border);
+  --color-line: var(--line);
   --color-hover: var(--hover);
   --color-selected: var(--selected);
   --color-on-selected: var(--on-selected);
@@ -119,8 +79,12 @@
   --color-link: var(--link);
   --color-violet: var(--violet);
   --color-orange: var(--orange);
-  --font-mono: var(--font-jetbrains);
-  --radius-sm: var(--radius);
+  --color-blue: var(--blue);
+  /* Small print you can read. What sets it apart is its colour. */
+  --text-xs: 0.8125rem;
+  --text-xs--line-height: 1.4;
+  --font-weight-semibold: 500;
+  --radius-sm: 4px;
   /* Wide enough for the list of your stocks beside a page: 1,100px. */
   --breakpoint-beside: 68.75rem;
   --animate-flash-up: flash-up 1s ease-out;
@@ -146,7 +110,15 @@
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: var(--font-text), system-ui, sans-serif;
-  font-size: var(--text);
+  font-family: var(--font-geist), system-ui, sans-serif;
+  font-size: 14px;
   font-variant-numeric: tabular-nums;
+}
+
+@layer components {
+  /* A link has no colour of its own, so it's underlined. */
+  .text-link {
+    text-decoration: underline 1px color-mix(in srgb, currentColor 45%, transparent);
+    text-underline-offset: 3px;
+  }
 }

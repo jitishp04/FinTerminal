@@ -62,8 +62,6 @@ export function CandleChart({ data, style, overlays, levels = NO_LEVELS }: Candl
     const chart = createChart(container.current!, {
       ...chartLook(),
       autoSize: true,
-      rightPriceScale: { borderVisible: false },
-      timeScale: { borderVisible: false, lockVisibleTimeRangeOnResize: true },
     });
     const thin = { lineWidth: 1, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false } as const;
     const candles = chart.addSeries(CandlestickSeries, { upColor: up, downColor: down, wickUpColor: up, wickDownColor: down, borderVisible: false });

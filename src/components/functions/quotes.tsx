@@ -14,9 +14,6 @@ import { LIVE_REFRESH, useLive } from "./useLive";
 
 const REFRESH = 10_000;
 
-export const QUOTE_TABLE =
-  "w-full text-right whitespace-nowrap [&_td]:px-1 [&_td]:py-(--row) [&_th]:px-1 [&_th]:py-(--row) [&_th]:font-normal";
-
 /**
  * Quotes for a list, refreshed by one batched request that panels showing the same list share.
  * US stocks and funds also move with each trade, and while all of a list's symbols stream, the request comes less often.

@@ -24,7 +24,14 @@ const RULES: Record<SignalLabel, string> = { BUY: BUY_RULE, VOL: VOL_RULE, "BUY+
 const MOMENTUM_RULE =
   "Strong momentum: the week closed above the upper band with RSI at 70 or higher. Followed by better than average returns in the test, so it is not a reason on its own to trim.";
 
-const TONES = { up: "text-up", down: "text-down", warn: "text-warn" };
+/** What the summary's rows are called here, where there's room for words. */
+const LABELS: Record<string, string> = {
+  "vs 40w line": "Against its 40-week line",
+  "12m return": "Return in 12 months",
+  "Rel. strength": "Strength",
+  "From 52w high": "From its 52-week high",
+  "Earnings weeks vs mkt": "Earnings weeks, against the market",
+};
 
 /** What the signals on a week mean, if it has any. */
 function ruleFor(week: ThesisWeek | undefined): string | undefined {
@@ -59,7 +66,7 @@ export function ThesisCheck({ symbol }: { symbol: string }) {
   const rule = ruleFor(weeks.find((week) => week.bar.time === hovered));
 
   return (
-    <div className="@container flex h-full flex-col gap-1.5">
+    <div className="@container -m-(--pad) flex min-h-[calc(100cqh+2*var(--pad))] flex-col gap-2 *:mx-(--pad) *:first:mt-(--pad)">
       <QuoteLine symbol={symbol} />
       {thesis.isPending && (
         <p role="status" className="text-muted">
@@ -75,36 +82,35 @@ export function ThesisCheck({ symbol }: { symbol: string }) {
       {thesis.data && weeks.length > 0 && (
         <>
           {/* Above the chart, to be read first in a small panel, and beside it in a wide one. */}
-          <div className="flex flex-1 flex-col gap-1.5 @3xl:flex-row-reverse @3xl:gap-3">
+          <div className="mx-0! mt-0! flex flex-1 flex-col @4xl:flex-row-reverse">
             <Summary rows={summaryRows(thesis.data, weeks, mood.data ?? (mood.isError ? NO_MOOD : undefined))} />
-            {/* Keeps a usable size in a short panel, which then scrolls to it. */}
-            <div className="relative min-h-44 min-w-0 flex-1">
-              <Redrawn>
-                <ThesisChart weeks={weeks} label={`${symbol} weekly chart`} onHover={setHovered} />
-              </Redrawn>
-              {rule && (
-                <p className="pointer-events-none absolute top-1 right-16 left-1 z-10 rounded-sm bg-panel/90 px-1.5 py-0.5 text-xs">{rule}</p>
-              )}
+            <div className="flex min-w-0 flex-1 flex-col gap-2 p-(--pad)">
+              {/* Keeps a usable size in a short panel, which then scrolls to it. */}
+              <div className="relative min-h-72 flex-1">
+                <Redrawn>
+                  <ThesisChart weeks={weeks} market={thesis.data.benchmark.name} label={`${symbol} weekly chart`} onHover={setHovered} />
+                </Redrawn>
+                {rule && (
+                  <p className="pointer-events-none absolute top-1 right-16 left-1 z-10 rounded-sm bg-panel/90 px-1.5 py-0.5 text-xs">{rule}</p>
+                )}
+              </div>
+              <p className="text-xs text-muted">Weekly. Strength is above 0 while it beats the {thesis.data.benchmark.name}. Point at a mark for its rule.</p>
             </div>
           </div>
-          <p className="text-xs text-muted">
-            Weekly. Middle pane: strength against the {thesis.data.benchmark.name}, above 0 when beating it. Point at a label for its
-            rule.
-          </p>
         </>
       )}
     </div>
   );
 }
 
-/** The indicator's table: rows that wrap across a narrow panel, or a column beside the chart in a wide one. */
+/** The indicator's table: in columns in a narrow panel, or down the side of the chart in a wide one. */
 function Summary({ rows }: { rows: SummaryRow[] }) {
   return (
-    <dl className="flex shrink-0 flex-wrap gap-x-4 text-xs @3xl:w-80 @3xl:flex-col @3xl:flex-nowrap @3xl:gap-y-1 @3xl:text-sm">
+    <dl className="grid shrink-0 grid-cols-1 gap-x-8 border-border px-(--pad) pt-1 @lg:grid-cols-2 @4xl:block @4xl:w-80 @4xl:border-l">
       {rows.map(({ label, value, tone, title }) => (
-        <div key={label} className="flex justify-between gap-1.5">
-          <dt className="text-muted">{label}</dt>
-          <dd title={title} className={`whitespace-pre ${tone ? TONES[tone] : ""}`}>
+        <div key={label} className="flex items-baseline justify-between gap-3 border-b border-line py-1.5 @4xl:py-2.5">
+          <dt className="text-muted">{LABELS[label] ?? label}</dt>
+          <dd title={title} className={`shrink-0 font-semibold whitespace-pre ${tone === "warn" ? "text-warn" : ""}`}>
             {value}
           </dd>
         </div>

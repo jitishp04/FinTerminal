@@ -34,12 +34,12 @@ export function ReturnChart({
   const container = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
+    const look = chartLook();
     const chart: IChartApi = createChart(container.current!, {
-      ...chartLook(),
+      ...look,
       autoSize: true,
       localization: { priceFormatter: (value: number) => `${value.toFixed(1)}%` },
-      rightPriceScale: { borderVisible: false },
-      timeScale: { borderVisible: false, lockVisibleTimeRangeOnResize: true, minBarSpacing: minBarSpacing(dates.length) },
+      timeScale: { ...look.timeScale, minBarSpacing: minBarSpacing(dates.length) },
     });
     // Yours is drawn last, on top.
     for (const [i, { returns }] of [...lines.entries()].reverse()) {

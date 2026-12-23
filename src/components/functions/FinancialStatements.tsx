@@ -16,6 +16,7 @@ import { FINANCIAL_PERIODS, type FinancialPeriod, type Financials, type Profile 
 import { QuoteLine } from "./QuoteLine";
 import { SourceError } from "./SourceError";
 import { Toggle } from "./Toggle";
+import { Fact } from "./Totals";
 import { useProfile } from "./useProfile";
 
 // Filings only change a few times a year.
@@ -45,10 +46,10 @@ export function FinancialStatements({ symbol }: { symbol: string }) {
   });
 
   return (
-    <div className="@container flex h-full flex-col gap-1.5">
+    <div className="@container flex h-full flex-col gap-3">
       <QuoteLine symbol={symbol} />
       {profile.data && <Ratios profile={profile.data} />}
-      <div role="toolbar" aria-label="Statement options" className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+      <div role="toolbar" aria-label="Statement options" className="flex flex-wrap items-center gap-x-4 gap-y-1">
         <div role="group" aria-label="Statement" className="flex items-center gap-0.5">
           {STATEMENT_TABS.map(({ key, label }) => (
             <Toggle key={key} pressed={key === tab} onClick={() => setTab(key)}>
@@ -81,12 +82,9 @@ export function FinancialStatements({ symbol }: { symbol: string }) {
 function Ratios({ profile }: { profile: Profile }) {
   const ratios = keyStats(profile).filter(([label, value]) => RATIOS.has(label) && value !== undefined);
   return (
-    <dl aria-label="Ratios" className="flex flex-wrap gap-x-4 text-xs">
+    <dl aria-label="Ratios" className="flex flex-wrap gap-x-8 gap-y-2">
       {ratios.map(([label, value]) => (
-        <div key={label} className="flex gap-1.5 whitespace-nowrap">
-          <dt className="text-muted">{label}</dt>
-          <dd>{value}</dd>
-        </div>
+        <Fact key={label} name={label} value={value} />
       ))}
     </dl>
   );
@@ -107,7 +105,7 @@ function Statement({ financials, tab }: { financials: Financials; tab: Statement
   return (
     <>
       {/* Keeps a usable height in a short panel, which then scrolls to it. */}
-      <div className="min-h-40 flex-1 overflow-auto">
+      <div className="min-h-40 overflow-auto">
         <table style={{ "--across": across } as CSSProperties} className={`${form.table} w-full text-right whitespace-nowrap text-xs @sm:text-[length:inherit] [&_td]:px-1 @sm:[&_td]:px-1.5 [&_td]:py-(--row) [&_th]:px-1 @sm:[&_th]:px-1.5 [&_th]:py-(--row)`}>
           <thead className={`${form.head} sticky top-0 bg-background text-xs text-muted`}>
             <tr className={`${ROW} ${form.row} border-b border-border`}>
@@ -142,7 +140,7 @@ function Statement({ financials, tab }: { financials: Financials; tab: Statement
 function Row({ row, form }: { row: StatementRow; form: (typeof FORMS)[FinancialPeriod] }) {
   const derivedRatio = row.kind === "margin" || row.kind === "growth";
   return (
-    <tr className={`${ROW} ${form.row} ${row.total ? "font-semibold" : derivedRatio ? "text-muted" : ""}`}>
+    <tr className={`${ROW} ${form.row} border-b border-line ${row.total ? "font-semibold" : derivedRatio ? "text-muted" : ""}`}>
       <th scope="row" className={`${LABEL} ${form.name} ${row.total ? "font-semibold" : "font-normal"}`}>
         {row.label}
       </th>

@@ -61,7 +61,7 @@ export function OptionsMonitor({ symbol }: { symbol: string }) {
   });
 
   return (
-    <div className="@container flex h-full flex-col gap-1.5">
+    <div className="@container flex h-full flex-col gap-3">
       <QuoteLine symbol={symbol} />
       {chain.isPending && (
         <p role="status" className="text-muted">
@@ -71,7 +71,7 @@ export function OptionsMonitor({ symbol }: { symbol: string }) {
       {chain.isError && <SourceError error={chain.error} />}
       {chain.data && (
         <>
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
             <label className="flex items-center gap-1.5">
               <span className="text-muted">Expires</span>
               <select value={chain.data.expiration} onChange={(e) => setExpiry(e.target.value)} className={FIELD}>
@@ -145,9 +145,9 @@ function Chain({ chain, allStrikes, side, loading }: { chain: OptionChain; allSt
     <div ref={box} aria-busy={loading} className={`min-h-40 flex-1 overflow-auto ${loading ? "opacity-60" : ""}`}>
       {/* Tighter cells in a phone-width panel, so every column fits. */}
       <table className="w-full text-right whitespace-nowrap tabular-nums [&_td]:px-1 [&_td]:py-(--row) [&_th]:px-1 [&_th]:py-(--row) [&_th]:font-normal @max-md:[&_td]:px-0.5! @max-md:[&_th]:px-0.5!">
-        <thead className="sticky top-0 bg-background text-xs text-muted">
+        <thead className="sticky top-0 bg-background text-muted">
           {/* One cell a column, not a span: a span counts the columns a narrow panel hides. */}
-          <tr className="tracking-wider uppercase">
+          <tr className="font-semibold text-foreground [&_th]:font-semibold! [&_th]:pb-0">
             {CALL_COLUMNS.map(({ label, show }) => (
               <th key={label} className={`${show} ${only("call")}`}>
                 {label === "Bid" ? "Calls" : ""}
@@ -197,7 +197,7 @@ interface RowProps {
 
 function Row({ row: { strike, call, put }, price, only, line }: RowProps) {
   const cells = (cellSide: Side, contract: OptionContract | undefined, columns: typeof COLUMNS) => {
-    const shade = contract && inTheMoney(cellSide, strike, price) ? "bg-link/10" : "";
+    const shade = contract && inTheMoney(cellSide, strike, price) ? "bg-foreground/7" : "";
     return columns.map(({ label, show, cell, tone }) => (
       <td key={label} className={`${show} ${only(cellSide)} ${shade} ${contract && tone ? tone(contract) : contract ? "" : "text-muted"}`}>
         {contract ? cell(contract) : ""}
@@ -207,9 +207,9 @@ function Row({ row: { strike, call, put }, price, only, line }: RowProps) {
   return (
     <>
       {line && <PriceLine price={price} ref={line} />}
-      <tr className="hover:bg-hover">
+      <tr className="border-b border-line hover:bg-hover">
         {cells("call", call, CALL_COLUMNS)}
-        <th scope="row" className="bg-panel text-center! font-semibold!">
+        <th scope="row" className="text-center! font-semibold!">
           {formatPrice(strike, 2)}
         </th>
         {cells("put", put, COLUMNS)}
@@ -222,7 +222,7 @@ function Row({ row: { strike, call, put }, price, only, line }: RowProps) {
 function PriceLine({ price, ref }: { price: number; ref: Ref<HTMLTableRowElement> }) {
   return (
     <tr ref={ref}>
-      <td colSpan={2 * COLUMNS.length + 1} className="border-y border-foreground/60 py-0! text-center! text-xs">
+      <td colSpan={2 * COLUMNS.length + 1} className="border-y border-foreground/60 py-0! text-center! text-xs font-semibold">
         {formatPrice(price, 2)}
       </td>
     </tr>

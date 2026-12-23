@@ -41,6 +41,16 @@ export function Totals({ label, valued: { total, today, todayPercent, gain, cash
   );
 }
 
+/** A figure under what it is, with a word about it after it, for a row of them at the top of a page. */
+export const Fact = ({ name, value, note }: { name: string; value: ReactNode; note?: ReactNode }) => (
+  <div>
+    <dt className="text-xs text-muted">{name}</dt>
+    <dd>
+      <span className="text-base font-semibold">{value}</span> {note && <span className="text-xs text-muted">{note}</span>}
+    </dd>
+  </div>
+);
+
 /** One figure beside the total, with its percent after it in small. */
 export const Figure = ({ label, percent, tone = 0, children }: { label: string; percent?: number; tone?: number; children: ReactNode }) => (
   <div>

@@ -4,9 +4,9 @@ import { type Command, tickerCommand } from "@/lib/commands";
 import { formatDay, formatFraction, formatInteger } from "@/lib/format";
 import { currencyOfRate, type ValuedPortfolio } from "@/lib/portfolio";
 import { type Fall, heldIn, MARKET_FALL, type Risk, riskOf } from "@/lib/risk";
-import { Figure } from "./PortfolioExposure";
 import { StockName } from "./StockName";
 import { NAME, Table } from "./Table";
+import { Fact } from "./Totals";
 import { usePriceWeeks } from "./usePortfolio";
 
 /** The pairs shown: the most alike are the ones worth knowing about. */
@@ -80,10 +80,10 @@ function Figures({ risk, failed, total, base, name, isCash, names, onOpen }: Fig
   return (
     <>
       <dl className="flex flex-wrap gap-x-8 gap-y-2">
-        <Figure name={`If the S&P 500 fell ${rough(MARKET_FALL)}`} value={`about ${rough(marketFall)}`} note={`${marketFall > 0 ? "a gain" : "a loss"} of about ${formatInteger(lost)} ${base}, an estimate`} />
-        <Figure name={`Worst fall since ${formatDay(from)}`} value={worst ? rough(-worst.size) : "none"} note={worst && fallDates(worst)} />
-        <Figure name="Typical swing in a year" value={`±${rough(volatility)}`} />
-        {market.volatility !== undefined && <Figure name={`The S&P 500 in ${base}, over the same time`} value={`±${rough(market.volatility)}`} note={market.worst && `and a worst fall of ${rough(-market.worst.size)}`} />}
+        <Fact name={`If the S&P 500 fell ${rough(MARKET_FALL)}`} value={`about ${rough(marketFall)}`} note={`${marketFall > 0 ? "a gain" : "a loss"} of about ${formatInteger(lost)} ${base}, an estimate`} />
+        <Fact name={`Worst fall since ${formatDay(from)}`} value={worst ? rough(-worst.size) : "none"} note={worst && fallDates(worst)} />
+        <Fact name="Typical swing in a year" value={`±${rough(volatility)}`} />
+        {market.volatility !== undefined && <Fact name={`The S&P 500 in ${base}, over the same time`} value={`±${rough(market.volatility)}`} note={market.worst && `and a worst fall of ${rough(-market.worst.size)}`} />}
       </dl>
       {leftOut.length > 0 && (
         <p role="status" className="text-warn">

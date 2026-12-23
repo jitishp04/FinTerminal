@@ -24,7 +24,7 @@ export function PageLink({ href, onOpen = () => go(href), ...props }: LinkProps 
   );
 }
 
-/** A link to what a command opens. A plain click opens it wherever `onOpen` does: this page, or this panel. */
+/** A link to what a command opens. A plain click opens it wherever `onOpen` does: this page, or a tile. */
 export function CommandLink({ command, onOpen, ...props }: LinkProps & { command: Command; onOpen: (command: Command) => void }) {
   return <PageLink {...props} href={pathOf(command)} onOpen={() => onOpen(command)} />;
 }

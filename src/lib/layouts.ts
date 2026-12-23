@@ -4,7 +4,7 @@ import { createLocalStore } from "./localStore";
 export const LAYOUTS = [
   { id: "pages", title: "Pages", description: "A menu on the left, and one page at a time." },
   { id: "list", title: "List and detail", description: "Your stocks always on the left, and the menu on top. It starts on your largest holding." },
-  { id: "desk", title: "Desk", description: "Four panels at once. Each opens what you like." },
+  { id: "desk", title: "Desk", description: "Several screens at once, as tiles you size and place. Keep a desk for each job." },
 ] as const;
 
 export type LayoutId = (typeof LAYOUTS)[number]["id"];

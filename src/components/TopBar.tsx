@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { type ReactNode, useId, useSyncExternalStore } from "react";
+import { type ReactNode, type Ref, useId, useSyncExternalStore } from "react";
 import type { Command } from "@/lib/commands";
 import { fetchApi } from "@/lib/fetchApi";
 import { formatUpdated } from "@/lib/format";
@@ -10,7 +10,7 @@ import { isUsMarketOpen, nextUsMarketChange } from "@/lib/market";
 import type { SourceHealth } from "@/lib/sources";
 import { useLiveSnapshot } from "./functions/useLive";
 import { PageLink } from "./PageLink";
-import { Search } from "./Search";
+import { type Into, Search, type SearchHandle } from "./Search";
 
 const HEALTH_REFRESH = 10_000;
 
@@ -28,15 +28,17 @@ const LOCAL_DAY = new Intl.DateTimeFormat("en-US", { ...TIME, weekday: "long" })
 const NEW_YORK = new Intl.DateTimeFormat("en-US", { ...TIME, timeZone: "America/New_York" });
 
 const KEYS = [["Ctrl K, or just type", "search"]] as const;
-const PANEL_KEYS = [...KEYS, ["Tab", "next panel"], ["Backspace", "back in a panel"], ["Double-click a title", "one panel, full size"], ["Esc", "all four again"]] as const;
+const DESK_KEYS = [...KEYS, ["F6", "next tile"], ["Backspace", "back in a tile"]] as const;
 
 interface TopBarProps {
   /** What's on the left. */
   children?: ReactNode;
-  /** The panel in use, with four of them. */
-  panel?: number;
+  search?: Ref<SearchHandle>;
+  /** On a desk, the tile search opens in. */
+  into?: Into;
   current?: Command;
   onRun: (command: Command) => void;
+  onSearchClosed?: () => void;
   /** The menu has a link to Settings, but not on a phone. */
   menu: boolean;
   /** With the menu in it too, the market's hours are cut short sooner. */
@@ -46,12 +48,12 @@ interface TopBarProps {
 }
 
 /** Search, whether prices are moving, and any source that's down. */
-export function TopBar({ children, panel, current, onRun, menu, tight = false, className = "" }: TopBarProps) {
+export function TopBar({ children, search, into, current, onRun, onSearchClosed, menu, tight = false, className = "" }: TopBarProps) {
   return (
     <header className={`flex min-h-11 items-center gap-3 border-b border-border bg-panel px-3 py-1.5 ${className}`}>
       {children}
-      <Search panel={panel} current={current} onRun={onRun} />
-      <Status panels={panel !== undefined} tight={tight} />
+      <Search ref={search} into={into} current={current} onRun={onRun} onClosed={onSearchClosed} />
+      <Status desk={into !== undefined} tight={tight} />
       <PageLink href="/settings" className={`shrink-0 rounded-sm px-1.5 py-0.5 text-muted hover:bg-hover hover:text-foreground ${menu ? "md:hidden" : ""}`}>
         Settings
       </PageLink>
@@ -60,7 +62,7 @@ export function TopBar({ children, panel, current, onRun, menu, tight = false, c
 }
 
 /** A line on the US market and the data, which opens the rest: clocks, every source, the keys. */
-function Status({ panels, tight }: { panels: boolean; tight: boolean }) {
+function Status({ desk, tight }: { desk: boolean; tight: boolean }) {
   const id = useId();
   const seconds = useSyncExternalStore(subscribeClock, getSeconds, getServerSeconds);
   const { live } = useLiveSnapshot();
@@ -139,7 +141,7 @@ function Status({ panels, tight }: { panels: boolean; tight: boolean }) {
         <section aria-label="Keys" className="border-t border-border pt-3 max-md:hidden">
           <h2 className="mb-1 font-semibold">Keys</h2>
           <dl className="grid grid-cols-[1fr_auto] gap-y-1">
-            {(panels ? PANEL_KEYS : KEYS).map(([key, action]) => (
+            {(desk ? DESK_KEYS : KEYS).map(([key, action]) => (
               <Line key={key} name={key}>
                 {action}
               </Line>

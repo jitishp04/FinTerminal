@@ -12,7 +12,7 @@ describe("which layout shows", () => {
     ["", true, "pages"],
     // A saved one that no longer exists.
     ["cockpit", true, "pages"],
-    // A phone has no room for four panels.
+    // A phone has no room for tiles.
     ["desk", false, "pages"],
     ["list", false, "pages"],
   ])("with %j saved and a wide window: %j, it's %s, before React starts and after", (saved, wide, layout) => {

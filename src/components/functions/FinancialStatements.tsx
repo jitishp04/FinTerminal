@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { type CSSProperties, useState } from "react";
 import { fetchApi } from "@/lib/fetchApi";
 import { keyStats } from "@/lib/keyStats";
 import {
@@ -45,7 +45,7 @@ export function FinancialStatements({ symbol }: { symbol: string }) {
   });
 
   return (
-    <div className="flex h-full flex-col gap-1.5">
+    <div className="@container flex h-full flex-col gap-1.5">
       <QuoteLine symbol={symbol} />
       {profile.data && <Ratios profile={profile.data} />}
       <div role="toolbar" aria-label="Statement options" className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
@@ -92,16 +92,26 @@ function Ratios({ profile }: { profile: Profile }) {
   );
 }
 
+/** Eight quarters take more room side by side than five years. Without it, a line's figures go under its name. */
+const FORMS: Record<FinancialPeriod, { table: string; head: string; body: string; row: string; name: string }> = {
+  annual: { table: "block @2xl:table", head: "block @2xl:table-header-group", body: "block @2xl:table-row-group", row: "@2xl:table-row", name: "@2xl:sticky @2xl:left-0" },
+  quarterly: { table: "block @5xl:table", head: "block @5xl:table-header-group", body: "block @5xl:table-row-group", row: "@5xl:table-row", name: "@5xl:sticky @5xl:left-0" },
+};
+const ROW = "grid grid-cols-[repeat(var(--across),minmax(0,1fr))]";
+const LABEL = "col-span-full bg-background text-left";
+
 function Statement({ financials, tab }: { financials: Financials; tab: StatementTab }) {
   const { periods, rows } = statementView(financials, tab);
+  const form = FORMS[financials.period];
+  const across = periods.length > 5 ? Math.ceil(periods.length / 2) : periods.length;
   return (
     <>
       {/* Keeps a usable height in a short panel, which then scrolls to it. */}
       <div className="min-h-40 flex-1 overflow-auto">
-        <table className="w-full text-right whitespace-nowrap [&_td]:px-1.5 [&_td]:py-(--row) [&_th]:px-1.5 [&_th]:py-(--row)">
-          <thead className="sticky top-0 bg-background text-xs text-muted">
-            <tr className="border-b border-border">
-              <th scope="col" className="sticky left-0 bg-background text-left font-normal">
+        <table style={{ "--across": across } as CSSProperties} className={`${form.table} w-full text-right whitespace-nowrap text-xs @sm:text-[length:inherit] [&_td]:px-1 @sm:[&_td]:px-1.5 [&_td]:py-(--row) [&_th]:px-1 @sm:[&_th]:px-1.5 [&_th]:py-(--row)`}>
+          <thead className={`${form.head} sticky top-0 bg-background text-xs text-muted`}>
+            <tr className={`${ROW} ${form.row} border-b border-border`}>
+              <th scope="col" className={`${LABEL} ${form.name} font-normal`}>
                 USD millions
               </th>
               {periods.map(({ end, label }) => (
@@ -111,9 +121,9 @@ function Statement({ financials, tab }: { financials: Financials; tab: Statement
               ))}
             </tr>
           </thead>
-          <tbody>
+          <tbody className={form.body}>
             {rows.map((row) => (
-              <Row key={row.key} row={row} />
+              <Row key={row.key} row={row} form={form} />
             ))}
           </tbody>
         </table>
@@ -129,11 +139,11 @@ function Statement({ financials, tab }: { financials: Financials; tab: Statement
   );
 }
 
-function Row({ row }: { row: StatementRow }) {
+function Row({ row, form }: { row: StatementRow; form: (typeof FORMS)[FinancialPeriod] }) {
   const derivedRatio = row.kind === "margin" || row.kind === "growth";
   return (
-    <tr className={row.total ? "font-semibold" : derivedRatio ? "text-muted" : ""}>
-      <th scope="row" className={`sticky left-0 bg-background text-left ${row.total ? "font-semibold" : "font-normal"}`}>
+    <tr className={`${ROW} ${form.row} ${row.total ? "font-semibold" : derivedRatio ? "text-muted" : ""}`}>
+      <th scope="row" className={`${LABEL} ${form.name} ${row.total ? "font-semibold" : "font-normal"}`}>
         {row.label}
       </th>
       {row.values.map((value, i) => (

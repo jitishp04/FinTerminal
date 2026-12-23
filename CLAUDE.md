@@ -30,7 +30,8 @@ Next.js 16 (App Router, `cacheComponents` on) + TypeScript + Tailwind v4 · TanS
 
 ```
 src/app/[[...path]]/page.tsx     every address that isn't /api. It draws nothing: the shell in layout.tsx reads the address and shows the page
-src/components/Shell.tsx         the menu, search, a page's heading and tabs, and the page, with the list of your stocks beside a stock, or beside every page in List and detail; or at / in the Desk layout, the four panels (Terminal.tsx)
+src/components/Shell.tsx         the menu, search, a page's heading and tabs, and the page, with the list of your stocks beside a stock, or beside every page in List and detail; or at / in the Desk layout, the desks (Desk.tsx)
+src/lib/desks.ts                 the Desk layout: tiles of any size on named desks. Moving, sizing, adding and removing one, which tiles follow the stock you click, and reading the saved desks, the four panels they replaced included (pure). deskStore.ts keeps them in the browser; components/Desk.tsx has the desks' tabs and Arrange, DeskTiles.tsx the grid with its mouse and keys, DeskTile.tsx one tile
 src/lib/pages.ts                 the menu, each page's tabs, and an address for every command ("KO DCA" is /stock/KO/buy-zone) and back
 src/lib/stockTabs.ts             which tabs a symbol's page has, by what it is and where it trades (pure). components/StockHeading.tsx is the top of that page on every tab, and functions/StockOverview.tsx its first tab: the chart, "In short", what you own, news and what it does, each part failing on its own
 src/lib/stockList.ts             the list of your stocks beside a stock's page (components/StockList.tsx): what you own or watch, its order, and the tab the next stock opens on (pure). /api/lines gives its small lines
@@ -43,7 +44,7 @@ src/app/api/*/route.ts           server routes; the only place that calls data p
 src/lib/providers/*.ts           one adapter per source → normalized types in src/lib/types.ts
 src/lib/cache.ts                 in-memory TTL cache + in-flight dedupe
 src/lib/suggest.ts               what search offers for a text: codes, pages by name, and companies, yours first (pure). components/Search.tsx asks /api/search for them (myCompanies.ts, and Yahoo's search by name). components/TopBar.tsx has the market's hours and any source that's down
-src/lib/commands.ts              parses "AAPL GP" → { symbol, fn, args }: what a page or a panel shows
+src/lib/commands.ts              parses "AAPL GP" → { symbol, fn, args }: what a page or a tile shows
 src/lib/mcp.ts, mcpTools.ts      the MCP server at /api/mcp (Streamable HTTP, stateless, tools only) and its read-only tools
 src/lib/load.ts                  THS's, VAL's and PORT's data loading, shared by their routes and the MCP tools
 src/lib/watchlistFile.ts         the watchlist the server keeps (/api/watchlist), in dataDir.ts's folder: FINTERMINAL_DATA or ~/.finterminal, never the repo

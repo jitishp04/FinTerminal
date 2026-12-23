@@ -58,11 +58,12 @@ src/lib/allocate.ts              PORT's New money view: splits an amount by gap 
 src/lib/performance.ts           PORT's Return view: time-weighted return since the first saved day, from the saved days and Yahoo's closes, beside the S&P 500 and OMXS30 with dividends (pure). /api/performance answers with percentages only
 src/lib/portfolioReport.ts       the `portfolio_report` MCP tool: what PORT shows, from the same functions, in percentages. Amounts, shares and costs only with `amounts: true`, so keep them out of the default answer (a test checks)
 src/lib/briefStore.ts, changes.ts each day's watchlist table (briefs/YYYY-MM-DD.json in that folder), what changed since the last day, and the briefs BRIEF reads (/api/brief)
-src/lib/briefMarkup.ts           what BRIEF (functions/Brief.tsx) does to a brief's text: its symbols become links, and its table's cells carry their headings for where it's narrow (pure)
+src/lib/briefMarkup.ts           what BRIEF (functions/Brief.tsx) does to a brief's text: its symbols become links, its dates read as the app's do, and its table's cells carry their headings for where it's narrow (pure)
 src/lib/filingIndex.ts           the watched companies' 10-Ks, 10-Qs and 8-Ks (with press releases) as passages, in that folder's filings/: watchlist_report updates them, search_filings searches them
 src/lib/filingText.ts, search.ts splitting a filing into passages by Item, and keyword search (BM25). No imports, as the retrieval eval loads them straight into Node
 src/components/functions/*.tsx   one component per function code
 src/components/functions/holdingRows.tsx, Totals.tsx the columns and the total that Home and PORT share
+src/components/functions/chartLook.ts how every chart looks, in the look in use, and the captions of a chart's panes
 src/components/functions/zoneBands.ts what shades a price chart from the prices where the buy zone turns, dca.ts's `buyLevels`
 src/components/functions/Table.tsx the table every list of rows uses: sorts by any column (lib/sort.ts, pure) and drops columns as it gets narrower. signals.tsx has its Trend and Buy zone columns, quotes.tsx its price columns
 scripts/setup.mjs                `npm run setup`: from a fresh clone to a running copy with the user's own keys

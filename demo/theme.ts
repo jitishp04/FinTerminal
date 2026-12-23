@@ -1,20 +1,20 @@
-import { loadFont as loadInter } from "@remotion/google-fonts/Inter";
-import { loadFont as loadMono } from "@remotion/google-fonts/JetBrainsMono";
+import { loadFont as loadGeist } from "@remotion/google-fonts/Geist";
+import { loadFont as loadGeistMono } from "@remotion/google-fonts/GeistMono";
 
-/** The app's Dark look, from src/app/globals.css. */
+/** The app's Dark look, from src/app/globals.css: neutral, with colour only for what needs a look. */
 export const COLORS = {
-  background: "#0f1215",
-  panel: "#171b20",
-  border: "#272d34",
-  raised: "#1d2228",
+  background: "#101010",
+  panel: "#181818",
+  border: "#2e2e2c",
+  raised: "#282826",
   /** Around a window, to stand out from the background, which is the app's own. */
-  edge: "#454f5a",
-  foreground: "#edf0f3",
-  muted: "#9aa4af",
-  accent: "#7db2ff",
-  bad: "#ff7a70",
+  edge: "#454440",
+  foreground: "#efeeea",
+  muted: "#9c9a93",
+  accent: "#ffffff",
+  warn: "#e9b44c",
 };
 
-/** Headlines in Inter; JetBrains Mono for labels and what's typed. */
-export const SANS = loadInter("normal", { weights: ["500", "700", "800"], subsets: ["latin"] }).fontFamily;
-export const MONO = loadMono("normal", { weights: ["400", "600"], subsets: ["latin"] }).fontFamily;
+/** The app's font, and its monospaced sister for what's typed. */
+export const SANS = loadGeist("normal", { weights: ["400", "500"], subsets: ["latin"] }).fontFamily;
+export const MONO = loadGeistMono("normal", { weights: ["400", "500"], subsets: ["latin"] }).fontFamily;

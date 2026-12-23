@@ -51,10 +51,10 @@ export function MacroDashboard({ onOpen }: { onOpen: (command: Command) => void 
               </CommandLink>
             ),
           },
-          { id: "trend", title: "2 years", show: "hidden @md:table-cell", className: "text-muted", cell: ({ trend }) => <Trend values={trend} /> },
-          { id: "latest", title: "Latest", className: "@md:min-w-24", cell: (indicator) => <span className="font-semibold">{formatIndicator(indicator.latest, indicator)}</span> },
-          { id: "prior", title: "Prior", className: "text-muted @md:min-w-24", cell: (indicator) => formatIndicator(indicator.prior, indicator) },
-          { id: "period", title: "Period", className: "text-muted @md:min-w-24", cell: ({ period }) => period },
+          { id: "trend", title: "2 years", show: "hidden @2xl:table-cell", className: "text-muted", cell: ({ trend }) => <Trend values={trend} /> },
+          { id: "latest", title: "Latest", className: "@2xl:min-w-24", cell: (indicator) => <span className="font-semibold">{formatIndicator(indicator.latest, indicator)}</span> },
+          { id: "prior", title: "Prior", className: "text-muted @2xl:min-w-24", cell: (indicator) => formatIndicator(indicator.prior, indicator) },
+          { id: "period", title: "Period", className: "text-muted @2xl:min-w-24", cell: ({ period }) => period },
         ]}
       />
       <p className="text-xs text-muted">

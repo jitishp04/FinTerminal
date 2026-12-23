@@ -36,7 +36,7 @@ export function QuoteMonitor({ groups, onOpen }: QuoteMonitorProps) {
               open={({ symbol }) => () => onOpen(tickerCommand(symbol))}
               columns={[
                 { id: "name", title, left: true, className: NAME, value: ({ name }) => name, cell: ({ symbol, name, unit }) => <ListedName symbol={symbol} name={name} note={unit} onOpen={onOpen} /> },
-                halfYearColumn(lines, (item: MonitorItem) => quoteOf(item)?.price, "hidden @lg:table-cell"),
+                halfYearColumn(lines, (item: MonitorItem) => quoteOf(item)?.price, "hidden @xl:table-cell"),
                 ...quoteColumns(quoteOf, { loading, decimals: ({ decimals }) => decimals, show: { change: "hidden @sm:table-cell" } }),
                 {
                   id: "time",

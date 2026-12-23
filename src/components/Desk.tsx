@@ -9,6 +9,7 @@ import { tileTitle } from "./DeskTile";
 import { Tiles } from "./DeskTiles";
 import { BUTTON, EDGED, FIELD, PRIMARY } from "./functions/portfolioLook";
 import { go } from "./navigate";
+import { TAB } from "./PageTabs";
 import type { SearchHandle } from "./Search";
 import { TopBar } from "./TopBar";
 
@@ -111,24 +112,24 @@ export function Desk() {
       >
         <h1 className="shrink-0 font-semibold">FinTerminal</h1>
       </TopBar>
-      <div className="flex flex-wrap items-center gap-x-1 gap-y-1 border-b border-border px-2 py-1">
-        <nav aria-label="Desks" className="flex min-w-0 flex-wrap items-center gap-0.5">
+      <div className="flex flex-wrap items-center gap-x-6 border-b border-border px-(--pad)">
+        <nav aria-label="Desks" className="flex min-w-0 flex-wrap items-center gap-x-5">
           {saved.desks.map(({ name }, i) => (
             <button
               key={i}
               type="button"
               aria-current={i === saved.open ? "page" : undefined}
               onClick={() => save({ ...latest(), open: i })}
-              className={`max-w-48 truncate rounded-sm px-2 py-0.5 focus-visible:outline focus-visible:outline-accent ${i === saved.open ? "bg-selected font-semibold text-on-selected" : "text-muted hover:bg-hover hover:text-foreground"}`}
+              className={`max-w-48 truncate ${TAB(i === saved.open)}`}
             >
               {name}
             </button>
           ))}
-          <button type="button" onClick={addDesk} className={BUTTON}>
+          <button type="button" onClick={addDesk} className={`${BUTTON} -mx-1.5`}>
             New desk
           </button>
         </nav>
-        <div className="ml-auto flex items-center gap-1">
+        <div className="-mr-1.5 ml-auto flex items-center gap-1">
           <button type="button" onClick={addTile} className={BUTTON}>
             Add a tile
           </button>
@@ -140,7 +141,7 @@ export function Desk() {
         </div>
       </div>
       {arranging && (
-        <section aria-label="Arrange this desk" className="flex flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-border bg-panel px-3 py-1.5">
+        <section aria-label="Arrange this desk" className="flex flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-border px-(--pad) py-1.5">
           <label className="flex items-center gap-1.5">
             <span className="text-muted">Name</span>
             <input
@@ -187,7 +188,7 @@ export function Desk() {
       )}
       <main className="relative min-h-0 flex-1 overflow-auto bg-background @container">
         {desk.tiles.length === 0 ? (
-          <div className="flex flex-col items-start gap-2 p-3">
+          <div className="flex flex-col items-start gap-3 p-(--pad)">
             <p className="text-muted">Nothing on this desk yet. A tile shows any page or stock.</p>
             <button type="button" onClick={addTile} className={PRIMARY}>
               Add a tile

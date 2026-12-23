@@ -50,9 +50,10 @@ export function DeskTile({ tile, used, arranging, held, className, style, onUse,
       onKeyDown={onKeyDown}
       onPointerDown={arranging ? grab(false) : undefined}
       style={style}
-      className={`relative flex min-h-0 min-w-0 flex-col bg-background shadow-[0_0_0_1px_var(--border)] ${className} ${used ? `z-1 outline outline-accent ${arranging ? "-outline-offset-2 focus:outline-2" : "-outline-offset-1"}` : "outline-none"} ${arranging ? "cursor-grab touch-none" : ""} ${held ? "cursor-grabbing opacity-80" : ""}`}
+      className={`relative flex min-h-0 min-w-0 flex-col bg-background shadow-[0_0_0_1px_var(--border)] ${className} outline-accent ${used && arranging ? "z-1 outline -outline-offset-2 focus:outline-2" : "not-focus-visible:outline-none focus-visible:z-1 focus-visible:outline focus-visible:-outline-offset-1"} ${arranging ? "cursor-grab touch-none" : ""} ${held ? "cursor-grabbing opacity-80" : ""}`}
     >
-      <header className="flex min-h-7 items-center gap-1 border-b border-border bg-panel px-2">
+      {/* What you search for opens in the tile in use, which its bar shows. */}
+      <header className={`flex min-h-7 items-center gap-1 border-b border-border px-2.5 ${used ? "bg-selected text-on-selected" : ""}`}>
         {previous && !arranging && (
           <button type="button" onClick={onBack} aria-label={back} title={back} className={`${BUTTON} -ml-1.5 shrink-0 self-stretch`}>
             <svg aria-hidden viewBox="0 0 12 12" className="size-3" fill="none" stroke="currentColor" strokeWidth="1.5">

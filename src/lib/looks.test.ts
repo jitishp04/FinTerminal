@@ -1,6 +1,5 @@
 import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { HEAT_CAP, heatColor } from "./heatmap";
 import { LOOK_SCRIPT, LOOKS, pickLook } from "./looks";
 
 const css = readFileSync("src/app/globals.css", "utf8");
@@ -48,11 +47,6 @@ describe.each(LOOKS)("$title", ({ id }) => {
     expect(contrast(color("--background"), color("--accent"))).toBeGreaterThanOrEqual(4.5);
     expect(contrast(color("--down"), mix(color("--down"), color("--background"), 10))).toBeGreaterThanOrEqual(4.5);
     expect(contrast(color("--foreground"), mix(color("--link"), color("--background"), 10))).toBeGreaterThanOrEqual(4.5);
-  });
-
-  it.each([1, -1])("has text you can read on the strongest heatmap tile (%d)", (direction) => {
-    const [, name, percent] = heatColor(direction * HEAT_CAP).match(/var\((--\w+)\) (\d+)%/)!;
-    expect(contrast(color("--foreground"), mix(color(name), color("--panel"), Number(percent)))).toBeGreaterThanOrEqual(4.5);
   });
 
   it("has chart lines that stand out from what's behind them", () => {

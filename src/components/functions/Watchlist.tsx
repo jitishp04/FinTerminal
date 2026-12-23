@@ -8,7 +8,7 @@ import { addSymbol, removeSymbol } from "@/lib/watchlist";
 import { EDGED, FIELD } from "./portfolioLook";
 import { quoteColumns, QuotesError, useQuotes } from "./quotes";
 import { signalColumns, useSignals } from "./signals";
-import { SmallLine, useLines } from "./SmallLine";
+import { halfYearColumn, useLines } from "./SmallLine";
 import { StockName } from "./StockName";
 import { NAME, Table } from "./Table";
 import { useWatchlist } from "./useWatchlist";
@@ -95,7 +95,7 @@ export function Watchlist({ onOpen }: { onOpen: (command: Command) => void }) {
           open={({ symbol }) => () => onOpen(tickerCommand(symbol))}
           columns={[
             { id: "name", title: "Name", left: true, className: NAME, value: ({ symbol, quote }) => quote?.name ?? symbol, cell: ({ symbol, quote }) => <StockName symbol={symbol} name={quote?.name} onOpen={onOpen} /> },
-            { id: "line", title: "6 months", show: "hidden @2xl:table-cell", className: "w-px", cell: ({ symbol }) => <SmallLine closes={lines[symbol]} /> },
+            halfYearColumn<{ symbol: string; quote?: Quote }>(lines, ({ quote }) => quote?.price, "hidden @3xl:table-cell"),
             ...quoteColumns<{ symbol: string; quote?: Quote }>(({ quote }) => quote, { loading, missing: error ? "—" : "No data", show: { change: "hidden @md:table-cell" } }),
             { id: "volume", title: "Volume", show: "hidden @3xl:table-cell", value: ({ quote }) => quote?.volume || undefined, cell: ({ quote }) => (quote?.volume ? formatCompact(quote.volume) : <span className="text-muted">—</span>) },
             ...signalColumns<{ symbol: string; quote?: Quote }>(signals, onOpen, { trend: "hidden @lg:table-cell", zone: "hidden @xl:table-cell" }),

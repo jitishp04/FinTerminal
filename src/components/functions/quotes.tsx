@@ -55,54 +55,33 @@ export function QuotesError({ error, hasData }: { error: Error | null; hasData: 
   );
 }
 
-interface QuoteCellsProps {
-  quote?: Quote;
+interface QuoteColumns<Row> {
   loading: boolean;
   /** Shown as the last price when there's no quote. */
   missing?: string;
   /** Overrides the decimals that `priceDecimals` picks. */
-  decimals?: number;
+  decimals?: (row: Row) => number | undefined;
+  show: { change: string };
 }
 
-/** The Last, Change and % Change cells of a row. */
-export function QuoteCells({ quote, loading, missing = "—", decimals }: QuoteCellsProps) {
-  const change = quote?.change ?? 0;
-  const tone = change > 0 ? "text-up" : change < 0 ? "text-down" : "text-muted";
-  const places = decimals ?? priceDecimals(quote?.price ?? 0);
-  return (
-    <>
-      <td>
-        {quote ? (
-          <LastPrice price={quote.price} decimals={places} />
-        ) : (
-          <span className="text-muted">{loading ? "…" : missing}</span>
-        )}
-      </td>
-      <td className={tone}>
-        {quote?.change === undefined
-          ? "—"
-          : `${change > 0 ? "▲ " : change < 0 ? "▼ " : ""}${formatChange(change, places)}`}
-      </td>
-      <td className={tone}>{quote?.changePercent === undefined ? "—" : formatPercent(quote.changePercent)}</td>
-    </>
-  );
-}
-
-/** The Last, Change and Change % columns of a table of quotes. */
-export function quoteColumns<Row>(quoteOf: (row: Row) => Quote | undefined, { loading, missing = "—", show }: { loading: boolean; missing?: string; show: { change: string } }): Column<Row>[] {
+/** The Last, Change and Change % columns of a table of quotes. Each at least so wide, so that tables under each other line up. */
+export function quoteColumns<Row>(quoteOf: (row: Row) => Quote | undefined, { loading, missing = "—", decimals, show }: QuoteColumns<Row>): Column<Row>[] {
+  const places = (row: Row, price: number) => decimals?.(row) ?? priceDecimals(price);
   return [
     {
       id: "last",
       title: "Last",
+      className: "@md:min-w-24",
       value: (row) => quoteOf(row)?.price,
       cell: (row) => {
         const quote = quoteOf(row);
-        return quote ? <LastPrice price={quote.price} decimals={priceDecimals(quote.price)} /> : <span className="text-muted">{loading ? "…" : missing}</span>;
+        return quote ? <LastPrice price={quote.price} decimals={places(row, quote.price)} /> : <span className="text-muted">{loading ? "…" : missing}</span>;
       },
     },
     {
       id: "change",
       title: "Change",
+      className: "min-w-24",
       show: show.change,
       value: (row) => quoteOf(row)?.change,
       cell: (row) => {
@@ -111,7 +90,7 @@ export function quoteColumns<Row>(quoteOf: (row: Row) => Quote | undefined, { lo
         return (
           <span className={toneOf(change)}>
             {change > 0 ? "▲ " : change < 0 ? "▼ " : ""}
-            {formatChange(change, priceDecimals(price))}
+            {formatChange(change, places(row, price))}
           </span>
         );
       },
@@ -119,6 +98,7 @@ export function quoteColumns<Row>(quoteOf: (row: Row) => Quote | undefined, { lo
     {
       id: "percent",
       title: "Change %",
+      className: "min-w-18",
       value: (row) => quoteOf(row)?.changePercent,
       cell: (row) => {
         const { change = 0, changePercent } = quoteOf(row) ?? {};

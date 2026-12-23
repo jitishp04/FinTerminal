@@ -137,8 +137,8 @@ export const FUNCTIONS: FunctionDef[] = [
   },
   {
     code: "WEI",
-    title: "World indices",
-    description: "Major stock indices around the world",
+    title: "Markets today",
+    description: "The world's stock indices, the US sectors and the day's biggest moves",
     keywords: ["indices", "indexes", "markets", "world", "global", "s&p 500", "dow", "nasdaq"],
     group: "Market",
     symbol: "none",
@@ -146,7 +146,7 @@ export const FUNCTIONS: FunctionDef[] = [
   },
   {
     code: "SECT",
-    title: "Sector heatmap",
+    title: "US sectors",
     description: "How the 11 US stock market sectors are doing",
     keywords: ["sectors", "heatmap", "industries"],
     group: "Market",

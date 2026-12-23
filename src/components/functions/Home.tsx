@@ -13,7 +13,7 @@ import { EMPTY_PORTFOLIO, type ValuedPortfolio } from "@/lib/portfolio";
 import { CommandLink } from "../PageLink";
 import { PanelBoundary } from "../PanelBoundary";
 import { HomeChart } from "./HomeChart";
-import { Move, toneOf } from "./Move";
+import { Move, MoveBar, toneOf } from "./Move";
 import { NotInTotal } from "./NotInTotal";
 import { Part } from "./Part";
 import { QuotesError, useQuotes } from "./quotes";
@@ -167,10 +167,7 @@ function MovedToday({ valued, loading, onOpen }: { valued: ValuedPortfolio; load
           <CommandLink command={tickerCommand(symbol)} onOpen={onOpen} title={symbol} className="min-w-0 flex-1 truncate hover:underline focus-visible:outline focus-visible:outline-accent">
             {name}
           </CommandLink>
-          {/* From the middle: up to the right, down to the left. */}
-          <span aria-hidden className="relative h-2.5 w-24 shrink-0 border-x border-transparent before:absolute before:-inset-y-1 before:left-1/2 before:w-px before:bg-border">
-            <span className={`absolute inset-y-0 rounded-xs ${today > 0 ? "left-1/2 bg-up" : "right-1/2 bg-down"}`} style={{ width: `${(50 * Math.abs(today)) / most}%` }} />
-          </span>
+          <MoveBar move={today} most={most} className="w-24 shrink-0" />
           <span className="w-20 shrink-0 text-right">
             <Move amount={today} />
           </span>

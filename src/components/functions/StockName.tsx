@@ -34,3 +34,19 @@ export function StockName({ symbol, name = symbol, onOpen }: StockNameProps) {
     </CommandLink>
   );
 }
+
+interface ListedNameProps {
+  symbol: string;
+  name: string;
+  /** Something short after it: what it's quoted in, or its ticker. */
+  note?: string;
+  onOpen: (command: Command) => void;
+}
+
+/** The name of something on one of our own lists, such as an index or a sector. */
+export const ListedName = ({ symbol, name, note, onOpen }: ListedNameProps) => (
+  <CommandLink command={tickerCommand(symbol)} onOpen={onOpen} title={symbol} className="block truncate font-semibold focus-visible:outline focus-visible:outline-accent">
+    {name}
+    {note && <span className="ml-2 text-xs font-normal text-muted">{note}</span>}
+  </CommandLink>
+);

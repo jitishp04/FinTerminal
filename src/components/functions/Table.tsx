@@ -36,10 +36,13 @@ interface TableProps<Row> {
   open?: (row: Row) => (() => void) | undefined;
   /** More about a row, in a line of its own under it. */
   under?: (row: Row) => ReactNode;
+  /** The row pointed at, here or in a chart beside it. */
+  active?: string;
+  onActive?: (id: string | undefined) => void;
 }
 
 /** A table that sorts by any column whose title you click, and once more to turn it round. */
-export function Table<Row>({ label, columns, rows, id, start, last = [], open, under }: TableProps<Row>) {
+export function Table<Row>({ label, columns, rows, id, start, last = [], open, under, active, onActive }: TableProps<Row>) {
   const [chosen, setChosen] = useState<Sort>();
   // The column chosen may have made way for others.
   const sort = columns.some(({ id: each }) => each === chosen?.by) ? chosen : start;
@@ -82,9 +85,10 @@ export function Table<Row>({ label, columns, rows, id, start, last = [], open, u
         {[...sorted, ...last].map((row) => {
           const onClick = open?.(row);
           const more = under?.(row);
+          const point = onActive && { onPointerEnter: () => onActive(id(row)), onPointerLeave: () => onActive(undefined), onFocus: () => onActive(id(row)), onBlur: () => onActive(undefined) };
           return (
             <Fragment key={id(row)}>
-              <tr onClick={onClick} className={`${more ? "" : "border-b border-border"} ${onClick ? "cursor-pointer" : ""} hover:bg-hover`}>
+              <tr onClick={onClick} {...point} className={`${more ? "" : "border-b border-border"} ${onClick ? "cursor-pointer" : ""} ${active === id(row) ? "bg-hover" : ""} hover:bg-hover`}>
                 {columns.map((column) => (
                   <td key={column.id} className={place(column)}>
                     {column.cell(row)}

@@ -6,12 +6,13 @@ import { type Command, tickerCommand } from "@/lib/commands";
 import { fetchApi, pollEvery, RETRY_EVERY } from "@/lib/fetchApi";
 import { formatPercent, formatPrice } from "@/lib/format";
 import { SECTORS } from "@/lib/monitors";
-import { change, MOMENTUM_WEEKS, quadrant, rotation, TREND_WEEKS } from "@/lib/rotation";
+import { change, MOMENTUM_WEEKS, type Quadrant, quadrant, rotation, TREND_WEEKS } from "@/lib/rotation";
 import type { Rotation } from "@/lib/types";
-import { CommandLink } from "../PageLink";
-import { QUOTE_TABLE } from "./quotes";
+import { toneOf } from "./Move";
 import { type MapSector, QUADRANT_COLORS, RotationMap } from "./RotationMap";
 import { SourceError } from "./SourceError";
+import { ListedName } from "./StockName";
+import { NAME, Table } from "./Table";
 import { Toggle } from "./Toggle";
 
 // The chart cache holds weekly bars for 10 minutes.
@@ -20,9 +21,8 @@ const REFRESH = 10 * 60_000;
 const TAILS = [4, 8, 12];
 
 const weekOf = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
-const tone = (value: number | undefined) => (!value ? "text-muted" : value > 0 ? "text-up" : "text-down");
 
-/** ROT: the 11 sectors by trend and momentum against SPY, on a map and in a table. Clicking one opens its thesis check here. */
+/** ROT: the 11 sectors by trend and momentum against SPY, on a map and in a table. Clicking one opens its page. */
 export function SectorRotation({ onOpen }: { onOpen: (command: Command) => void }) {
   const [tail, setTail] = useState(4);
   const [active, setActive] = useState<string>();
@@ -84,68 +84,45 @@ export function SectorRotation({ onOpen }: { onOpen: (command: Command) => void 
           <div className="relative min-h-64 min-w-0 flex-1">
             <RotationMap sectors={onMap} active={active} onActive={setActive} onOpen={open} />
           </div>
-          <div className="shrink-0 @3xl:w-[30rem]">
-            {/* Tighter cells in a phone-width panel, so every column fits. */}
-            <table className={`${QUOTE_TABLE} @max-md:[&_td]:px-0.5! @max-md:[&_th]:px-0.5!`}>
-              <thead className="text-xs text-muted">
-                <tr className="border-b border-border">
-                  <th scope="col" className="text-left">
-                    ETF
-                  </th>
-                  <th scope="col" className="hidden text-left @md:table-cell">
-                    Sector
-                  </th>
-                  <th scope="col" className="text-left">
-                    Quadrant
-                  </th>
-                  <th scope="col">Trend</th>
-                  <th scope="col">Momentum</th>
-                  <th scope="col">1W</th>
-                  <th scope="col">4W</th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map(({ symbol, name, latest, quadrant, week, month }) => (
-                  <tr
-                    key={symbol}
-                    onClick={() => open(symbol)}
-                    onPointerEnter={() => setActive(symbol)}
-                    onPointerLeave={() => setActive(undefined)}
-                    className={`cursor-pointer hover:bg-hover ${active === symbol ? "bg-hover" : ""}`}
-                  >
-                    <td className="text-left">
-                      {/* A link, so it can open in a new tab too; the rest of the row opens it as well. */}
-                      <CommandLink
-                        command={tickerCommand(symbol)}
-                        onOpen={onOpen}
-                        title={name}
-                        onFocus={() => setActive(symbol)}
-                        onBlur={() => setActive(undefined)}
-                        className="font-semibold focus-visible:outline focus-visible:outline-accent"
-                      >
-                        {symbol}
-                      </CommandLink>
-                    </td>
-                    {/* Takes the spare width, so a long name is what gives way. */}
-                    <td className="hidden w-full max-w-0 truncate text-left text-muted @md:table-cell">{name}</td>
-                    <td className="text-left">
-                      {quadrant ? (
-                        <span className="flex items-center gap-1.5">
-                          <span aria-hidden className="size-2 shrink-0 rounded-full" style={{ backgroundColor: QUADRANT_COLORS[quadrant] }} />
-                          {quadrant}
-                        </span>
-                      ) : (
-                        <span className="text-muted">No data</span>
-                      )}
-                    </td>
-                    <td>{latest ? formatPrice(latest.trend, 2) : "—"}</td>
-                    <td>{latest ? formatPrice(latest.momentum, 2) : "—"}</td>
-                    <td className={tone(week)}>{week === undefined ? "—" : formatPercent(week)}</td>
-                    <td className={tone(month)}>{month === undefined ? "—" : formatPercent(month)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+          <div className="@container shrink-0 @3xl:w-[36rem]">
+            <Table
+              label="Sectors by trend and momentum"
+              rows={rows}
+              id={({ symbol }) => symbol}
+              open={({ symbol }) => () => open(symbol)}
+              active={active}
+              onActive={setActive}
+              columns={[
+                {
+                  id: "name",
+                  title: "Sector",
+                  left: true,
+                  className: NAME,
+                  value: ({ name }) => name,
+                  cell: ({ symbol, name, quadrant }) => (
+                    <>
+                      <ListedName symbol={symbol} name={name} note={symbol} onOpen={onOpen} />
+                      {/* On a phone there's no room beside it. */}
+                      <div className="text-xs @md:hidden">
+                        <QuadrantName quadrant={quadrant} />
+                      </div>
+                    </>
+                  ),
+                },
+                {
+                  id: "quadrant",
+                  title: "Quadrant",
+                  left: true,
+                  show: "hidden @md:table-cell",
+                  value: ({ quadrant }) => quadrant,
+                  cell: ({ quadrant }) => <QuadrantName quadrant={quadrant} />,
+                },
+                { id: "trend", title: "Trend", value: ({ latest }) => latest?.trend, cell: ({ latest }) => (latest ? formatPrice(latest.trend, 2) : "—") },
+                { id: "momentum", title: "Momentum", value: ({ latest }) => latest?.momentum, cell: ({ latest }) => (latest ? formatPrice(latest.momentum, 2) : "—") },
+                { id: "week", title: "1W", value: ({ week }) => week, cell: ({ week }) => <span className={toneOf(week ?? 0)}>{week === undefined ? "—" : formatPercent(week)}</span> },
+                { id: "month", title: "4W", value: ({ month }) => month, cell: ({ month }) => <span className={toneOf(month ?? 0)}>{month === undefined ? "—" : formatPercent(month)}</span> },
+              ]}
+            />
           </div>
         </div>
         <p className="text-xs text-muted">
@@ -157,3 +134,13 @@ export function SectorRotation({ onOpen }: { onOpen: (command: Command) => void 
     </div>
   );
 }
+
+const QuadrantName = ({ quadrant }: { quadrant?: Quadrant }) =>
+  quadrant ? (
+    <span className="flex items-center gap-1.5">
+      <span aria-hidden className="size-2 shrink-0 rounded-full" style={{ backgroundColor: QUADRANT_COLORS[quadrant] }} />
+      {quadrant}
+    </span>
+  ) : (
+    <span className="text-muted">No data</span>
+  );

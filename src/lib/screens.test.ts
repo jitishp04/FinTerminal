@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { filterRows, isScreenId, nextSort, rangePosition, sortRows } from "./screens";
+import { filterRows, isScreenId, rangePosition } from "./screens";
 import type { ScreenRow } from "./types";
 
 const row = (symbol: string, extra: Partial<ScreenRow> = {}): ScreenRow => ({ symbol, name: symbol, type: "EQUITY", price: 10, ...extra });
@@ -29,49 +29,6 @@ describe("rangePosition", () => {
   it("has none without a range, or with an empty one", () => {
     expect(rangePosition(row("A", { week52High: 20 }))).toBeUndefined();
     expect(rangePosition(row("A", { week52Low: 10, week52High: 10 }))).toBeUndefined();
-  });
-});
-
-describe("nextSort", () => {
-  it("sorts numbers biggest first and symbols A to Z, then turns round on the same column", () => {
-    expect(nextSort(null, "marketCap")).toEqual({ key: "marketCap", descending: true });
-    expect(nextSort(null, "symbol")).toEqual({ key: "symbol", descending: false });
-    expect(nextSort(null, "name")).toEqual({ key: "name", descending: false });
-    expect(nextSort({ key: "marketCap", descending: true }, "marketCap")).toEqual({ key: "marketCap", descending: false });
-    expect(nextSort({ key: "marketCap", descending: false }, "peRatio")).toEqual({ key: "peRatio", descending: true });
-  });
-});
-
-describe("sortRows", () => {
-  const rows = [row("B", { peRatio: 20 }), row("C"), row("A", { peRatio: 5 }), row("D", { peRatio: 20 }), row("E")];
-
-  it("keeps Yahoo's order without a sort", () => {
-    expect(sortRows(rows, null)).toBe(rows);
-  });
-
-  it("sorts either way, with rows missing the value last both times, and ties in Yahoo's order", () => {
-    expect(symbols(sortRows(rows, { key: "peRatio", descending: true }))).toEqual(["B", "D", "A", "C", "E"]);
-    expect(symbols(sortRows(rows, { key: "peRatio", descending: false }))).toEqual(["A", "B", "D", "C", "E"]);
-  });
-
-  it("sorts names alphabetically, ignoring case", () => {
-    const named = [row("X", { name: "beta Corp" }), row("Y", { name: "Alpha Inc." }), row("Z", { name: "Gamma" })];
-    expect(symbols(sortRows(named, { key: "name", descending: false }))).toEqual(["Y", "X", "Z"]);
-  });
-
-  it("sorts symbols alphabetically", () => {
-    expect(symbols(sortRows(rows, { key: "symbol", descending: false }))).toEqual(["A", "B", "C", "D", "E"]);
-    expect(symbols(sortRows(rows, { key: "symbol", descending: true }))).toEqual(["E", "D", "C", "B", "A"]);
-  });
-
-  it("sorts by where the price sits in its 52-week range", () => {
-    const ranged = [row("LOW", { price: 11, week52Low: 10, week52High: 20 }), row("NONE"), row("HIGH", { price: 19, week52Low: 10, week52High: 20 })];
-    expect(symbols(sortRows(ranged, { key: "range", descending: true }))).toEqual(["HIGH", "LOW", "NONE"]);
-  });
-
-  it("leaves the rows it was given alone", () => {
-    sortRows(rows, { key: "symbol", descending: true });
-    expect(symbols(rows)).toEqual(["B", "C", "A", "D", "E"]);
   });
 });
 

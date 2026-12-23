@@ -220,7 +220,7 @@ function TodaysBrief({ onOpen }: { onOpen: OnOpen }) {
   return (
     <Part title={data.date === localDate(now) ? "Today's brief" : "The last brief"} command={PART}>
       <article className="min-w-0 border-t border-border">
-        <BriefText text={text} onOpen={onOpen} />
+        <BriefText text={text} symbols={data.symbols} onOpen={onOpen} />
       </article>
       <CommandLink command={{ fn: "BRIEF", args: [] }} onOpen={onOpen} className="self-start text-link hover:underline">
         {more ? "Read the rest" : "Open the brief"}

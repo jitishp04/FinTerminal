@@ -3,10 +3,8 @@ import { cp, mkdtemp, readdir, rename, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { sendBriefList } from "./briefList";
 import type { Holding } from "./portfolio";
 import { writePortfolio } from "./portfolioFile";
-import { MAX_QUOTE_SYMBOLS } from "./types";
 import { writeWatchlist } from "./watchlistFile";
 
 /** A remote and a clone of it, made once and copied for each test, as git is slow to start on Windows. */
@@ -14,6 +12,7 @@ let made: string;
 let root: string;
 let remote: string;
 let data: string;
+let sendBriefList: () => Promise<void>;
 
 const git = (cwd: string, ...args: string[]) => execFileSync("git", args, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
 /** The remote's commits, newest first, and what its newest holds. */
@@ -38,7 +37,9 @@ beforeEach(async () => {
   [remote, data] = [join(root, "remote.git"), join(root, "data")];
   await cp(made, root, { recursive: true });
   vi.stubEnv("FINTERMINAL_DATA", data);
-  delete (globalThis as { briefList?: unknown }).briefList;
+  // As after a restart: it remembers what it last sent.
+  vi.resetModules();
+  ({ sendBriefList } = await import("./briefList"));
 });
 
 afterEach(async () => {
@@ -48,7 +49,7 @@ afterEach(async () => {
 });
 
 describe("the list the cloud's brief reads", () => {
-  it("is the names of what you own, then what else you watch, and nothing more", async () => {
+  it("is the names of what you own, and nothing more", async () => {
     await own(
       { symbol: "KO", shares: 98765, cost: 60.5, paid: { currency: "SEK", cost: 550 }, target: 0.25 },
       { symbol: "VOLV-B.ST", shares: 2.5, isin: "SE0000115446" },
@@ -56,22 +57,8 @@ describe("the list the cloud's brief reads", () => {
     );
     await writeWatchlist(["NKE", "KO"]);
     await sendBriefList();
-    expect(sent()).toBe("KO\nVOLV-B.ST\nNKE\n");
+    expect(sent()).toBe("KO\nVOLV-B.ST\n");
     expect(git(remote, "ls-tree", "-r", "--name-only", commits()[0])).toBe("symbols.txt\n");
-  });
-
-  it("leaves out the default watchlist, which isn't theirs", async () => {
-    await own({ symbol: "KO", shares: 1 });
-    await sendBriefList();
-    expect(sent()).toBe("KO\n");
-  });
-
-  it("holds no more than a watchlist may, what you own first", async () => {
-    await own({ symbol: "KO", shares: 1 });
-    await writeWatchlist(Array.from({ length: MAX_QUOTE_SYMBOLS }, (_, i) => `S${i}`));
-    await sendBriefList();
-    expect(sent().trim().split("\n")).toHaveLength(MAX_QUOTE_SYMBOLS);
-    expect(sent()).toMatch(/^KO\nS0\n/);
   });
 
   it("is sent again when a name changes, not when an amount does", async () => {

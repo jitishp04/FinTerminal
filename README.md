@@ -251,13 +251,13 @@ That adds a "FinTerminal brief" task to Windows Task Scheduler, Monday to Friday
 A scheduled [Claude Code cloud session](https://code.claude.com/docs/en/routines) can write the same brief, for you to read in the Claude app on your phone. Each run gets a fresh virtual machine of Anthropic's, where `npm run brief:cloud` builds FinTerminal, serves it on that machine alone, writes and checks the brief, prints it and cleans up. Nothing is hosted, and runs count towards your Claude plan's usage.
 
 1. At [claude.ai/code](https://claude.ai/code), make a cloud environment. Allow the domains and add the keys listed under "Cloud environment" in [CLAUDE.md](CLAUDE.md#local-and-cloud-sessions).
-2. Link it to your portfolio and watchlist. The cloud can't read your PC, so FinTerminal sends it the names, through a private repository of yours. Make an empty one on GitHub, called `finterminal-brief-list` here, and clone it into the data folder:
+2. Link it to your portfolio. The cloud can't read your PC, so FinTerminal sends it the names, through a private repository of yours. Make an empty one on GitHub, called `finterminal-brief-list` here, and clone it into the data folder:
 
    ```bash
    git clone https://github.com/<you>/finterminal-brief-list.git "$HOME/.finterminal/brief-list"
    ```
 
-   FinTerminal then keeps the names of what you own and watch in its `symbols.txt`, and pushes it when they change. It sends names alone, never shares, costs or targets, and leaves out holdings you price yourself. If a push fails, it tries again the next time you open Home, your portfolio or your watchlist.
+   FinTerminal then keeps the names of what you own in its `symbols.txt`, and pushes it when they change. It sends names alone, never shares, costs or targets, and leaves out holdings you price yourself. If a push fails, it tries again the next time you open Home or your portfolio.
 3. Schedule a task on both repositories in that environment, on weekdays, with this prompt. No connectors are needed.
 
 ```text
@@ -273,7 +273,7 @@ Change no files, and don't commit, push or open anything.
 To keep the list by hand instead, skip step 2 and add your symbols to the environment's variables, as `WATCHLIST="AAPL, KO, VOLV-B.ST"`. Schedule the task on this repo alone, and have it run `npm run -s brief:cloud`. Keep the symbols out of this repo. Anyone who can use the environment can read them.
 
 What differs from the brief on your PC:
-- **It covers what you own as well as what you watch,** when it's linked. The PC's brief covers the watchlist.
+- **It covers what you own,** when it's linked. The PC's brief covers your watchlist.
 - **It compares with the last weekday, not the last day saved,** as nothing is kept between runs. FinTerminal works that day's table out again from the prices before it. If a run is missed, the next one doesn't cover it.
 - **It can't tell that a symbol is new to your list.** The PC's brief says so.
 - **A share that's already trading when it runs,** such as a Swedish one in the morning, can have a change told on two days: once as it happens, and again after that day's close.

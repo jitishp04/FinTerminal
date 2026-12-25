@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <!-- An F whose stem is a candlestick. Even numbers land on whole pixels at 16. After a change, run scripts/icons.mjs. -->
+  <rect width="32" height="32" rx="7" fill="#181818"/>
+  <path fill="#5fc77f" d="M8 2h2v4h2v20h-2v4H8v-4H6V6h2z"/>
+  <path fill="#efeeea" d="M14 6h12v4H14zM14 14h8v4h-8z"/>
+</svg>

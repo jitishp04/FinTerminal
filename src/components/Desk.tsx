@@ -5,6 +5,7 @@ import type { Command } from "@/lib/commands";
 import { add, type Desk as DeskOf, type Desks, goBack, openIn, parseDesks, pick, remove, serializeDesks } from "@/lib/desks";
 import { getSavedDesks, getSavedPanels, getServerDesks, saveDesks, subscribeDesks, subscribePanels } from "@/lib/deskStore";
 import { pathOf } from "@/lib/pages";
+import { Title } from "./AppWindow";
 import { tileTitle } from "./DeskTile";
 import { Tiles } from "./DeskTiles";
 import { BUTTON, EDGED, FIELD, PRIMARY } from "./functions/portfolioLook";
@@ -97,12 +98,9 @@ export function Desk() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
 
-  useEffect(() => {
-    document.title = `${desk.name} · FinTerminal`;
-  }, [desk.name]);
-
   return (
     <div className="flex h-dvh flex-col">
+      <Title>{desk.name}</Title>
       <TopBar
         search={search}
         into={{ title: adding || !used ? "a new tile" : tileTitle(used.command), next: adding || desk.tiles.length < 2 ? undefined : next }}

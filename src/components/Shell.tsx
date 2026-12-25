@@ -6,6 +6,7 @@ import { useEffect, useRef } from "react";
 import { type Command, formatCommand } from "@/lib/commands";
 import type { LayoutId } from "@/lib/layouts";
 import { commandAt, pageTitle, pathOf, placeOf } from "@/lib/pages";
+import { Title, useTitleBarColor } from "./AppWindow";
 import { Desk } from "./Desk";
 import { FirstStock } from "./FirstStock";
 import { FunctionView } from "./FunctionView";
@@ -32,6 +33,7 @@ export function Shell() {
   const path = usePathname();
   const layout = useLayout();
   useWindowChanges();
+  useTitleBarColor();
 
   if (layout === "desk" && path === "/") return <Desk />;
   return <PageFrame path={path} layout={layout} />;
@@ -51,7 +53,6 @@ function PageFrame({ path, layout }: { path: string; layout: LayoutId }) {
   useScroll(main, path);
 
   useEffect(() => {
-    document.title = `${title} · FinTerminal`;
     // What was clicked is gone with its page: a screen reader or the keyboard carries on from the new one's heading.
     if (document.activeElement === document.body) heading.current?.focus({ preventScroll: true });
   }, [title]);
@@ -69,6 +70,7 @@ function PageFrame({ path, layout }: { path: string; layout: LayoutId }) {
 
   return (
     <div data-frame={layout} className="grid h-dvh grid-cols-[auto_minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)_auto]">
+      <Title>{title}</Title>
       <TopBar className="col-span-full" current={command ?? undefined} onRun={open}>
         {layout === "desk" ? (
           <PageLink href="/" className="shrink-0 rounded-sm font-semibold focus-visible:outline focus-visible:outline-accent">

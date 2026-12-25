@@ -169,7 +169,7 @@ Search also takes a short command for each thing FinTerminal shows, such as `AAP
 | `SET` | Settings: the layout and the look |
 | `HELP` | Everything, with examples |
 
-Your settings and desks are saved in the browser. Your watchlist is saved on the PC, in `~/.finterminal/watchlist.json`, so every browser on it shows the same list. What you enter in `PORT` is saved there too, in `portfolio/`, one file for each day you changed it. It leaves the PC in two ways only: the data sources are asked for those symbols' prices, and, if you've added FinTerminal to Claude, `portfolio_report` gives Claude your holdings and their weights when you ask about them. Amounts of money, share counts and costs go to Claude only when a question needs them. Each day's table from `watchlist_report` goes beside it, in `briefs/`, one file a day, and your companies' SEC filings in `filings/`, ready to search. To keep it somewhere else, set `FINTERMINAL_DATA` to a folder in `.env.local`. The first time, the list your browser kept moves there.
+Your settings and desks are saved in the browser. Your watchlist is saved on the PC, in `~/.finterminal/watchlist.json`, so every browser on it shows the same list. What you enter in `PORT` is saved there too, in `portfolio/`, one file for each day you changed it. It leaves the PC in three ways only: the data sources are asked for those symbols' prices; if you've added FinTerminal to Claude, `portfolio_report` gives Claude your holdings and their weights when you ask about them; and if you've linked [the cloud's brief](#the-brief-with-the-pc-off), their names go to your private repository. Amounts of money, share counts and costs go to Claude only when a question needs them. Each day's table from `watchlist_report` goes beside it, in `briefs/`, one file a day, and your companies' SEC filings in `filings/`, ready to search. To keep it somewhere else, set `FINTERMINAL_DATA` to a folder in `.env.local`. The first time, the list your browser kept moves there.
 
 ### The top bar
 
@@ -251,20 +251,33 @@ That adds a "FinTerminal brief" task to Windows Task Scheduler, Monday to Friday
 A scheduled [Claude Code cloud session](https://code.claude.com/docs/en/routines) can write the same brief, for you to read in the Claude app on your phone. Each run gets a fresh virtual machine of Anthropic's, where `npm run brief:cloud` builds FinTerminal, serves it on that machine alone, writes and checks the brief, prints it and cleans up. Nothing is hosted, and runs count towards your Claude plan's usage.
 
 1. At [claude.ai/code](https://claude.ai/code), make a cloud environment. Allow the domains and add the keys listed under "Cloud environment" in [CLAUDE.md](CLAUDE.md#local-and-cloud-sessions).
-2. Add your symbols to the same environment's variables, as `WATCHLIST="AAPL, KO, VOLV-B.ST"`. Keep them out of the repo. Anyone who can use the environment can read them.
-3. Schedule a task on this repo in that environment, on weekdays, with this prompt. No connectors are needed.
+2. Link it to your portfolio and watchlist. The cloud can't read your PC, so FinTerminal sends it the names, through a private repository of yours. Make an empty one on GitHub, called `finterminal-brief-list` here, and clone it into the data folder:
+
+   ```bash
+   git clone https://github.com/<you>/finterminal-brief-list.git "$HOME/.finterminal/brief-list"
+   ```
+
+   FinTerminal then keeps the names of what you own and watch in its `symbols.txt`, and pushes it when they change. It sends names alone, never shares, costs or targets, and leaves out holdings you price yourself. If a push fails, it tries again the next time you open Home, your portfolio or your watchlist.
+3. Schedule a task on both repositories in that environment, on weekdays, with this prompt. No connectors are needed.
 
 ```text
-Run `npm run -s brief:cloud` in the repository's folder, allowing it 10 minutes. It prints today's market brief, which starts at "# Brief for", or at a warning just above that.
+Run this one command, allowing it 10 minutes:
+
+cd /home/user/FinTerminal && CLAUDE_PROJECT_DIR="$PWD" node .claude/hooks/install-deps.mjs >&2 && WATCHLIST="$(cat ../finterminal-brief-list/symbols.txt)" npm run -s brief:cloud
+
+It prints today's market brief, which starts at "# Brief for", or at a warning just above that.
 Reply with the brief exactly as printed, as Markdown, and nothing else: no summary, no comment, no code block. If the command fails, reply with its error instead.
 Change no files, and don't commit, push or open anything.
 ```
 
+To keep the list by hand instead, skip step 2 and add your symbols to the environment's variables, as `WATCHLIST="AAPL, KO, VOLV-B.ST"`. Schedule the task on this repo alone, and have it run `npm run -s brief:cloud`. Keep the symbols out of this repo. Anyone who can use the environment can read them.
+
 What differs from the brief on your PC:
+- **It covers what you own as well as what you watch,** when it's linked. The PC's brief covers the watchlist.
 - **It compares with the last weekday, not the last day saved,** as nothing is kept between runs. FinTerminal works that day's table out again from the prices before it. If a run is missed, the next one doesn't cover it.
 - **It can't tell that a symbol is new to your list.** The PC's brief says so.
 - **A share that's already trading when it runs,** such as a Swedish one in the morning, can have a change told on two days: once as it happens, and again after that day's close.
-- **`BRIEF` doesn't show it,** and your PC's watchlist isn't linked to it: change `WATCHLIST` when you change `W`.
+- **`BRIEF` doesn't show it.** You read it in the Claude app.
 
 The tools only read. FinTerminal listens only on 127.0.0.1, the background server and `npm run dev` alike, so other devices can't reach it. The endpoint turns away web pages from other sites, and from other ports of this PC.
 
@@ -357,7 +370,7 @@ Pages show the message in the first column. Fuller errors appear in the terminal
 | `npm run brief` says `Claude Code isn't signed in.` | Run `claude` in your terminal and sign in with `/login`. The brief uses your subscription. |
 | A scheduled brief didn't appear | `~/.finterminal/brief.log` has a line for each run. No line for that day means the task didn't start: check "FinTerminal brief" in Task Scheduler, and that you were signed in to Windows. |
 | A cloud brief didn't come | Open the task at [claude.ai/code](https://claude.ai/code). Each run is a session: its last message is the brief, or the error that stopped it. |
-| `npm run brief:cloud` says `WATCHLIST isn't set.` | Add `WATCHLIST` to the variables of the cloud environment the task runs in. A run reads them when it starts. |
+| `npm run brief:cloud` says `WATCHLIST isn't set.` | Linked to your portfolio: check that the task has your private repository too, and that its `symbols.txt` isn't empty. By hand: add `WATCHLIST` to the variables of the cloud environment the task runs in. A run reads them when it starts. |
 | In PowerShell, `npm warn Unknown cli config "--…"`, and the command ignores its options | Windows PowerShell drops the bare `--` in `npm run eval -- --set dev`, so npm takes the options as its own. Quote it, `npm run eval '--' --set dev`, or type `npm.cmd` for `npm`. |
 | `Can't reach the FinTerminal server.` | The server has stopped. Start `npm run dev` again, or `npm run service start`. If the background one won't stay up, the end of `%LOCALAPPDATA%\FinTerminal\server.log` says why. |
 | Something is failing that shouldn't be | Check whether `FAIL_SOURCES` is set in `.env.local`. See below. |

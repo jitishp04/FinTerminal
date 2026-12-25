@@ -9,8 +9,8 @@ import "./globals.css";
 
 const geist = Geist({ variable: "--font-geist", subsets: ["latin"] });
 
+// Each page names itself (components/AppWindow.tsx). A title here would be put back over it.
 export const metadata: Metadata = {
-  title: "FinTerminal",
   description: "Local market terminal built on free data sources",
 };
 

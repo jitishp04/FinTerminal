@@ -51,7 +51,9 @@ To have it at http://localhost:3000 without starting it each time, run it in the
 npm run service install
 ```
 
-It starts now and whenever you sign in to Windows, with no window. Open it from a bookmark, or install it as an app from your browser's menu. Your layout stays, because it's saved in the browser for that address, and your watchlist is saved on the PC.
+It starts now and whenever you sign in to Windows, with no window. Your layout stays, because it's saved in the browser for that address, and your watchlist is saved on the PC.
+
+To open it from the taskbar in a window of its own, install it as an app: open http://localhost:3000 in Chrome, click the install icon at the right end of the address bar (or find it under **⋮ > Cast, save and share**), and click **Install**. Then right-click its icon in the taskbar and choose **Pin to taskbar**. It's the same app and the same saved layout, and it updates with the background server.
 
 It serves a production build of `main` from its own copy of the repo in `%LOCALAPPDATA%\FinTerminal`, so switching branches or running `npm ci` here doesn't touch it. The copy has its own `node_modules`. The first start installs and builds it, which takes a few minutes. Keys come from this folder's `.env.local`. It answers only on this PC, and its output goes to `%LOCALAPPDATA%\FinTerminal\server.log`.
 

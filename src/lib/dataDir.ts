@@ -5,7 +5,7 @@ import { ApiError } from "./api";
 
 /**
  * The folder for what FinTerminal keeps about you: the watchlist, and each day's table. FINTERMINAL_DATA, or
- * ~/.finterminal. Outside the repo, so your positions never reach git. In the home folder rather than %LOCALAPPDATA%,
+ * ~/.finterminal. Outside the repo, so your positions never reach it. In the home folder rather than %LOCALAPPDATA%,
  * because the Claude app redirects AppData writes from its sessions into a private copy: a dev server started there
  * would see other files than the background server. Server code only.
  */

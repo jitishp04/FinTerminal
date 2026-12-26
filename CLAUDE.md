@@ -41,6 +41,7 @@ src/lib/worthALook.ts            Home's "Worth a look" (functions/WorthALook.tsx
 src/lib/looks.ts                 the two looks, saved in the browser and set before the first paint. Their values are in globals.css, named by job (`accent`, `selected`, `warn`, `up`): never write a colour in a component. The design is neutral: green and red are only for up and down, amber only for what needs a look, and what's selected is white on graphite
 src/lib/layouts.ts               the layouts (Pages, List and detail, Desk), saved in the browser. components/settings.ts marks the look and the layout in use on <html>, and everything reads them there
 src/lib/marketsToday.ts          the sentence at the top of Markets (functions/MarketsToday.tsx): how the US, Europe and Asia are doing, and on which day (pure)
+src/lib/heatmap.ts               the heatmap (functions/Heatmap.tsx, HeatmapTiles.tsx): stocks by sector, a tile's colour and text size, and where each goes, as a squarified treemap (pure). /api/heatmap gives the S&P 500's, with sectors from Wikipedia's list; what you own is worked out in the browser, with Yahoo's sectors
 src/app/api/*/route.ts           server routes; the only place that calls data providers
 src/lib/providers/*.ts           one adapter per source → normalized types in src/lib/types.ts
 src/lib/cache.ts                 in-memory TTL cache + in-flight dedupe
@@ -84,14 +85,14 @@ demo/                            the README's demo video in Remotion (copy in fe
 | Live trades (US stocks and funds) | Finnhub websocket, one per server, fanned out over SSE (`/api/stream`) | `FINNHUB_API_KEY` |
 | Live trades (`CRYPTO`'s coins) | Coinbase Exchange's public websocket, through the same hub and SSE stream | none |
 | Put/call ratio (`THS`'s Market mood) | Cboe's public daily statistics files | none |
-| Index members (`VAL`) | Wikipedia's S&P 500 list (API, with a User-Agent naming the app) and Nasdaq's Nasdaq-100 list API | none |
+| Index members (`VAL`, `MAP`) | Wikipedia's S&P 500 list (API, with a User-Agent naming the app) and Nasdaq's Nasdaq-100 list API | none |
 | Financial statements, filings, insider Form 4s | SEC EDGAR (≤10 req/s) | `SEC_USER_AGENT` (required contact header) |
 | Macro series, Treasury yield curve | FRED | `FRED_API_KEY` |
 
 ## Function codes
 Each screen has a code. People see pages and tabs, and can type a code in the search; the code, the MCP tools and `HELP` use them.
 
-`<SYM> GP` chart · `<SYM> DES` description · `<SYM> FA` financials · `<SYM> CF` filings · `<SYM> INS` insiders · `<SYM> DCA` DCA optimizer · `<SYM> DCF` DCF valuation · `<SYM> THS` thesis check · `<SYM> OMON` options chain · `HOME` home · `W` watchlist · `PORT` portfolio · `BRIEF` daily brief · `WEI` world indices · `SECT` sectors · `ROT` sector rotation · `VAL` index valuation · `MOST` movers · `EQS` stock screener · `N` / `<SYM> N` news · `FX` currencies · `CRYPTO` crypto · `CMDTY` commodities · `ECO [FRED_ID]` macro · `CURV` yield curve · `SET` settings · `HELP`
+`<SYM> GP` chart · `<SYM> DES` description · `<SYM> FA` financials · `<SYM> CF` filings · `<SYM> INS` insiders · `<SYM> DCA` DCA optimizer · `<SYM> DCF` DCF valuation · `<SYM> THS` thesis check · `<SYM> OMON` options chain · `HOME` home · `W` watchlist · `PORT` portfolio · `BRIEF` daily brief · `WEI` world indices · `MAP` heatmap · `SECT` sectors · `ROT` sector rotation · `VAL` index valuation · `MOST` movers · `EQS` stock screener · `N` / `<SYM> N` news · `FX` currencies · `CRYPTO` crypto · `CMDTY` commodities · `ECO [FRED_ID]` macro · `CURV` yield curve · `SET` settings · `HELP`
 
 ## Commands
 - `npm run setup`: for a fresh clone. Plain Node, so it runs before `npm ci`: installs if needed, asks for `SEC_USER_AGENT`, `FRED_API_KEY` and `FINNHUB_API_KEY` and checks each with one request, writes `.env.local` (never printing a key), builds, and starts at the first free port from 3000. `node scripts/setup.mjs --no-start` stops after the build

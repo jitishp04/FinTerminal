@@ -47,6 +47,7 @@ export const MENU: Page[] = [
     title: "Markets",
     tabs: [
       { slug: "", title: "Today", fn: "WEI" },
+      { slug: "heatmap", title: "Heatmap", fn: "MAP" },
       { slug: "sectors", title: "Sectors", fn: "SECT" },
       { slug: "rotation", title: "Rotation", fn: "ROT" },
       { slug: "valuation", title: "Valuation", fn: "VAL" },

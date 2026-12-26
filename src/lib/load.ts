@@ -6,11 +6,11 @@ import { DCA_TYPES, gradeMonths } from "./dca";
 import { MARKETS, type Performance, performanceOf, type SavedDay } from "./performance";
 import { rateSymbol, unitOf } from "./portfolio";
 import * as fred from "./providers/fred";
-import { nasdaq100Members, sp500Members } from "./providers/indexMembers";
+import { nasdaq100Members, sp500Members, sp500Sectors } from "./providers/indexMembers";
 import * as yahoo from "./providers/yahoo";
 import { closesAt, steady, weekEnds } from "./risk";
 import { benchmarkFor } from "./thesis";
-import type { History, IndexFailure, IndexValuation, Makeup, PriceWeeks, Thesis, Valuation } from "./types";
+import type { History, IndexFailure, IndexMap, IndexValuation, Makeup, PriceWeeks, Thesis, Valuation } from "./types";
 import { valueIndex } from "./valuation";
 import { type Grades, readTrend, type Trends } from "./worthALook";
 
@@ -193,4 +193,12 @@ export async function loadValuation(): Promise<Valuation> {
     }),
   );
   return { indices, ...(treasury && { treasury }) };
+}
+
+/** Every S&P 500 stock with its sector, its size and the day's move. */
+export async function loadIndexMap(): Promise<IndexMap> {
+  const members = await sp500Sectors();
+  const quotes = await yahoo.memberQuotes(members.map(({ symbol }) => symbol));
+  const sectors = new Map(members.map(({ symbol, sector }) => [symbol, sector]));
+  return { members: members.length, stocks: quotes.map((quote) => ({ ...quote, sector: sectors.get(quote.symbol) })) };
 }

@@ -1,15 +1,22 @@
 // VAL: the S&P 500's and the Nasdaq-100's P/E and EPS, worked out bottom-up from their members, as index providers do.
 import { formatPrice } from "./format";
-import type { IndexValuation, MemberEarnings, Multiple } from "./types";
+import type { IndexValuation, MemberEarnings, Multiple, SectorMember } from "./types";
 
 const SYMBOL_TEMPLATE = /\{\{\s*(?:NyseSymbol|NasdaqSymbol|CboeSymbol)\s*\|\s*([A-Za-z0-9.]+)\s*\}\}/gi;
 
 /** As Yahoo writes a ticker: BRK.B is BRK-B there. */
 const yahooTicker = (symbol: string) => symbol.trim().toUpperCase().replace(/[./]/g, "-");
 
-/** The tickers in the wikitext of Wikipedia's "List of S&P 500 companies". */
-export function parseSp500(wikitext: string): string[] {
-  return [...new Set([...wikitext.matchAll(SYMBOL_TEMPLATE)].map(([, symbol]) => yahooTicker(symbol)))];
+/** The companies in the wikitext of Wikipedia's "List of S&P 500 companies": a table whose cells are the ticker, the name, then the sector. */
+export function parseSp500(wikitext: string): SectorMember[] {
+  const members = new Map<string, SectorMember>();
+  const found = [...wikitext.matchAll(SYMBOL_TEMPLATE)];
+  found.forEach((match, i) => {
+    const symbol = yahooTicker(match[1]);
+    const [, , sector] = wikitext.slice(match.index, found[i + 1]?.index).split(/\n\|\|?|\|\|/);
+    if (!members.has(symbol)) members.set(symbol, { symbol, ...(sector?.trim() && { sector: sector.trim() }) });
+  });
+  return [...members.values()];
 }
 
 /** The tickers in Nasdaq's list API answer for the Nasdaq-100. Empty for an answer of another shape. */

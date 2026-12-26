@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { clearCache } from "../cache";
-import { nasdaq100Members, sp500Members } from "./indexMembers";
+import { nasdaq100Members, sp500Members, sp500Sectors } from "./indexMembers";
 
 const answer = (status: number, body: unknown) => ({ ok: status === 200, status, json: async () => body });
 // Wikipedia's API wraps the page's wikitext.
@@ -36,11 +36,11 @@ describe("sp500Members", () => {
     expect((init as RequestInit).headers).toMatchObject({ "User-Agent": expect.stringContaining("FinTerminal") });
   });
 
-  it("asks once a day, not on every load", async () => {
+  it("asks once a day, not on every load, for the tickers and the sectors together", async () => {
     fetched.mockResolvedValue(answer(200, wikipedia(503)));
 
     await sp500Members();
-    await sp500Members();
+    await sp500Sectors();
 
     expect(fetched).toHaveBeenCalledTimes(1);
   });

@@ -26,6 +26,7 @@ import type {
   Quote,
   Screen,
   MemberEarnings,
+  MemberQuote,
   ScreenRow,
   Weekly,
 } from "../types";
@@ -52,7 +53,10 @@ const HISTORY_TTL = 4 * 60 * MINUTE;
 const WEEKLY_TTL = 9 * MINUTE;
 // Under the VAL panel's 10-minute refresh, for the same reason.
 const MEMBERS_TTL = 9 * MINUTE;
-const MEMBER_FIELDS = ["regularMarketPrice", "sharesOutstanding", "epsTrailingTwelveMonths", "epsCurrentYear", "epsForward"];
+const EARNINGS_FIELDS = ["regularMarketPrice", "sharesOutstanding", "epsTrailingTwelveMonths", "epsCurrentYear", "epsForward"];
+// Under the heatmap's 60 s poll, for the same reason.
+const MAP_TTL = 50 * SECOND;
+const MAP_FIELDS = ["longName", "shortName", "regularMarketPrice", "regularMarketChangePercent", "regularMarketTime", "sharesOutstanding"];
 // Yahoo answers this many symbols in one quote request.
 const MEMBER_BATCH = 250;
 // Under the options panel's 60 s poll, for the same reason as quotes.
@@ -174,6 +178,31 @@ function screenerQuote(row: { regularMarketTime?: number }): Quote | undefined {
 /** A number Yahoo sent, or undefined for one it left out. */
 const known = (value: unknown) => (typeof value === "number" && Number.isFinite(value) ? value : undefined);
 
+/** Some fields of a whole index's quotes. */
+async function memberRows(symbols: string[], fields: string[]): Promise<YahooQuote[]> {
+  const rows: YahooQuote[] = [];
+  for (let i = 0; i < symbols.length; i += MEMBER_BATCH) {
+    // Not validated, for the same reason as quote().
+    rows.push(...((await yahoo.quote(symbols.slice(i, i + MEMBER_BATCH), { fields }, { validateResult: false })) as YahooQuote[]));
+  }
+  return rows;
+}
+
+/** Each index member's price, the day's move, and what its own share class is worth. One without a price or share count can't be sized, so it's left out. */
+export function memberQuotes(symbols: string[]): Promise<MemberQuote[]> {
+  return cached(`member-quotes:${symbols.join(",")}`, MAP_TTL, () =>
+    tracked("yahoo", async () =>
+      (await memberRows(symbols, MAP_FIELDS)).flatMap((row) => {
+        const quote = toQuote(row);
+        const shares = known(row.sharesOutstanding);
+        if (!quote?.price || !shares) return [];
+        const { symbol, name, price, changePercent, time } = quote;
+        return [{ symbol, name, price, value: price * shares, ...(changePercent !== undefined && { changePercent }), ...(time !== undefined && { time }) }];
+      }),
+    ),
+  );
+}
+
 /**
  * Each index member's price, its own share class's count, trailing EPS and this and next fiscal year's
  * consensus estimates. A member without a price or share count can't be weighed, so it's left out.
@@ -181,12 +210,7 @@ const known = (value: unknown) => (typeof value === "number" && Number.isFinite(
 export function memberEarnings(symbols: string[]): Promise<MemberEarnings[]> {
   return cached(`member-earnings:${symbols.join(",")}`, MEMBERS_TTL, () =>
     tracked("yahoo", async () => {
-      const rows: YahooQuote[] = [];
-      for (let i = 0; i < symbols.length; i += MEMBER_BATCH) {
-        // Not validated, for the same reason as quote().
-        const batch = (await yahoo.quote(symbols.slice(i, i + MEMBER_BATCH), { fields: MEMBER_FIELDS }, { validateResult: false })) as YahooQuote[];
-        rows.push(...batch);
-      }
+      const rows = await memberRows(symbols, EARNINGS_FIELDS);
       return rows.flatMap((row) => {
         const [price, shares] = [known(row.regularMarketPrice), known(row.sharesOutstanding)];
         if (!price || !shares) return [];

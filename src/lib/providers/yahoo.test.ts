@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { clearCache } from "../cache";
-import { chart, companies, earningsDates, history, isinSymbols, makeup, memberEarnings, movers, news, options, profile, quote, screen, sessionStart, weekly } from "./yahoo";
+import { chart, companies, earningsDates, history, isinSymbols, makeup, memberEarnings, memberQuotes, movers, news, options, profile, quote, screen, sessionStart, weekly } from "./yahoo";
 
 const yahoo = vi.hoisted(() => ({ quote: vi.fn(), chart: vi.fn(), quoteSummary: vi.fn(), screener: vi.fn(), options: vi.fn(), search: vi.fn() }));
 
@@ -581,6 +581,24 @@ describe("earningsDates", () => {
     yahoo.quoteSummary.mockRejectedValue(new Error("Quote not found for symbol: ZZZZ"));
 
     await expect(earningsDates("ZZZZ")).rejects.toMatchObject({ status: 404 });
+  });
+});
+
+describe("memberQuotes", () => {
+  it("gives each member's move, and what its own share class is worth, 250 symbols a request", async () => {
+    yahoo.quote.mockImplementation(async (batch: string[]) => batch.map((symbol) => ({ ...AAPL, symbol, sharesOutstanding: 1000 })));
+
+    const members = await memberQuotes(Array.from({ length: 300 }, (_, i) => `S${i}`));
+
+    expect(yahoo.quote.mock.calls.map(([batch]) => batch.length)).toEqual([250, 50]);
+    expect(members).toHaveLength(300);
+    expect(members[0]).toEqual({ symbol: "S0", name: "Apple Inc.", price: 344.46, changePercent: -0.76, value: 344460, time: Date.parse("2026-10-28T19:21:55Z") / 1000 });
+  });
+
+  it("leaves out one without a price or a share count, which has no size", async () => {
+    yahoo.quote.mockResolvedValue([{ ...AAPL, sharesOutstanding: undefined }, { symbol: "BRK.B" }, { ...AAPL, symbol: "KO", sharesOutstanding: 10 }]);
+
+    expect((await memberQuotes(["AAPL", "BRK.B", "KO"])).map(({ symbol }) => symbol)).toEqual(["KO"]);
   });
 });
 

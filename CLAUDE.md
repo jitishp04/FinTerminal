@@ -46,6 +46,7 @@ src/lib/playground.ts            the Playground (functions/Playground.tsx): runs
 src/lib/algorithms.ts            the algorithms and their sliders. Each says which days it wants the stock, by the closes until then: tests check that none looks ahead, on every one in the list
 src/lib/playgroundLuck.ts        its Luck tab (functions/PlaygroundLuck.tsx): 1,000 shuffles of the stock's own days, for whether the algorithm beat luck, and 1,000 made-up histories (pure, seeded). It's tested on made-up stocks with nothing to find, where 5% should pass
 src/lib/playgroundTrades.ts      its Trades tab (functions/PlaygroundTrades.tsx): what the trades came to, in words (pure). functions/PlaygroundPrice.tsx marks them on the price, and ownedBands.ts shades the days it owned the stock
+src/lib/playgroundSettings.ts    its Other settings tab (functions/PlaygroundSettings.tsx): every setting on the older and the newer half of the years (pure)
 src/app/api/*/route.ts           server routes; the only place that calls data providers
 src/lib/providers/*.ts           one adapter per source → normalized types in src/lib/types.ts
 src/lib/cache.ts                 in-memory TTL cache + in-flight dedupe

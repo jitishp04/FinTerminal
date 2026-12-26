@@ -99,6 +99,7 @@ FinTerminal is a set of pages, in the menu on top:
 **The Playground** runs mean reversion, trend following, momentum or a breakout on a stock's daily prices, with sliders for each one's settings and the cost of a trade. It reads one day's close and trades at the next day's, with all its money or none, and shows what 10,000 became, when it bought and sold, and every trade. Then it tests the result, as a good past is easy to find by chance:
 
 - **Luck** runs two Monte Carlo tests. One runs the algorithm on the stock's own days in 1,000 random orders: an algorithm that has found a pattern beats nearly all of them. The other makes 1,000 histories from stretches of the real one, for how else it could have gone.
+- **Other settings** runs it with many settings on the older half of the years and on the newer half, and shows where the best of the older ones came in the newer.
 
 It only simulates, and never places an order.
 
@@ -168,7 +169,7 @@ Search also takes a short command for each thing FinTerminal shows, such as `AAP
 | `VAL` | S&P 500 and Nasdaq-100 P/E and EPS: trailing, this year and next, against the 10-year Treasury |
 | `MOST` | Top movers |
 | `EQS` | Stock screener: Yahoo's screens, sortable, with market-cap and P/E filters |
-| `LAB` | Playground: a trading algorithm on a stock's past, beside just holding it. `LAB LUCK` tests it against luck, and `LAB TRADES` lists every trade |
+| `LAB` | Playground: a trading algorithm on a stock's past, beside just holding it. `LAB LUCK` tests it against luck, `LAB SETTINGS` tries other settings, and `LAB TRADES` lists every trade |
 | `N` | News by topic: markets, forex, crypto, mergers |
 | `<SYM> N` | News about one symbol |
 | `FX` | Currencies |

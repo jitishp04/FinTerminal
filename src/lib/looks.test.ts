@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { STRONGEST } from "./heatmap";
 import { LOOK_SCRIPT, LOOKS, pickLook } from "./looks";
 
 const css = readFileSync("src/app/globals.css", "utf8");
@@ -47,6 +48,10 @@ describe.each(LOOKS)("$title", ({ id }) => {
     expect(contrast(color("--background"), color("--accent"))).toBeGreaterThanOrEqual(4.5);
     expect(contrast(color("--down"), mix(color("--down"), color("--background"), 10))).toBeGreaterThanOrEqual(4.5);
     expect(contrast(color("--foreground"), mix(color("--link"), color("--background"), 10))).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it("has text you can read on the heatmap's strongest colours", () => {
+    for (const tone of ["--up", "--down"]) expect(contrast(color("--foreground"), mix(color(tone), color("--selected"), STRONGEST)), tone).toBeGreaterThanOrEqual(4.5);
   });
 
   it("has chart lines that stand out from what's behind them", () => {

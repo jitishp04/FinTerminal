@@ -13,12 +13,21 @@ const member = (symbol: string, price: number, shares: number, eps: Partial<Memb
 });
 
 describe("parseSp500", () => {
-  it("reads the tickers from Wikipedia's list, as Yahoo writes them", () => {
-    expect(parseSp500(fixture("sp500-wikipedia.txt"))).toEqual(["MMM", "AOS", "ABT", "ABBV", "ACN", "GOOGL", "GOOG", "BRK-B"]);
+  it("reads each company's ticker, as Yahoo writes it, and sector from Wikipedia's list", () => {
+    expect(parseSp500(fixture("sp500-wikipedia.txt"))).toEqual([
+      { symbol: "MMM", sector: "Industrials" },
+      { symbol: "AOS", sector: "Industrials" },
+      { symbol: "ABT", sector: "Health Care" },
+      { symbol: "ABBV", sector: "Health Care" },
+      { symbol: "ACN", sector: "Information Technology" },
+      { symbol: "GOOGL", sector: "Communication Services" },
+      { symbol: "GOOG", sector: "Communication Services" },
+      { symbol: "BRK-B", sector: "Financials" },
+    ]);
   });
 
   it("lists a ticker once, however often it appears", () => {
-    expect(parseSp500("{{NyseSymbol|KO}} {{NyseSymbol|KO}} {{nasdaqsymbol|aapl}}")).toEqual(["KO", "AAPL"]);
+    expect(parseSp500("{{NyseSymbol|KO}} {{NyseSymbol|KO}} {{nasdaqsymbol|aapl}}")).toEqual([{ symbol: "KO" }, { symbol: "AAPL" }]);
   });
 
   it("finds nothing in a page without the symbol templates", () => {

@@ -274,6 +274,30 @@ export interface Mood {
   parts: MoodPart[];
 }
 
+/** A company in an index, with its sector as the list it's from names it. */
+export interface SectorMember {
+  symbol: string;
+  sector?: string;
+}
+
+/** An index member on the heatmap. */
+export interface MemberQuote {
+  symbol: string;
+  name: string;
+  price: number;
+  /** In percent, as a quote's. */
+  changePercent?: number;
+  /** What all of this share class is worth. */
+  value: number;
+  time?: number;
+}
+
+export interface IndexMap {
+  /** How many the index has. Those Yahoo didn't price aren't in `stocks`. */
+  members: number;
+  stocks: (MemberQuote & { sector?: string })[];
+}
+
 /** What an index member adds to the index's P/E. An EPS is missing where Yahoo has none. */
 export interface MemberEarnings {
   symbol: string;

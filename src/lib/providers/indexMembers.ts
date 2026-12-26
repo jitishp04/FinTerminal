@@ -1,6 +1,7 @@
-// The members of the S&P 500 and the Nasdaq-100, for VAL. Neither source needs a key.
+// The members of the S&P 500 and the Nasdaq-100, for VAL and MAP. Neither source needs a key.
 import { ApiError } from "../api";
 import { cached } from "../cache";
+import type { SectorMember } from "../types";
 import { parseNasdaq100, parseSp500 } from "../valuation";
 
 const SP500_PAGE =
@@ -16,7 +17,7 @@ const SP500_FLOOR = 450;
 const NASDAQ100_FLOOR = 90;
 
 /** A member list, or a message for the panel naming its source. */
-async function load(source: string, url: string, headers: Record<string, string>, parse: (body: unknown) => string[], floor: number) {
+async function load<Member>(source: string, url: string, headers: Record<string, string>, parse: (body: unknown) => Member[], floor: number) {
   let body: unknown;
   try {
     const response = await fetch(url, { headers, signal: AbortSignal.timeout(TIMEOUT) });
@@ -26,7 +27,7 @@ async function load(source: string, url: string, headers: Record<string, string>
     console.error(error);
     throw new ApiError(502, `${source} isn't responding. Retrying…`);
   }
-  let members: string[] = [];
+  let members: Member[] = [];
   try {
     members = parse(body);
   } catch {
@@ -36,8 +37,11 @@ async function load(source: string, url: string, headers: Record<string, string>
   return members;
 }
 
-/** The S&P 500's tickers, from Wikipedia's list of its companies, as Yahoo writes them. */
-export function sp500Members(): Promise<string[]> {
+/** The S&P 500's tickers, as Yahoo writes them. */
+export const sp500Members = async () => (await sp500Sectors()).map(({ symbol }) => symbol);
+
+/** The S&P 500's tickers and their sectors, from Wikipedia's list of its companies. */
+export function sp500Sectors(): Promise<SectorMember[]> {
   return cached("index-members:sp500", LIST_TTL, () =>
     load("Wikipedia's S&P 500 list", SP500_PAGE, WIKIPEDIA_HEADERS, (body) => parseSp500((body as { parse: { wikitext: string } }).parse.wikitext), SP500_FLOOR),
   );

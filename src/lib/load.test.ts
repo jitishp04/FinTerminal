@@ -1,13 +1,26 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "./api";
-import { loadGrades, loadLines, loadMakeups, loadPerformance, loadPriceWeeks, loadTrends } from "./load";
+import { loadGrades, loadIndexMap, loadLines, loadMakeups, loadPerformance, loadPriceWeeks, loadTrends } from "./load";
+import { sp500Sectors } from "./providers/indexMembers";
 import * as yahoo from "./providers/yahoo";
 
 vi.mock("./providers/yahoo");
+vi.mock("./providers/indexMembers");
 
 beforeEach(() => {
   vi.resetAllMocks();
   vi.spyOn(console, "error").mockImplementation(() => {});
+});
+
+describe("loadIndexMap", () => {
+  it("puts each stock's sector beside its quote, and counts the ones Yahoo has no quote for", async () => {
+    vi.mocked(sp500Sectors).mockResolvedValue([{ symbol: "KO", sector: "Consumer Staples" }, { symbol: "JPM", sector: "Financials" }, { symbol: "NEW" }]);
+    const quote = (symbol: string) => ({ symbol, name: symbol, price: 10, changePercent: 1, value: 100 });
+    vi.mocked(yahoo.memberQuotes).mockResolvedValue([quote("JPM"), quote("KO")]);
+
+    expect(await loadIndexMap()).toEqual({ members: 3, stocks: [{ ...quote("JPM"), sector: "Financials" }, { ...quote("KO"), sector: "Consumer Staples" }] });
+    expect(yahoo.memberQuotes).toHaveBeenCalledWith(["KO", "JPM", "NEW"]);
+  });
 });
 
 describe("loadPriceWeeks", () => {

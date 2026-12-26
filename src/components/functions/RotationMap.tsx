@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
 import { formatPrice } from "@/lib/format";
 import { QUADRANTS, type Quadrant, type RotationPoint } from "@/lib/rotation";
 import { type Box, placeLabels, reach, ticks } from "@/lib/rotationMap";
+import { useSize } from "./useSize";
 
 export interface MapSector {
   symbol: string;
@@ -209,18 +209,4 @@ function Plot({ width: w, height: h, sectors, active, onActive, onOpen }: Rotati
       })}
     </svg>
   );
-}
-
-/** The element's size, kept up to date as its panel resizes. Zero while it's hidden. */
-function useSize() {
-  const ref = useRef<HTMLDivElement>(null);
-  const [size, setSize] = useState({ width: 0, height: 0 });
-  useEffect(() => {
-    const observer = new ResizeObserver(([entry]) =>
-      setSize({ width: Math.floor(entry.contentRect.width), height: Math.floor(entry.contentRect.height) }),
-    );
-    observer.observe(ref.current!);
-    return () => observer.disconnect();
-  }, []);
-  return [ref, size] as const;
 }

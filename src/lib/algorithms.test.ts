@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { ALGORITHMS } from "./algorithms";
+import { random } from "./dcf";
+import { WARM_UP } from "./playground";
 
 /** What an algorithm wants after each of these closes. */
 const wants = (id: string, closes: number[], settings: Record<string, number>) => [...ALGORITHMS.find((each) => each.id === id)!.wants(Float64Array.from(closes), settings)];
@@ -17,5 +19,112 @@ describe("mean reversion", () => {
   it("does nothing before it has an average, or when the price stands still", () => {
     expect(wants("reversion", [100, 50, 20], { days: 4, swings: 1 })).toEqual([0, 0, 0]);
     expect(wants("reversion", [0.1, 0.1, 0.1, 0.1, 0.1, 0.1], { days: 3, swings: 1 })).toEqual([0, 0, 0, 0, 0, 0]);
+  });
+});
+
+describe("trend following", () => {
+  it("wants the stock after a close above its average, that close included", () => {
+    // Over three closes, the averages from the third on are 11, 12, 11, 9 and 10.
+    expect(wants("trend", [10, 11, 12, 13, 8, 6, 16], { days: 3 })).toEqual([0, 0, 1, 1, 0, 0, 1]);
+  });
+
+  it("doesn't want it on the average, or when the price stands still", () => {
+    expect(wants("trend", [10, 12, 11, 13, 12], { days: 3 })).toEqual([0, 0, 0, 1, 0]);
+    // Three times 0.7 adds up to 2.0999999999999996 here, so their average is a hair under 0.7.
+    expect(wants("trend", [0.7, 0.7, 0.7, 0.7, 0.7], { days: 3 })).toEqual([0, 0, 0, 0, 0]);
+  });
+
+  it("does nothing before it has an average", () => {
+    expect(wants("trend", [10, 20, 30], { days: 4 })).toEqual([0, 0, 0]);
+  });
+});
+
+describe("momentum", () => {
+  /** 21 days at each of these closes: the first day of each month is the 21st after the one before. */
+  const months = (...closes: number[]) => closes.flatMap((close) => Array<number>(21).fill(close));
+
+  it("compares with the close so long before every 21st day, and keeps to that until the next", () => {
+    // With two months: 12 is above 10, 9 isn't above 11, 13 is above 12.
+    expect(wants("momentum", months(10, 11, 12, 9, 13), { days: 42 })).toEqual(months(0, 0, 1, 0, 1));
+  });
+
+  it("doesn't look between its checks", () => {
+    const closes = months(10, 12, 12);
+    closes[30] = 1;
+    expect(wants("momentum", closes, { days: 21 })).toEqual(months(0, 1, 0));
+  });
+
+  it("doesn't want it at the same price, or before it has a close to compare with", () => {
+    expect(wants("momentum", months(10, 10, 20), { days: 21 })).toEqual(months(0, 0, 1));
+    expect(wants("momentum", months(10, 20), { days: 42 })).toEqual(months(0, 0));
+  });
+
+  it("makes its first check on the first day it can trade, whatever it compares with", () => {
+    const closes = Array.from({ length: WARM_UP + 1 }, (_, i) => (i === WARM_UP ? 20 : 10));
+    for (const days of [21, 126, 252]) expect(wants("momentum", closes, { days })[WARM_UP]).toBe(1);
+  });
+});
+
+describe("breakout", () => {
+  it("wants the stock from a close above the last ones until one below the last half as many", () => {
+    // Over four closes: 14 is above 13, the highest before it. 12 is on the lowest of the two before it, and 11 is below.
+    // Then 14 is on the highest of the four before it, and 15 is above.
+    expect(wants("breakout", [10, 13, 11, 12, 14, 12, 13, 11, 14, 15], { days: 4 })).toEqual([0, 0, 0, 0, 1, 1, 1, 0, 0, 1]);
+  });
+
+  it("forgets a high once it's too long ago", () => {
+    expect(wants("breakout", [20, 10, 10, 10, 11, 12], { days: 4 })).toEqual([0, 0, 0, 0, 0, 1]);
+  });
+
+  it("does nothing before it has enough closes, or when the price stands still", () => {
+    expect(wants("breakout", [10, 11, 12, 13, 14], { days: 4 })).toEqual([0, 0, 0, 0, 1]);
+    expect(wants("breakout", [0.1, 0.1, 0.1, 0.1, 0.1, 0.1], { days: 2 })).toEqual([0, 0, 0, 0, 0, 0]);
+    // Back at 0.3, give or take rounding: 0.1 + 0.2 is a hair more.
+    expect(wants("breakout", [0.3, 0.2, 0.1 + 0.2], { days: 2 })).toEqual([0, 0, 0]);
+  });
+});
+
+/** The same three written the plain way, searching all of the closes they need each day. */
+const PLAIN: Record<string, (closes: number[], days: number) => number[]> = {
+  trend: (closes, days) => closes.map((close, i) => (i >= days - 1 && close * days > closes.slice(i - days + 1, i + 1).reduce((sum, each) => sum + each) ? 1 : 0)),
+  momentum: (closes, days) =>
+    closes.map((_, i) => {
+      const check = i - (i % 21);
+      return check >= days && closes[check] > closes[check - days] ? 1 : 0;
+    }),
+  breakout: (closes, days) => {
+    let owns = 0;
+    return closes.map((close, i) => {
+      if (i < days) return 0;
+      if (!owns && close > Math.max(...closes.slice(i - days, i))) owns = 1;
+      else if (owns && close < Math.min(...closes.slice(i - days / 2, i))) owns = 0;
+      return owns;
+    });
+  },
+};
+
+/** Made-up closes: each day's is the one before it, changed by `step`. */
+function madeUp(days: number, start: number, step: (close: number, next: () => number) => number): number[] {
+  const next = random(7);
+  let close = start;
+  return Array.from({ length: days }, () => (close = step(close, next)));
+}
+
+/** As long as the longest real history, and from 0.02 to about 700. */
+const RISE = madeUp(14_400, 0.02, (close, next) => close * 1.00084 * (1 + 0.03 * (next() - 0.5)));
+
+describe.each([
+  // In whole numbers, so many closes are the same and the plain sums are exact.
+  ["whole steps, many of them 0", madeUp(3000, 100, (close, next) => Math.max(close + Math.floor(3 * next()) - 1, 1))],
+  ["a rise from 0.02 to 700", RISE],
+  ["a fall from 700 to 0.02", RISE.toReversed()],
+])("on %s", (_, closes) => {
+  it.each(Object.keys(PLAIN))("%s wants what it does written the plain way", (id) => {
+    const [{ min, start, max }] = ALGORITHMS.find((each) => each.id === id)!.settings;
+    for (const days of [min, start, max]) {
+      const wanted = wants(id, closes, { days });
+      expect(wanted).toEqual(PLAIN[id](closes, days));
+      expect(new Set(wanted).size).toBe(2);
+    }
   });
 });

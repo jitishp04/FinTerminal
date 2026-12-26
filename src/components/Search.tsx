@@ -40,13 +40,15 @@ const MINUTE = 60_000;
 /** Yahoo is asked once the typing pauses this long. */
 const PAUSE = 150;
 
-const MINE = queryOptions({
+/** What you own and watch. */
+export const MINE = queryOptions({
   queryKey: ["search"],
   queryFn: async () => (await fetchApi<{ companies: Company[] }>("/api/search")).companies,
   staleTime: MINUTE,
 });
 
-const lookUp = (query: string) =>
+/** The companies Yahoo knows by a name, once the typing pauses. */
+export const lookUp = (query: string) =>
   queryOptions({
     queryKey: ["search", query],
     queryFn: async ({ signal }) => {

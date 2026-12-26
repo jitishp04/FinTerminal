@@ -48,6 +48,7 @@ describe("pathOf and commandAt", () => {
     ["ECO", "/economy"],
     ["ECO UNRATE", "/economy/series/UNRATE"],
     ["CURV", "/economy/yield-curve"],
+    ["LAB", "/playground"],
     ["N", "/news"],
     ["BRIEF", "/news/brief"],
   ])("%s is at %s", (input, path) => {
@@ -100,6 +101,6 @@ describe("pageTitle", () => {
 
 describe("MENU", () => {
   it("holds no codes", () => {
-    expect(MENU.map(({ title }) => title)).toEqual(["Home", "Portfolio", "Watchlist", "Markets", "Economy", "Find stocks", "News"]);
+    expect(MENU.map(({ title }) => title)).toEqual(["Home", "Portfolio", "Watchlist", "Markets", "Economy", "Find stocks", "Playground", "News"]);
   });
 });

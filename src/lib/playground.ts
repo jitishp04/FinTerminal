@@ -9,6 +9,9 @@ export const ENOUGH_DAYS = 2 * WARM_UP;
 /** What each buy and each sale costs, as a fraction, until you change it. */
 export const COST = 0.001;
 
+/** The money a result is told in. */
+export const START_MONEY = 10_000;
+
 /** One thing about an algorithm you can change. */
 export interface Setting {
   id: string;

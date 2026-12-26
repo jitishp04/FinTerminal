@@ -19,6 +19,7 @@ const ICONS: Record<string, ReactNode> = {
   ),
   economy: <path d="M2.5 14.5h13M4 11.5l3.5-4 3 2.5 4-6" />,
   "find-stocks": <path d="M2.5 4.5h13M5 9h8M7.5 13.5h3" />,
+  playground: <path d="M7 2.5h4M8 2.5v4.7l-4 6.4c-.6 1 .1 1.9 1.1 1.9h7.8c1 0 1.7-.9 1.1-1.9L10 7.2V2.5M5.8 11h6.4" />,
   news: <path d="M3 3.5h12v11H3zM6 7h6M6 10.5h4" />,
 };
 

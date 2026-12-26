@@ -66,6 +66,7 @@ export const MENU: Page[] = [
     ],
   },
   { slug: "find-stocks", title: "Find stocks", tabs: [{ slug: "", title: "Find stocks", fn: "EQS" }] },
+  { slug: "playground", title: "Playground", tabs: [{ slug: "", title: "Playground", fn: "LAB" }] },
   {
     slug: "news",
     title: "News",

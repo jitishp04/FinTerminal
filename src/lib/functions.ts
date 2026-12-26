@@ -199,6 +199,15 @@ export const FUNCTIONS: FunctionDef[] = [
     example: "EQS",
   },
   {
+    code: "LAB",
+    title: "Playground",
+    description: "Try a trading algorithm on a stock's past, beside just holding it",
+    keywords: ["playground", "algorithm", "backtest", "strategy", "mean reversion", "simulate"],
+    group: "Market",
+    symbol: "none",
+    example: "LAB",
+  },
+  {
     code: "N",
     title: "News",
     description: "Headlines by topic, or about one symbol, e.g. AAPL N",

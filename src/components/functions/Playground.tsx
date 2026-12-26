@@ -8,6 +8,7 @@ import { algorithmOf, MAX_COST, readSetup, type Setup, setupStore } from "@/lib/
 import { steady } from "@/lib/risk";
 import type { History } from "@/lib/types";
 import { useHistory } from "./DcaOptimizer";
+import { PlaygroundLuck } from "./PlaygroundLuck";
 import { PlaygroundMoney } from "./PlaygroundMoney";
 import { PlaygroundPrice } from "./PlaygroundPrice";
 import { PlaygroundTrades } from "./PlaygroundTrades";
@@ -106,7 +107,9 @@ function Result({ setup, view }: { setup: Setup; view?: string }) {
               Yahoo&apos;s price for {symbol} jumps more than fivefold on {formatDay(clean.jumps[clean.jumps.length - 1])}. That&apos;s probably a mistake in it, so it counts as no move.
             </p>
           )}
-          {view === "TRADES" ? (
+          {view === "LUCK" ? (
+            <PlaygroundLuck trial={trial} />
+          ) : view === "TRADES" ? (
             <PlaygroundTrades trial={trial} />
           ) : (
             <div className="grid flex-1 gap-x-9 gap-y-6 @4xl:min-h-0 @6xl:grid-cols-2">

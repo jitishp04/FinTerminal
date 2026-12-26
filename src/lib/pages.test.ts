@@ -49,7 +49,7 @@ describe("pathOf and commandAt", () => {
     ["ECO UNRATE", "/economy/series/UNRATE"],
     ["CURV", "/economy/yield-curve"],
     ["LAB", "/playground"],
-    ["LAB TRADES", "/playground/trades"],
+    ["LAB LUCK", "/playground/luck"],
     ["N", "/news"],
     ["BRIEF", "/news/brief"],
   ])("%s is at %s", (input, path) => {

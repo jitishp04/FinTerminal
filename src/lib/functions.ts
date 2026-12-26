@@ -201,12 +201,12 @@ export const FUNCTIONS: FunctionDef[] = [
   {
     code: "LAB",
     title: "Playground",
-    description: "Try a trading algorithm on a stock's past, beside just holding it",
-    keywords: ["playground", "algorithm", "backtest", "strategy", "mean reversion", "trend following", "momentum", "breakout", "simulate"],
+    description: "Try a trading algorithm on a stock's past, and test whether it beat luck",
+    keywords: ["playground", "algorithm", "backtest", "strategy", "mean reversion", "trend following", "momentum", "breakout", "monte carlo", "simulate"],
     group: "Market",
     symbol: "none",
     arg: "optional",
-    args: ["TRADES"],
+    args: ["LUCK", "TRADES"],
     example: "LAB",
   },
   {

@@ -96,7 +96,7 @@ FinTerminal is a set of pages, in the menu on top:
 
 **A stock has one page.** Its first tab has the chart, its trend, buy zone and next report in short, what you own of it, its latest news and what the company does. The other tabs are trend, financials, buy zone, valuation, filings, insiders, options and news, where there's something to show: a fund has no financial statements, and the SEC's filings, insider trades and options are for US listings. Beside it is a list of what you own, or your watchlist: click another stock, or press ↑ and ↓, and it opens on the same tab. In a window under 1,100 pixels wide, the "Your stocks" button opens the list.
 
-**The Playground** runs mean reversion on a stock's daily prices, with sliders for its settings and the cost of a trade. It reads one day's close and trades at the next day's, with all its money or none, and shows what 10,000 became.
+**The Playground** runs mean reversion on a stock's daily prices, with sliders for its settings and the cost of a trade. It reads one day's close and trades at the next day's, with all its money or none, and shows what 10,000 became, when it bought and sold, and every trade.
 
 It only simulates, and never places an order.
 
@@ -166,7 +166,7 @@ Search also takes a short command for each thing FinTerminal shows, such as `AAP
 | `VAL` | S&P 500 and Nasdaq-100 P/E and EPS: trailing, this year and next, against the 10-year Treasury |
 | `MOST` | Top movers |
 | `EQS` | Stock screener: Yahoo's screens, sortable, with market-cap and P/E filters |
-| `LAB` | Playground: a trading algorithm on a stock's past, beside just holding it |
+| `LAB` | Playground: a trading algorithm on a stock's past, beside just holding it. `LAB TRADES` lists every trade |
 | `N` | News by topic: markets, forex, crypto, mergers |
 | `<SYM> N` | News about one symbol |
 | `FX` | Currencies |

@@ -25,7 +25,7 @@ export function PageTabs({ label, tabs, open, symbol, onOpen }: PageTabsProps) {
         {tabs.map((tab) => (
           <li key={tab.slug}>
             <CommandLink
-              command={{ fn: tab.fn, symbol, args: [] }}
+              command={{ fn: tab.fn, symbol, args: tab.arg ? [tab.arg] : [] }}
               onOpen={onOpen}
               aria-current={tab === open ? "page" : undefined}
               className={TAB(tab === open)}

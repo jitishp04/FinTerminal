@@ -205,6 +205,8 @@ export const FUNCTIONS: FunctionDef[] = [
     keywords: ["playground", "algorithm", "backtest", "strategy", "mean reversion", "simulate"],
     group: "Market",
     symbol: "none",
+    arg: "optional",
+    args: ["TRADES"],
     example: "LAB",
   },
   {

@@ -89,14 +89,16 @@ FinTerminal is a set of pages, in the menu on top:
 | **Markets** | How the US, Europe and Asia are doing, with tabs for sectors, rotation, valuation, movers, currencies, commodities and crypto |
 | **Economy** | US indicators, any FRED series, and the yield curve |
 | **Find stocks** | Yahoo's screens, with filters |
-| **Playground** | Trading algorithms, tried on any stock's past beside just holding it |
+| **Playground** | Trading algorithms, tried on any stock's past beside just holding it, with tabs that test the result |
 | **News** | Headlines by topic, and the daily brief |
 
 **Worth a look**, on Home, lists what has happened by rules you can read: a holding off its target or a sector or currency over its limit, a trend that changed in a week, a buy zone that changed in a month, and a report within 14 days. Each line opens the tab that shows it. It doesn't say what to do. Your return starts on the first day you saved a portfolio, so for the first 20 weekdays the chart shows how what you hold now did over the last three months instead, and says so.
 
 **A stock has one page.** Its first tab has the chart, its trend, buy zone and next report in short, what you own of it, its latest news and what the company does. The other tabs are trend, financials, buy zone, valuation, filings, insiders, options and news, where there's something to show: a fund has no financial statements, and the SEC's filings, insider trades and options are for US listings. Beside it is a list of what you own, or your watchlist: click another stock, or press ↑ and ↓, and it opens on the same tab. In a window under 1,100 pixels wide, the "Your stocks" button opens the list.
 
-**The Playground** runs mean reversion, trend following, momentum or a breakout on a stock's daily prices, with sliders for each one's settings and the cost of a trade. It reads one day's close and trades at the next day's, with all its money or none, and shows what 10,000 became, when it bought and sold, and every trade.
+**The Playground** runs mean reversion, trend following, momentum or a breakout on a stock's daily prices, with sliders for each one's settings and the cost of a trade. It reads one day's close and trades at the next day's, with all its money or none, and shows what 10,000 became, when it bought and sold, and every trade. Then it tests the result, as a good past is easy to find by chance:
+
+- **Luck** runs two Monte Carlo tests. One runs the algorithm on the stock's own days in 1,000 random orders: an algorithm that has found a pattern beats nearly all of them. The other makes 1,000 histories from stretches of the real one, for how else it could have gone.
 
 It only simulates, and never places an order.
 
@@ -166,7 +168,7 @@ Search also takes a short command for each thing FinTerminal shows, such as `AAP
 | `VAL` | S&P 500 and Nasdaq-100 P/E and EPS: trailing, this year and next, against the 10-year Treasury |
 | `MOST` | Top movers |
 | `EQS` | Stock screener: Yahoo's screens, sortable, with market-cap and P/E filters |
-| `LAB` | Playground: a trading algorithm on a stock's past, beside just holding it. `LAB TRADES` lists every trade |
+| `LAB` | Playground: a trading algorithm on a stock's past, beside just holding it. `LAB LUCK` tests it against luck, and `LAB TRADES` lists every trade |
 | `N` | News by topic: markets, forex, crypto, mergers |
 | `<SYM> N` | News about one symbol |
 | `FX` | Currencies |

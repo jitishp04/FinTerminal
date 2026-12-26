@@ -9,14 +9,16 @@ import { steady } from "@/lib/risk";
 import type { History } from "@/lib/types";
 import { useHistory } from "./DcaOptimizer";
 import { PlaygroundMoney } from "./PlaygroundMoney";
+import { PlaygroundPrice } from "./PlaygroundPrice";
+import { PlaygroundTrades } from "./PlaygroundTrades";
 import { Slider } from "./Slider";
 import { SourceError } from "./SourceError";
 import { StockField } from "./StockField";
 
 const percent = (fraction: number, decimals: number) => `${(100 * fraction).toFixed(decimals)}%`;
 
-/** LAB: a trading algorithm on a stock's past, beside just holding it */
-export function Playground() {
+/** LAB: a trading algorithm on a stock's past, beside just holding it, and what its result is worth. `view` is the tab's argument. */
+export function Playground({ view }: { view?: string }) {
   const raw = useSyncExternalStore(setupStore.subscribe, setupStore.getSnapshot, setupStore.getServerSnapshot);
   const setup = useMemo(() => readSetup(raw), [raw]);
   const change = (next: Partial<Setup>) => setupStore.save(JSON.stringify({ ...setup, ...next }));
@@ -38,7 +40,7 @@ export function Playground() {
           </div>
           <About algorithm={algorithm} className="@max-4xl:hidden" />
         </section>
-        <Result setup={setup} />
+        <Result setup={setup} view={view} />
         {/* Where it's narrow, the result comes first. */}
         <About algorithm={algorithm} className="px-(--pad) pb-(--pad) @4xl:hidden" />
       </div>
@@ -74,7 +76,7 @@ function Algorithms({ chosen, onChoose }: { chosen: Algorithm; onChoose: (algori
   );
 }
 
-function Result({ setup }: { setup: Setup }) {
+function Result({ setup, view }: { setup: Setup; view?: string }) {
   // A slider moves at once, and what it changes follows.
   const { stock, cost, ...shown } = useDeferredValue(setup);
   const { symbol } = stock;
@@ -104,7 +106,14 @@ function Result({ setup }: { setup: Setup }) {
               Yahoo&apos;s price for {symbol} jumps more than fivefold on {formatDay(clean.jumps[clean.jumps.length - 1])}. That&apos;s probably a mistake in it, so it counts as no move.
             </p>
           )}
-          <PlaygroundMoney trial={trial} />
+          {view === "TRADES" ? (
+            <PlaygroundTrades trial={trial} />
+          ) : (
+            <div className="grid flex-1 gap-x-9 gap-y-6 @4xl:min-h-0 @6xl:grid-cols-2">
+              <PlaygroundMoney trial={trial} />
+              <PlaygroundPrice trial={trial} />
+            </div>
+          )}
         </>
       )}
     </div>

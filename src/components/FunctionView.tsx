@@ -147,7 +147,7 @@ export function FunctionView({ command, onOpen }: { command: Command; onOpen: (c
   if (command.fn === "MOST") return <TopMovers onOpen={onOpen} />;
   if (command.fn === "VAL") return <MarketValuation />;
   if (command.fn === "EQS") return <EquityScreener onOpen={onOpen} />;
-  if (command.fn === "LAB") return <Playground />;
+  if (command.fn === "LAB") return <Playground view={command.args[0]} />;
   // Keyed, so a symbol's news and the market's keep their own topic and scroll.
   if (command.fn === "N") return <NewsFeed key={command.symbol ?? ""} symbol={command.symbol} />;
   const monitor = MONITORS[command.fn];

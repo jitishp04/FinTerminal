@@ -66,7 +66,14 @@ export const MENU: Page[] = [
     ],
   },
   { slug: "find-stocks", title: "Find stocks", tabs: [{ slug: "", title: "Find stocks", fn: "EQS" }] },
-  { slug: "playground", title: "Playground", tabs: [{ slug: "", title: "Playground", fn: "LAB" }] },
+  {
+    slug: "playground",
+    title: "Playground",
+    tabs: [
+      { slug: "", title: "Result", fn: "LAB" },
+      { slug: "trades", title: "Trades", fn: "LAB", arg: "TRADES", description: "Every time the algorithm bought and sold" },
+    ],
+  },
   {
     slug: "news",
     title: "News",

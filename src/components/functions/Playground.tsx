@@ -11,6 +11,7 @@ import { useHistory } from "./DcaOptimizer";
 import { PlaygroundLuck } from "./PlaygroundLuck";
 import { PlaygroundMoney } from "./PlaygroundMoney";
 import { PlaygroundPrice } from "./PlaygroundPrice";
+import { PlaygroundSettings } from "./PlaygroundSettings";
 import { PlaygroundTrades } from "./PlaygroundTrades";
 import { Slider } from "./Slider";
 import { SourceError } from "./SourceError";
@@ -41,7 +42,7 @@ export function Playground({ view }: { view?: string }) {
           </div>
           <About algorithm={algorithm} className="@max-4xl:hidden" />
         </section>
-        <Result setup={setup} view={view} />
+        <Result setup={setup} view={view} onUse={use} />
         {/* Where it's narrow, the result comes first. */}
         <About algorithm={algorithm} className="px-(--pad) pb-(--pad) @4xl:hidden" />
       </div>
@@ -77,7 +78,7 @@ function Algorithms({ chosen, onChoose }: { chosen: Algorithm; onChoose: (algori
   );
 }
 
-function Result({ setup, view }: { setup: Setup; view?: string }) {
+function Result({ setup, view, onUse }: { setup: Setup; view?: string; onUse: (settings: Settings) => void }) {
   // A slider moves at once, and what it changes follows.
   const { stock, cost, ...shown } = useDeferredValue(setup);
   const { symbol } = stock;
@@ -109,6 +110,8 @@ function Result({ setup, view }: { setup: Setup; view?: string }) {
           )}
           {view === "LUCK" ? (
             <PlaygroundLuck trial={trial} />
+          ) : view === "SETTINGS" ? (
+            <PlaygroundSettings trial={trial} onUse={onUse} />
           ) : view === "TRADES" ? (
             <PlaygroundTrades trial={trial} />
           ) : (

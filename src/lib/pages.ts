@@ -72,6 +72,7 @@ export const MENU: Page[] = [
     tabs: [
       { slug: "", title: "Result", fn: "LAB" },
       { slug: "luck", title: "Luck", fn: "LAB", arg: "LUCK", description: "Whether the algorithm beat luck, and how else it could have gone: two Monte Carlo tests" },
+      { slug: "settings", title: "Other settings", fn: "LAB", arg: "SETTINGS", description: "What other settings made, on the older years and the newer" },
       { slug: "trades", title: "Trades", fn: "LAB", arg: "TRADES", description: "Every time the algorithm bought and sold" },
     ],
   },

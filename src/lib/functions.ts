@@ -206,7 +206,7 @@ export const FUNCTIONS: FunctionDef[] = [
     group: "Market",
     symbol: "none",
     arg: "optional",
-    args: ["LUCK", "TRADES"],
+    args: ["LUCK", "SETTINGS", "TRADES"],
     example: "LAB",
   },
   {

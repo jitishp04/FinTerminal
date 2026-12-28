@@ -10,6 +10,7 @@ import { Part } from "./Part";
 import { useMakeups } from "./PortfolioExposure";
 import { useGrades, useTrends } from "./usePortfolio";
 import { useReports } from "./useReports";
+import { useSignalCheck, useSignalList } from "./useSignalList";
 
 /** How many are listed until you ask for the rest. */
 const MOST = 6;
@@ -24,7 +25,7 @@ interface WorthALookProps {
   onOpen: (command: Command) => void;
 }
 
-/** What has happened to your holdings, each line opening the tab that shows it. The lines come as each check finishes. */
+/** What has happened to your holdings, and to the stocks your rule follows, each line opening the tab that shows it. The lines come as each check finishes. */
 export function WorthALook({ portfolio, valued, loading, className, onOpen }: WorthALookProps) {
   const [all, setAll] = useState(false);
   const symbols = valued.holdings.map(({ symbol }) => symbol);
@@ -36,6 +37,8 @@ export function WorthALook({ portfolio, valued, loading, className, onOpen }: Wo
   const trends = useTrends(symbols);
   const grades = useGrades(symbols);
   const reports = useReports(symbols);
+  const followed = useSignalList();
+  const signals = useSignalCheck(followed.list);
 
   const looks = worthALook(
     {
@@ -45,11 +48,13 @@ export function WorthALook({ portfolio, valued, loading, className, onOpen }: Wo
       trends: trends.data?.changes ?? [],
       grades: grades.data?.grades ?? [],
       reports: reports.data ?? [],
+      signals: signals.data?.stocks ?? [],
     },
     new Date(),
   );
   const checks = [
     { what: "The sector limits", error: makeups.error, waiting: makeups.loading },
+    { what: "The signals", error: followed.error ?? signals.error, waiting: followed.list ? followed.list.symbols.length > 0 && signals.isPending : !followed.error },
     // A query with nothing to ask for stays pending.
     ...[
       { what: "The trends", ...trends },
@@ -60,7 +65,7 @@ export function WorthALook({ portfolio, valued, loading, className, onOpen }: Wo
   const waiting = loading || checks.some((each) => each.waiting);
   const missed = [
     ...checks.flatMap(({ what, error }) => (error ? [`${what} weren't checked: ${error.message}`] : [])),
-    ...(loading ? [] : notChecked({ valued, sectors: makeups.failed, trends: trends.data, grades: grades.data })),
+    ...(loading ? [] : notChecked({ valued, sectors: makeups.failed, trends: trends.data, grades: grades.data, signals: signals.data })),
   ];
 
   return (
@@ -113,6 +118,7 @@ export function WorthALook({ portfolio, valued, loading, className, onOpen }: Wo
       <details className="text-xs text-muted">
         <summary className="w-fit cursor-pointer hover:text-foreground focus-visible:outline focus-visible:outline-accent">What gets on this list</summary>
         <ul className="list-disc pl-4">
+          <li>A stock on your Signals list whose last close met your mean reversion rule.</li>
           <li>A holding further from its target than your margin, or a sector or currency over your limit.</li>
           <li>A holding whose trend, or side of its 40-week line, isn&apos;t what it was a week ago.</li>
           <li>A holding whose buy zone isn&apos;t what it was the month before.</li>

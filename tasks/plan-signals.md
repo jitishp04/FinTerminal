@@ -8,16 +8,17 @@ You choose the stocks and what counts as a trade: how far below its average a st
 A signal says that a close met your rule. It's no advice, and nothing here places an order.
 
 ## What I tried first, on 27 and 28 December 2026
-On 88 well-known US stocks, in Python, with 0.10% for each buy and each sale. "Over holding" is what a trade made beyond the average gain of the same stock over as many days, with a 95% range that counts trades of the same month as one.
+On 88 well-known US stocks, in Python, with 0.10% for each buy and each sale. "Over holding" is what a trade made beyond the average gain of the same stock over as many days of the same years, with a 95% range that counts trades of the same month as one.
 
 | Rule, since 2001 | Trades | Won | A trade | Over holding |
 |---|---|---|---|---|
-| 20-day average, 2 swings (the Playground's start) | 9,829 | 66.6% | +0.66% | +0.04 ± 0.44 |
-| 50-day average, 2 swings, only above the 200-day average | 1,697 | 76.2% | +1.78% | +0.36 ± 0.63 |
+| 20-day average, 2 swings (the Playground's start) | 9,829 | 66.6% | +0.66% | +0.24 ± 0.45 |
+| 50-day average, 2 swings, only above the 200-day average | 1,697 | 76.2% | +1.78% | +0.74 ± 0.63 |
 
 - **The share won says little.** With the stocks' days in a random order, where there's nothing to find, the rule still won about 65% of its trades. It sells small gains soon and keeps what has fallen. So the share won never stands alone here: what holding made is beside it.
-- **The second rule is where the tab starts.** Of 144 mixes of settings, it was the best on 2001 to 2012 that held up from 2013. Then it was tried as it stood on 49 stocks that had no part in the choice: +0.32 ± 0.78. It's the most promising, and not proven.
-- **Before 2001 it looks better** (+0.86 ± 0.47 for the first rule). Prices then moved in sixteenths and trading cost far more, so those years flatter a rule that trades often. The tab counts from 2001.
+- **The second rule is where the tab starts.** Of 144 mixes of settings, it was the best on 2001 to 2012 that held up from 2013. Then it was tried as it stood on 49 stocks that had no part in the choice: +0.61 ± 0.79 (+0.53 to 2012, +0.68 from 2013). It's the most promising, and not proven: the 0.74 above includes the stocks it was chosen on.
+- **Before 2001 it looks better** (+0.65 ± 0.44 for the first rule). Prices then moved in sixteenths and trading cost far more, so those years flatter a rule that trades often. The tab counts from 2001.
+- **A mistake of mine, put right in Task 3:** the first figures set trades since 2001 against holding over all years, the strong 1980s and 90s included. That was too hard on the rule.
 - **Signals are rare:** about 0.8 a year for each stock.
 
 ## The rule

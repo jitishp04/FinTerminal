@@ -3,6 +3,7 @@
 import { ALGORITHMS, LONG } from "./algorithms";
 import { formatDay, formatPrice } from "./format";
 import { COST, type Settings, tradesOf, WARM_UP } from "./playground";
+import type { Tally, TradeRecord } from "./pastTrades";
 import { shortName } from "./shortName";
 import type { DailyClose } from "./types";
 
@@ -50,11 +51,15 @@ export interface StockSignal {
   /** The next close makes it sell from this price up, or in so many trading days whatever the price. */
   sellsAt?: number;
   sellsIn?: number;
+  /** The trades it finished on it since 2001, if any. */
+  past?: Tally;
 }
 
 /** What /api/signals/check answers. */
 export interface Signals {
   stocks: StockSignal[];
+  /** All their past trades together, if there are any. */
+  record?: TradeRecord;
   /** The symbols with under a year of prices, those Yahoo doesn't know, and those it didn't answer for. */
   short: string[];
   unknown: string[];

@@ -3,7 +3,8 @@
 import { useEffect, useState } from "react";
 import { LONG } from "@/lib/algorithms";
 import { type Command, tickerCommand } from "@/lib/commands";
-import { formatPercent, formatPrice } from "@/lib/format";
+import { formatChange, formatInteger, formatPercent, formatPrice } from "@/lib/format";
+import { recordSays, SINCE, type Tally, type TradeRecord } from "@/lib/pastTrades";
 import { MAX_COST, readSetup, setupStore } from "@/lib/playgroundSetup";
 import { canBuy, closesSay, headline, inOrder, isNew, nextSays, RULE, type SignalList, type Signals, STANDS, standsSays, type StockSignal } from "@/lib/ruleSignals";
 import { MAX_QUOTE_SYMBOLS } from "@/lib/types";
@@ -15,7 +16,7 @@ import { Slider } from "./Slider";
 import { SourceError } from "./SourceError";
 import { StockField } from "./StockField";
 import { StockName } from "./StockName";
-import { NAME, Table } from "./Table";
+import { type Column, NAME, Table } from "./Table";
 import { usePortfolio } from "./usePortfolio";
 import { useSignalCheck, useSignalList } from "./useSignalList";
 import { useWatchlist } from "./useWatchlist";
@@ -64,7 +65,7 @@ export function RuleSignals({ onOpen }: { onOpen: OnOpen }) {
           <Rule list={list} onChange={change} onOpen={onOpen} />
           <Stocks list={list} onChange={change} />
           <p className="text-xs text-muted">
-            A signal means that a close met your rule, not that you should trade. It reads one day&apos;s close and trades at the next day&apos;s, on paper: nothing here places an order. The past is no forecast.
+            A signal means that a close met your rule, not that you should trade. It reads one day&apos;s close and trades at the next day&apos;s, on paper: nothing here places an order. The past is no forecast, and the stocks you know today are the ones that lasted.
           </p>
         </section>
       </div>
@@ -176,6 +177,7 @@ function Checked({ list, signals, error, onChange, onOpen }: PartProps & { signa
         <p className="text-xs text-muted">{closesSay(stocks)}</p>
       </div>
       {error && <SourceError error={error} />}
+      {signals && <PastTrades record={signals.record} stocks={stocks.length} />}
       {/* The titles stay at the very top: under the page's own space there, rows would show over them. */}
       <div className="@container [--edge:0px] @4xl:[&_thead]:-top-(--pad)">
         <Table<Row>
@@ -190,7 +192,7 @@ function Checked({ list, signals, error, onChange, onOpen }: PartProps & { signa
               id: "swings",
               title: "From its average",
               about: "The dot is the last close, and the line is the average, where the rule sells. It buys in the shaded end.",
-              show: "hidden @4xl:table-cell",
+              show: "hidden @6xl:table-cell",
               left: true,
               value: ({ signal }) => signal?.swings,
               cell: ({ signal }) => (signal?.swings === undefined ? none : <Distance swings={signal.swings} buysAt={-list.rule.swings} />),
@@ -223,6 +225,10 @@ function Checked({ list, signals, error, onChange, onOpen }: PartProps & { signa
                 return <span title={signal.buysOver !== undefined && signal.stands !== "under" ? `As long as it's over ${formatPrice(signal.buysOver)}, its ${LONG}-day average` : undefined}>{says}</span>;
               },
             },
+            past("trades", "Trades", `How many the rule finished on it since ${YEAR}`, "hidden @5xl:table-cell", ({ trades }) => trades, formatInteger),
+            past("won", "Won", "The share of them that made money", "hidden @5xl:table-cell", ({ won }) => won, whole),
+            past("gain", "A trade", "What one made on average, after costs", "hidden @4xl:table-cell", ({ gain }) => gain, change),
+            past("over", "Over holding", "How much more that is than holding it for as many days", "hidden @4xl:table-cell", ({ over }) => over, change),
             {
               id: "remove",
               title: "Remove",
@@ -247,6 +253,48 @@ function Checked({ list, signals, error, onChange, onOpen }: PartProps & { signa
         />
       </div>
     </>
+  );
+}
+
+const YEAR = SINCE.slice(0, 4);
+const whole = (share: number) => `${(100 * share).toFixed(0)}%`;
+/** Adding 0 takes the minus off a -0. */
+const change = (share: number) => `${formatChange(Math.round(1000 * share) / 10 + 0, 1)}%`;
+
+/** A column about a stock's past trades. */
+const past = (id: string, title: string, about: string, show: string, value: (tally: Tally) => number, text: (value: number) => string): Column<Row> => ({
+  id,
+  title,
+  about,
+  show,
+  value: ({ signal }) => signal?.past && value(signal.past),
+  cell: ({ signal }) => (signal?.past ? text(value(signal.past)) : <span className="text-muted">—</span>),
+});
+
+/** All the past trades on the list, always beside what holding made, as most small gains win on any stock. */
+function PastTrades({ record, stocks }: { record?: TradeRecord; stocks: number }) {
+  if (stocks === 0) return null;
+  const on = stocks === 1 ? "this stock" : `these ${stocks}`;
+  if (!record) return <p className="border-y border-border py-2 text-muted">The rule has finished no trades on {on} since {YEAR}.</p>;
+  const { trades, won, gain, over } = record;
+  const figures = [
+    { figure: formatInteger(trades), what: `${trades === 1 ? "trade" : "trades"} since ${YEAR} on ${on}` },
+    { figure: whole(won), what: "won" },
+    { figure: change(gain), what: "a trade, after costs" },
+    { figure: change(gain - over), what: "holding for as long" },
+  ];
+  return (
+    <section aria-label="Past trades" className="flex flex-wrap items-center justify-between gap-x-10 gap-y-2 border-y border-border py-2">
+      <dl className="flex flex-wrap gap-x-8 gap-y-2">
+        {figures.map(({ figure, what }) => (
+          <div key={what} className="flex flex-col-reverse">
+            <dt className="text-xs text-muted">{what}</dt>
+            <dd className="text-lg leading-tight font-semibold">{figure}</dd>
+          </div>
+        ))}
+      </dl>
+      <p className="max-w-[46ch] text-xs">{recordSays(record)}</p>
+    </section>
   );
 }
 

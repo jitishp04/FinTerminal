@@ -43,7 +43,9 @@ describe("loadSignals", () => {
     const { stocks, ...missing } = await load(["KO", "NEW", "DOWN", "GONE", "VOLV-B.ST"]);
     expect(stocks).toEqual([expect.objectContaining({ symbol: "KO", name: "The Coca-Cola Company", date: "2026-12-24", close: 101 }), expect.not.objectContaining({ name: expect.anything() })]);
     expect(stocks[1].symbol).toBe("VOLV-B.ST");
-    expect(missing).toEqual({ short: ["NEW"], unknown: ["GONE"], failed: ["DOWN"] });
+    // A price that swings between two closes gives no trades.
+    expect(stocks.map(({ past }) => past)).toEqual([undefined, undefined]);
+    expect(missing).toEqual({ record: undefined, short: ["NEW"], unknown: ["GONE"], failed: ["DOWN"] });
   });
 
   it("still answers without the names, and asks nothing for an empty list", async () => {

@@ -48,6 +48,7 @@ src/lib/playgroundLuck.ts        its Luck tab (functions/PlaygroundLuck.tsx): 1,
 src/lib/playgroundTrades.ts      its Trades tab (functions/PlaygroundTrades.tsx): what the trades came to, in words (pure). functions/PlaygroundPrice.tsx marks them on the price, and ownedBands.ts shades the days it owned the stock
 src/lib/playgroundSettings.ts    its Other settings tab (functions/PlaygroundSettings.tsx): every setting on the older and the newer half of the years (pure)
 src/lib/ruleSignals.ts           the Signals tab (functions/RuleSignals.tsx, W SIGNALS): the Playground's mean reversion, with your settings, on a list of stocks: where the rule is on each after its last close, the exact price where it next acts, and its wording (pure). /api/signals/check works it out on the server, as whole histories are too many to send. It says what the rule does, never what you should
+src/lib/pastTrades.ts            what that rule's trades made on those stocks since 2001, beside holding each for as many days, and the range luck leaves (pure). It's tested on made-up stocks with nothing to find
 src/lib/signalList.ts            its list and rule, which the server keeps (/api/signals) in signals.json in the data folder. They can name the user's stocks, so never in the repo
 src/app/api/*/route.ts           server routes; the only place that calls data providers
 src/lib/providers/*.ts           one adapter per source → normalized types in src/lib/types.ts

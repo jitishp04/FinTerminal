@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Change } from "./changes";
 import { exposure } from "./exposure";
 import { type Portfolio, valuePortfolio } from "./portfolio";
+import type { StockSignal } from "./ruleSignals";
 import { driftOf } from "./targets";
 import type { Makeup, NextReport } from "./types";
 import { type Grades, notChecked, readTrend, shortList, worthALook } from "./worthALook";
@@ -15,7 +16,7 @@ const value = (holdings: Portfolio["holdings"], cash: Portfolio["cash"] = []) =>
 const HELD = value([{ symbol: "KO", shares: 60, target: 0.5 }, { symbol: "PEP", shares: 25, target: 0.4 }, { symbol: "VOLV-B.ST", shares: 15, target: 0.14 }, { symbol: "GONE", shares: 5, target: 0.1 }]);
 
 const NO_DRIFT = { holdings: [], sectors: [], currencies: [] };
-const look = (given: Partial<Parameters<typeof worthALook>[0]>) => worthALook({ valued: HELD, drift: NO_DRIFT, trends: [], grades: [], reports: [], ...given }, NOW);
+const look = (given: Partial<Parameters<typeof worthALook>[0]>) => worthALook({ valued: HELD, drift: NO_DRIFT, trends: [], grades: [], reports: [], signals: [], ...given }, NOW);
 const facts = (given: Parameters<typeof look>[0]) => look(given).map(({ name, fact, tab }) => `${name} | ${fact} | ${tab}`);
 
 describe("worthALook", () => {
@@ -69,14 +70,32 @@ describe("worthALook", () => {
     ]);
   });
 
-  it("goes from your own rules to what happened, to what's coming", () => {
+  it("has the stocks whose last close met your rule, held or not, and no others", () => {
+    const signal = (symbol: string, stands: StockSignal["stands"], more: Partial<StockSignal> = {}): StockSignal => ({ symbol, date: "2026-12-22", close: 1, stands, ...more });
+    const trade = { bought: "2026-12-01", gain: 0.0464 };
+    const signals = [
+      signal("KO", "sells", { name: "The Coca-Cola Company", swings: 0.1, trade }),
+      signal("PEP", "owns", { trade }),
+      signal("NKE", "buys", { name: "NIKE, Inc.", swings: -2.14 }),
+      signal("DIS", "waits", { swings: -1.9 }),
+    ];
+    expect(facts({ signals })).toEqual([
+      "NIKE | Its close on 22 Dec 2026 met your rule to buy | Signals",
+      "Coca-Cola | Its close on 22 Dec 2026 met your rule to sell | Signals",
+    ]);
+    expect(look({ signals }).map(({ mark }) => mark)).toEqual(["-2.1\u00d7", "+4.6%"]);
+    expect(look({ signals })[0].command).toEqual({ fn: "W", args: ["SIGNALS"] });
+  });
+
+  it("goes from new signals and your own limits to what happened, to what's coming", () => {
     const all = look({
+      signals: [{ symbol: "NKE", date: "2026-12-22", close: 1, stands: "buys", swings: -2.1 }],
       drift: driftOf(HELD, exposure(HELD, new Map())),
       trends: [{ symbol: "KO", kind: "line", to: "below" }],
       grades: [{ symbol: "KO", zone: "2X", graded: true, before: "1X" }],
       reports: [{ symbol: "KO", time: NOW.getTime() / 1000, estimate: false }],
     });
-    expect(all.map(({ tab }) => tab)).toEqual(["Targets", "Targets", "Trend", "Buy zone", "Overview"]);
+    expect(all.map(({ tab }) => tab)).toEqual(["Signals", "Targets", "Targets", "Trend", "Buy zone", "Overview"]);
   });
 });
 
@@ -108,13 +127,17 @@ describe("notChecked", () => {
         sectors: ["KO"],
         trends: { failed: ["KO"], short: ["GONE"] },
         grades: { failed: ["KO", "PEP"], grades: [{ symbol: "VOLV-B.ST", zone: "1X", graded: false }] },
+        // NKE isn't held.
+        signals: { failed: ["PEP", "NKE"], short: ["GONE"], unknown: ["NKX"] },
       }),
     ).toEqual([
       "Not checked, as there's no price: the target of GONE.",
       "Not checked, as Yahoo didn't answer: the sector, trend and buy zone of Coca-Cola.",
-      "Not checked, as Yahoo didn't answer: the buy zone of PepsiCo.",
-      "Not checked, as Yahoo has too few prices: the trend of GONE.",
+      "Not checked, as Yahoo didn't answer: the buy zone and signal of PepsiCo.",
+      "Not checked, as Yahoo didn't answer: the signal of NKE.",
+      "Not checked, as Yahoo has too few prices: the trend and signal of GONE.",
       "Not checked, as Yahoo has too few prices: the buy zone of Volvo.",
+      "Not checked, as Yahoo has too few prices: the signal of NKX.",
     ]);
   });
 });

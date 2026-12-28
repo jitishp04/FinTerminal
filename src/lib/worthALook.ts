@@ -1,13 +1,14 @@
-// Home's "Worth a look": what has happened to your holdings, by your own targets and by fixed rules. It says what, never
-// what to do. Pure. The server runs `readTrend`, as the prices it reads are too many to send.
+// Home's "Worth a look": what has happened to your holdings, by your own targets and by fixed rules, and the new signals
+// of your mean reversion rule. It says what, never what to do. Pure. The server runs `readTrend`, as the prices it reads are too many to send.
 import type { Grade } from "./allocate";
 import { type Change, type DayRow, rowChanges } from "./changes";
 import type { Command } from "./commands";
 import { ZONES, type ZoneId } from "./dca";
-import { formatChange, formatFraction } from "./format";
+import { formatChange, formatDay, formatFraction } from "./format";
 import { formatReportDay, reportsAhead } from "./home";
 import { daysUntil, inDays } from "./inShort";
 import type { ValuedPortfolio } from "./portfolio";
+import { called, inOrder, isNew, type Signals, type StockSignal } from "./ruleSignals";
 import { type Drift, percentText } from "./targets";
 import { shortName } from "./shortName";
 import { readWeeks, summaryRows, toWeeks } from "./thesis";
@@ -54,10 +55,10 @@ export function readTrend(symbol: string, { bars, timeZone }: Pick<Chart, "bars"
 
 /** One line of the list: whose, what happened, and the tab that shows it. */
 export interface Look {
-  /** A holding's name, or a sector's or currency's. */
+  /** A stock's name, or a sector's or currency's. */
   name: string;
   fact: string;
-  /** What happened at a glance: how many points it's off by, which way its trend went, or in how many days it reports. */
+  /** What happened at a glance: how far it fell or what the rule made, how many points it's off by, which way its trend went, or in how many days it reports. */
   mark: string;
   /** Its buy zone now, drawn in place of the mark. */
   zone?: ZoneId;
@@ -72,6 +73,8 @@ interface Sources {
   trends: Change[];
   grades: Grades["grades"];
   reports: NextReport[];
+  /** The stocks on the Signals tab's list, held or not. */
+  signals: StockSignal[];
 }
 
 const TARGETS = { tab: "Targets", command: { fn: "PORT", args: ["TARGETS"] } } satisfies Partial<Look>;
@@ -102,13 +105,20 @@ const nameIn = ({ holdings }: ValuedPortfolio, symbol: string) => {
   return shortName(holding?.quote?.name ?? holding?.own?.name ?? symbol);
 };
 
-/** Everything that's worth a look: limits and targets, the furthest off first, trends and buy zones, the largest holding first, and then the soonest reports. */
-export function worthALook({ valued, drift, trends, grades, reports }: Sources, now: Date): Look[] {
+/** Everything that's worth a look: the rule's new signals, which are of one day, limits and targets, the furthest off first, trends and buy zones, the largest holding first, and then the soonest reports. */
+export function worthALook({ valued, drift, trends, grades, reports, signals }: Sources, now: Date): Look[] {
   const name = (symbol: string) => nameIn(valued, symbol);
   const weight = (symbol: string) => valued.holdings.find((each) => each.symbol === symbol)?.weight ?? 0;
   const largest = (a: string, b: string) => weight(b) - weight(a);
   const changed = [...new Set(trends.map(({ symbol }) => symbol))].sort(largest);
   return [
+    ...inOrder(signals.filter(isNew)).map((signal) => ({
+      name: called(signal),
+      fact: `Its close on ${formatDay(signal.date)} met your rule to ${signal.stands === "buys" ? "buy" : "sell"}`,
+      mark: signal.trade ? `${points(signal.trade.gain)}%` : `${formatChange(signal.swings ?? 0, 1)}\u00d7`,
+      tab: "Signals",
+      command: { fn: "W", args: ["SIGNALS"] },
+    })),
     ...[...drift.sectors, ...drift.currencies]
       .filter(({ over }) => over !== undefined)
       .sort((a, b) => b.over! - a.over!)
@@ -155,6 +165,7 @@ interface Missed {
   sectors: string[];
   trends?: Pick<Trends, "short" | "failed">;
   grades?: Grades;
+  signals?: Pick<Signals, "short" | "unknown" | "failed">;
 }
 
 const list = new Intl.ListFormat("en-GB", { type: "conjunction" });
@@ -162,14 +173,16 @@ const NO_ANSWER = "Yahoo didn't answer";
 const TOO_FEW = "Yahoo has too few prices";
 
 /** What couldn't be checked, by name, in a sentence for each reason. */
-export function notChecked({ valued, sectors, trends, grades }: Missed): string[] {
+export function notChecked({ valued, sectors, trends, grades, signals }: Missed): string[] {
   const missed = [
     { what: "target", why: "there's no price", symbols: valued.holdings.filter(({ target, weight }) => target !== undefined && weight === undefined).map(({ symbol }) => symbol) },
     { what: "sector", why: NO_ANSWER, symbols: sectors },
     { what: "trend", why: NO_ANSWER, symbols: trends?.failed ?? [] },
     { what: "buy zone", why: NO_ANSWER, symbols: grades?.failed ?? [] },
+    { what: "signal", why: NO_ANSWER, symbols: signals?.failed ?? [] },
     { what: "trend", why: TOO_FEW, symbols: trends?.short ?? [] },
     { what: "buy zone", why: TOO_FEW, symbols: (grades?.grades ?? []).filter(({ graded }) => !graded).map(({ symbol }) => symbol) },
+    { what: "signal", why: TOO_FEW, symbols: signals ? [...signals.short, ...signals.unknown] : [] },
   ];
   // A symbol missing two things for one reason is named once.
   const sentences = new Map<string, string[]>();

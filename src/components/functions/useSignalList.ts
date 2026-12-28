@@ -2,6 +2,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tansta
 import { useState } from "react";
 import { fetchApi, pollEvery } from "@/lib/fetchApi";
 import type { SignalList, Signals } from "@/lib/ruleSignals";
+import type { Finds } from "@/lib/signalFinder";
 
 const LIST = ["signals"];
 const SAVE = ["save signals"];
@@ -42,6 +43,17 @@ export function useSignalCheck(list: SignalList | undefined) {
     queryKey: ["signal check", list],
     queryFn: () => fetchApi<Signals>("/api/signals/check", send("POST", list!)),
     enabled: list !== undefined && list.symbols.length > 0,
+    placeholderData: keepPreviousData,
+    refetchInterval: pollEvery(30 * MINUTE),
+    staleTime: 10 * MINUTE,
+  });
+}
+
+/** The S&P 500's stocks that fit a rule. The first look at a rule asks for many prices, and the server keeps them. */
+export function useFinds({ rule, cost }: SignalList) {
+  return useQuery({
+    queryKey: ["signal finds", rule, cost],
+    queryFn: () => fetchApi<Finds>("/api/signals/find", send("POST", { symbols: [], rule, cost })),
     placeholderData: keepPreviousData,
     refetchInterval: pollEvery(30 * MINUTE),
     staleTime: 10 * MINUTE,

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "./api";
-import { loadGrades, loadIndexMap, loadLines, loadMakeups, loadPerformance, loadPriceWeeks, loadSignals, loadTrends } from "./load";
-import { sp500Sectors } from "./providers/indexMembers";
+import { loadFinds, loadGrades, loadIndexMap, loadLines, loadMakeups, loadPerformance, loadPriceWeeks, loadSignals, loadTrends } from "./load";
+import { sp500Members, sp500Sectors } from "./providers/indexMembers";
 import * as yahoo from "./providers/yahoo";
 import { EMPTY_LIST } from "./ruleSignals";
 import type { Quote } from "./types";
@@ -54,6 +54,30 @@ describe("loadSignals", () => {
     vi.mocked(yahoo.quote).mockClear();
     expect(await load([])).toEqual({ stocks: [], short: [], unknown: [], failed: [] });
     expect(yahoo.quote).not.toHaveBeenCalled();
+  });
+});
+
+describe("loadFinds", () => {
+  /** Up 40% in a year, in small steps up and down. */
+  const rise = (from: number) => Array.from({ length: 700 }, (_, i) => ({ date: new Date(Date.UTC(2026, 11, 24 - 699 + i)).toISOString().slice(0, 10), close: from * 1.4 ** (i / 252) + (i % 3), adjClose: from * 1.4 ** (i / 252) + (i % 3) }));
+  const trend = (symbol: string, more = {}) => ({ symbol, name: `${symbol} Inc.`, price: 100, yearPercent: 40, longAverage: 90, trailingEps: 3, nextYearEps: 4, ...more });
+  const find = () => loadFinds({ ...EMPTY_LIST, rule: { ...EMPTY_LIST.rule, year: 20 } }, new Date(2026, 11, 28));
+
+  it("asks for the prices of those that make money and could fit only, and counts the ones without an answer", async () => {
+    vi.mocked(sp500Members).mockResolvedValue(["KO", "JPM", "LOSS", "WEAK", "DOWN", "GONE", "FLAT"]);
+    vi.mocked(yahoo.memberTrends).mockResolvedValue([trend("KO"), trend("JPM"), trend("LOSS", { trailingEps: -1 }), trend("WEAK", { yearPercent: -10 }), trend("DOWN"), trend("FLAT")]);
+    vi.mocked(yahoo.recentHistory).mockImplementation(async (symbol) => {
+      if (symbol === "DOWN") throw new Error("down");
+      const days = rise(symbol === "KO" ? 50 : 500).map((day) => (symbol === "FLAT" ? { ...day, close: 10, adjClose: 10 } : day));
+      return { symbol, type: "EQUITY", days, dividends: [] };
+    });
+
+    const { members, stocks, failed } = await find();
+
+    expect(vi.mocked(yahoo.recentHistory).mock.calls.map(([symbol]) => symbol)).toEqual(["KO", "JPM", "DOWN", "FLAT"]);
+    expect({ members, failed }).toEqual({ members: 7, failed: 2 });
+    expect(stocks.map(({ symbol }) => symbol).toSorted()).toEqual(["JPM", "KO"]);
+    expect(stocks[0]).toMatchObject({ name: expect.stringContaining("Inc."), date: "2026-12-24", stands: "waits", up: expect.closeTo(0.4, 1) });
   });
 });
 

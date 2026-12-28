@@ -37,13 +37,23 @@ function Switch({ label, on, onChange }: { label: string; on: boolean; onChange:
   );
 }
 
-function Choice({ about, options, chosen, onChoose }: { about: string; options: string[]; chosen: number; onChoose: (i: number) => void }) {
+interface ChoiceProps {
+  about: string;
+  /** What it's about is only read out. */
+  untitled?: boolean;
+  options: string[];
+  chosen: number;
+  onChoose: (i: number) => void;
+}
+
+/** One of two, side by side. */
+export function Choice({ about, untitled, options, chosen, onChoose }: ChoiceProps) {
   // Its own on a desk with two of these, where a shared name would let only one be chosen.
   const name = useId();
   return (
     <fieldset>
-      <legend>{about}</legend>
-      <div className="mt-1 grid grid-cols-2 rounded-sm border border-border text-center text-xs">
+      <legend className={untitled ? "sr-only" : "mb-1"}>{about}</legend>
+      <div className="grid grid-cols-2 rounded-sm border border-border text-center text-xs">
         {options.map((option, i) => (
           <label
             key={option}

@@ -1,17 +1,18 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { LONG } from "@/lib/algorithms";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { type Command, tickerCommand } from "@/lib/commands";
-import { formatChange, formatInteger, formatPercent, formatPrice } from "@/lib/format";
+import { formatInteger, formatPrice } from "@/lib/format";
+import { createLocalStore } from "@/lib/localStore";
 import { recordSays, SINCE, type Tally, type TradeRecord } from "@/lib/pastTrades";
 import { MAX_COST, readSetup, setupStore } from "@/lib/playgroundSetup";
-import { canBuy, closesSay, floorSays, headline, inOrder, isNew, nextSays, RULE, type SignalList, type Signals, STANDS, standsSays, type StockSignal } from "@/lib/ruleSignals";
+import { canBuy, closesSay, floorSays, headline, inOrder, nextSays, RULE, type SignalList, type Signals, STANDS, type StockSignal } from "@/lib/ruleSignals";
 import { MAX_QUOTE_SYMBOLS } from "@/lib/types";
 import { CommandLink } from "../PageLink";
-import { toneOf } from "./Move";
 import { BUTTON } from "./portfolioLook";
-import { SettingField } from "./SettingField";
+import { Choice, SettingField } from "./SettingField";
+import { change, Distance, Stands } from "./SignalCells";
+import { SignalFinder } from "./SignalFinder";
 import { Slider } from "./Slider";
 import { SourceError } from "./SourceError";
 import { StockField } from "./StockField";
@@ -35,10 +36,17 @@ function useRested<T>(value: T): T {
   return rested;
 }
 
-/** W SIGNALS: your mean reversion rule on a list of stocks, and what it has done on each by the last close. */
+/** Which stocks it shows, by its place among the choices. Kept, so that going back from a stock returns to them. */
+const VIEWS = ["list", "index"];
+const viewStore = createLocalStore("finterminal.signals.v1");
+
+/** W SIGNALS: your mean reversion rule on a list of stocks, and what it has done on each by the last close. Or the S&P 500's stocks that fit it. */
 export function RuleSignals({ onOpen }: { onOpen: OnOpen }) {
   const { list, error, change, saveError } = useSignalList();
-  const check = useSignalCheck(useRested(list));
+  const view = useSyncExternalStore(viewStore.subscribe, viewStore.getSnapshot, viewStore.getServerSnapshot);
+  const isIndex = view === "index";
+  const rested = useRested(list);
+  const check = useSignalCheck(isIndex ? undefined : rested);
 
   if (!list) {
     return error ? (
@@ -49,6 +57,7 @@ export function RuleSignals({ onOpen }: { onOpen: OnOpen }) {
       </p>
     );
   }
+  const show = (i: number) => viewStore.save(VIEWS[i]);
   return (
     <div className="@container h-full">
       <div className="-m-(--pad) flex min-h-[calc(100%+2*var(--pad))] flex-col @4xl:h-[calc(100%+2*var(--pad))] @4xl:flex-row">
@@ -58,7 +67,16 @@ export function RuleSignals({ onOpen }: { onOpen: OnOpen }) {
               Couldn&apos;t save: {saveError.message}
             </p>
           )}
-          {list.symbols.length === 0 ? <Empty /> : <Checked list={list} signals={check.data} error={check.error} onChange={change} onOpen={onOpen} />}
+          <div className="w-56 max-w-full">
+            <Choice about="Stocks" untitled options={["Your list", "S&P 500"]} chosen={isIndex ? 1 : 0} onChoose={show} />
+          </div>
+          {isIndex ? (
+            <SignalFinder list={list} rested={rested ?? list} onChange={change} onOpen={onOpen} />
+          ) : list.symbols.length === 0 ? (
+            <Empty onFind={() => show(1)} />
+          ) : (
+            <Checked list={list} signals={check.data} error={check.error} onChange={change} onOpen={onOpen} />
+          )}
         </div>
         {/* After the signals, which come first where it's narrow. */}
         <section aria-label="Your rule" className="flex shrink-0 flex-col gap-4 border-t border-border p-(--pad) @4xl:order-first @4xl:w-72 @4xl:overflow-y-auto @4xl:border-t-0 @4xl:border-r">
@@ -138,11 +156,15 @@ function Stocks({ list, onChange }: PartProps) {
   );
 }
 
-const Empty = () => (
+const Empty = ({ onFind }: { onFind: () => void }) => (
   <div className="max-w-prose">
     <p className="text-xl font-semibold tracking-tight">No stocks yet</p>
     <p className="mt-1 text-muted">
-      Add the stocks you&apos;d trade by this rule. After each day&apos;s close you see which of them met it, the price where it next buys or sells, and how its past trades did.
+      Add the stocks you&apos;d trade by this rule, or{" "}
+      <button type="button" onClick={onFind} className="text-link hover:underline focus-visible:outline focus-visible:outline-accent">
+        find some in the S&amp;P 500
+      </button>
+      . After each day&apos;s close you see which of them met it, the price where it next buys or sells, and how its past trades did.
     </p>
   </div>
 );
@@ -258,8 +280,6 @@ function Checked({ list, signals, error, onChange, onOpen }: PartProps & { signa
 
 const YEAR = SINCE.slice(0, 4);
 const whole = (share: number) => `${(100 * share).toFixed(0)}%`;
-/** Adding 0 takes the minus off a -0. */
-const change = (share: number) => `${formatChange(Math.round(1000 * share) / 10 + 0, 1)}%`;
 
 /** A column about a stock's past trades. */
 const past = (id: string, title: string, about: string, show: string, value: (tally: Tally) => number, text: (value: number) => string): Column<Row> => ({
@@ -295,50 +315,5 @@ function PastTrades({ record, stocks }: { record?: TradeRecord; stocks: number }
       </dl>
       <p className="max-w-[46ch] text-xs">{recordSays(record)}</p>
     </section>
-  );
-}
-
-/** Where the words need more. */
-const WHY: Partial<Record<StockSignal["stands"], string>> = {
-  spent: "It sold after the days you set, and doesn't buy the same fall twice",
-  near: `A close low enough to buy would also be under its ${LONG}-day average, so none can`,
-  fades: "A close low enough to buy would leave it up less in a year than your rule asks, so none can",
-};
-
-function Stands({ signal }: { signal: StockSignal }) {
-  const { stands, trade } = signal;
-  const quiet = !isNew(signal) && stands !== "owns";
-  return (
-    <span title={WHY[stands]} className={isNew(signal) ? "font-semibold" : quiet ? "text-muted" : ""}>
-      {standsSays(signal)}
-      {trade && (
-        <>
-          , <span className={toneOf(trade.gain)}>{formatPercent(100 * trade.gain)}</span>
-        </>
-      )}
-    </span>
-  );
-}
-
-/** How far over the average the picture goes, and how far past where it buys, in usual swings. */
-const OVER = 1.5;
-const PAST = 1;
-const WIDTH = 160;
-
-/** The last close on a line, from where the rule buys to a little over the average. */
-function Distance({ swings, buysAt }: { swings: number; buysAt: number }) {
-  const from = buysAt - PAST;
-  const at = (value: number) => 5 + ((WIDTH - 10) * (Math.min(Math.max(value, from), OVER) - from)) / (OVER - from);
-  const said = `${Math.abs(swings).toFixed(1)} usual swings ${swings < 0 ? "below" : "above"} its average`;
-  return (
-    <span title={said}>
-      <span className="sr-only">{said}</span>
-      <svg aria-hidden width={WIDTH} height={16} className="inline-block align-middle">
-        <line x1={5} x2={WIDTH - 5} y1={8} y2={8} className="stroke-border" />
-        <rect x={5} y={5} width={at(buysAt) - 5} height={6} className="fill-muted opacity-40" />
-        <line x1={at(0)} x2={at(0)} y1={2} y2={14} className="stroke-muted" />
-        <circle cx={at(swings)} cy={8} r={4.5} className="fill-foreground" />
-      </svg>
-    </span>
   );
 }

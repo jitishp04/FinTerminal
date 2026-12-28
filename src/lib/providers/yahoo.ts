@@ -27,6 +27,7 @@ import type {
   Screen,
   MemberEarnings,
   MemberQuote,
+  MemberTrend,
   ScreenRow,
   Weekly,
 } from "../types";
@@ -54,6 +55,7 @@ const WEEKLY_TTL = 9 * MINUTE;
 // Under the VAL panel's 10-minute refresh, for the same reason.
 const MEMBERS_TTL = 9 * MINUTE;
 const EARNINGS_FIELDS = ["regularMarketPrice", "sharesOutstanding", "epsTrailingTwelveMonths", "epsCurrentYear", "epsForward"];
+const TREND_FIELDS = ["longName", "shortName", "regularMarketPrice", "fiftyTwoWeekChangePercent", "twoHundredDayAverage", "epsTrailingTwelveMonths", "epsForward"];
 // Under the heatmap's 60 s poll, for the same reason.
 const MAP_TTL = 50 * SECOND;
 const MAP_FIELDS = ["longName", "shortName", "regularMarketPrice", "regularMarketChangePercent", "regularMarketTime", "sharesOutstanding"];
@@ -230,6 +232,30 @@ export function memberEarnings(symbols: string[]): Promise<MemberEarnings[]> {
   );
 }
 
+/** Each index member's year, its 200-day average, and its trailing EPS and next fiscal year's estimate. One without a price is left out. */
+export function memberTrends(symbols: string[]): Promise<MemberTrend[]> {
+  return cached(`member-trends:${symbols.join(",")}`, MEMBERS_TTL, () =>
+    tracked("yahoo", async () =>
+      (await memberRows(symbols, TREND_FIELDS)).flatMap((row) => {
+        const price = known(row.regularMarketPrice);
+        if (!price) return [];
+        const [yearPercent, longAverage, trailingEps, nextYearEps] = [row.fiftyTwoWeekChangePercent, row.twoHundredDayAverage, row.epsTrailingTwelveMonths, row.epsForward].map(known);
+        return [
+          {
+            symbol: row.symbol,
+            name: row.longName ?? row.shortName ?? row.symbol,
+            price,
+            ...(yearPercent !== undefined && { yearPercent }),
+            ...(longAverage !== undefined && { longAverage }),
+            ...(trailingEps !== undefined && { trailingEps }),
+            ...(nextYearEps !== undefined && { nextYearEps }),
+          },
+        ];
+      }),
+    ),
+  );
+}
+
 /** The first 250 stocks one of Yahoo's predefined screens finds, in its order. */
 export function screen(id: ScreenId): Promise<Screen> {
   return cached(`screen:${id}`, SCREEN_TTL, () =>
@@ -276,19 +302,19 @@ export function chart(symbol: string, range: ChartRange): Promise<Chart> {
   );
 }
 
+/** The daily closes from a day to the last full one. */
+const closesFrom = (symbol: string, period1: Date) =>
+  orNotFound(symbol, async () => {
+    const { meta, quotes, events } = await yahoo.chart(symbol, { period1, interval: "1d", includePrePost: false, events: "div|split" });
+    return toHistory(meta, quotes, events?.dividends ?? [], new Date(), events?.splits);
+  });
+
+/** The last three years of `history`, for looking at many symbols: a whole one is large to keep. */
+export const recentHistory = (symbol: string): Promise<History> => cached(`recent:${symbol}`, HISTORY_TTL, () => closesFrom(symbol, daysAgo(3 * 366)(new Date())));
+
 /** Every daily close since the symbol began, to the last full day, or to the last before `before` ("2026-12-11"), with its dividends. */
 export async function history(symbol: string, before?: string): Promise<History> {
-  const whole = await cached(`history:${symbol}`, HISTORY_TTL, () =>
-    orNotFound(symbol, async () => {
-      const { meta, quotes, events } = await yahoo.chart(symbol, {
-        period1: new Date(0),
-        interval: "1d",
-        includePrePost: false,
-        events: "div|split",
-      });
-      return toHistory(meta, quotes, events?.dividends ?? [], new Date(), events?.splits);
-    }),
-  );
+  const whole = await cached(`history:${symbol}`, HISTORY_TTL, () => closesFrom(symbol, new Date(0)));
   if (before === undefined) return whole;
   const earlier = ({ date }: { date: string }) => date < before;
   return { ...whole, days: whole.days.filter(earlier), dividends: whole.dividends.filter(earlier) };

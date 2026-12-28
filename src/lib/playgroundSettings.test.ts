@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { ALGORITHMS } from "./algorithms";
 import { random } from "./dcf";
 import { type Algorithm, ENOUGH_DAYS, endOf, type Setting, type Settings, tryOut, WARM_UP, yearly } from "./playground";
-import { compareSettings, ordinal, placeOf, shade, SHADES, shortHalves, type Tried } from "./playgroundSettings";
+import { compareSettings, keptOf, ordinal, placeOf, shade, SHADES, shortHalves, type Tried } from "./playgroundSettings";
 import type { DailyClose } from "./types";
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -20,6 +20,9 @@ function wander(length: number, seed: number): number[] {
 }
 
 const setting = (id: string, tries: number[]): Setting => ({ id, label: id, min: 0, max: 9, step: 1, start: tries[0], tries, show: String });
+
+/** The settings it doesn't try others of, as they start. */
+const startsOf = (algorithm: Algorithm) => keptOf(algorithm, Object.fromEntries(algorithm.settings.map(({ id, start }) => [id, start])));
 
 /** An algorithm that wants what it's told to, whatever the prices. */
 const told = (settings: Setting[], wants: (day: number, settings: Settings) => boolean): Algorithm => ({
@@ -71,11 +74,18 @@ describe("the halves", () => {
   });
 });
 
+it("keeps to your value of a setting it doesn't try others of", () => {
+  const algorithm = told([setting("a", [1, 2]), { ...setting("b", [0]), tries: undefined }], (day, { a, b }) => day % 9 > a + b);
+  const { tried } = compareSettings(days, algorithm, COST, keptOf(algorithm, { a: 2, b: 5 }));
+  expect(tried.map(({ settings }) => settings)).toEqual([{ a: 1, b: 5 }, { a: 2, b: 5 }]);
+  expect(tried[0].older).toBeCloseTo(compareSettings(days, told([setting("c", [6])], (day, { c }) => day % 9 > c), COST).tried[0].older, 12);
+});
+
 describe.each(ALGORITHMS)("$name", (algorithm) => {
-  const compared = compareSettings(days, algorithm, COST);
+  const compared = compareSettings(days, algorithm, COST, startsOf(algorithm));
 
   it("tries every mix of its settings once", () => {
-    expect(compared.tried).toHaveLength(algorithm.settings.reduce((count, { tries }) => count * tries.length, 1));
+    expect(compared.tried).toHaveLength(algorithm.settings.reduce((count, { tries }) => count * (tries?.length ?? 1), 1));
     expect(new Set(compared.tried.map(({ settings }) => JSON.stringify(settings))).size).toBe(compared.tried.length);
   });
 
@@ -97,14 +107,14 @@ describe.each(ALGORITHMS)("$name", (algorithm) => {
   });
 
   it("tells the older half nothing of the newer one's prices", () => {
-    const changed = compareSettings(daysOf(closes.map((close, day) => (day <= MEETING ? close : close * (day % 2 ? 3 : 0.3)))), algorithm, COST);
+    const changed = compareSettings(daysOf(closes.map((close, day) => (day <= MEETING ? close : close * (day % 2 ? 3 : 0.3)))), algorithm, COST, startsOf(algorithm));
     expect(changed.tried.map(({ older }) => older)).toEqual(compared.tried.map(({ older }) => older));
     expect(changed.tried.map(({ newer }) => newer)).not.toEqual(compared.tried.map(({ newer }) => newer));
     expect(changed.best?.settings).toEqual(compared.best?.settings);
   });
 
   it("tells the newer half nothing of its last price: with it doubled, what owned the stock doubles and what didn't stays", () => {
-    const doubled = compareSettings(daysOf(closes.map((close, day) => (day < LENGTH - 1 ? close : 2 * close))), algorithm, COST);
+    const doubled = compareSettings(daysOf(closes.map((close, day) => (day < LENGTH - 1 ? close : 2 * close))), algorithm, COST, startsOf(algorithm));
     const years = yearsOf(MEETING, LENGTH - 1);
     doubled.tried.forEach(({ settings, newer }, i) => {
       const owned = algorithm.wants(Float64Array.from(closes), settings)[LENGTH - 3];

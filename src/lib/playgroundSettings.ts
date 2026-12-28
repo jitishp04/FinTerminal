@@ -20,7 +20,7 @@ export interface Tried {
 export interface Compared {
   older: Half;
   newer: Half;
-  /** Every mix of the settings' `tries`: the last setting changes from one to the next, the first one slowest. */
+  /** Every mix of the settings' `tries`, with yours for the rest: the last setting changes from one to the next, the first one slowest. */
   tried: Tried[];
   /** What made the most in the older half, the first of them if some made the same. None if they all did. */
   best?: Tried;
@@ -28,10 +28,17 @@ export interface Compared {
 
 const YEAR = 365.25 * 24 * 60 * 60 * 1000;
 
-const mixesOf = (settings: Setting[]) => settings.reduce<Settings[]>((mixes, { id, tries }) => mixes.flatMap((mix) => tries.map((value) => ({ ...mix, [id]: value }))), [{}]);
+/** The settings that the table tries other values of. */
+export const triedOf = ({ settings }: Algorithm) => settings.filter((setting): setting is Setting & { tries: number[] } => setting.tries !== undefined);
+
+/** Yours for the settings it doesn't. */
+export const keptOf = ({ settings }: Algorithm, yours: Settings): Settings => Object.fromEntries(settings.filter(({ tries }) => !tries).map(({ id }) => [id, yours[id]]));
+
+const mixesOf = (algorithm: Algorithm, kept: Settings) =>
+  triedOf(algorithm).reduce<Settings[]>((mixes, { id, tries }) => mixes.flatMap((mix) => tries.map((value) => ({ ...mix, [id]: value }))), [kept]);
 
 /** Runs an algorithm with each mix of its settings, on the older half of the days it could trade and on the newer one. `days` holds at least `ENOUGH_DAYS`. */
-export function compareSettings(days: DailyClose[], algorithm: Algorithm, cost: number): Compared {
+export function compareSettings(days: DailyClose[], algorithm: Algorithm, cost: number, kept: Settings = {}): Compared {
   const closes = Float64Array.from(days, ({ adjClose }) => adjClose);
   const last = days.length - 1;
   const meeting = Math.floor((WARM_UP + last) / 2);
@@ -42,7 +49,7 @@ export function compareSettings(days: DailyClose[], algorithm: Algorithm, cost: 
   const newer = { from: older.to, to: days[last].date };
   const aYear = ({ from, to }: Pick<Half, "from" | "to">, outcome: Outcome) => yearly(endOf(outcome), (Date.parse(to) - Date.parse(from)) / YEAR);
 
-  const tried = mixesOf(algorithm.settings).map((settings) => {
+  const tried = mixesOf(algorithm, kept).map((settings) => {
     const wants = algorithm.wants(closes, settings);
     const made = (half: Pick<Half, "from" | "to">, part: readonly [number, number]) => aYear(half, run(closes.subarray(...part), wants.subarray(...part), cost));
     return { settings, older: made(older, olderDays), newer: made(newer, newerDays) };

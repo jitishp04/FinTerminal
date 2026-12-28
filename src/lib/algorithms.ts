@@ -12,12 +12,23 @@ const HAIR = 1e-9;
 /** Above by more than a hair, so that a price that stands still never is. */
 const isAbove = (close: number, level: number) => close > level * (1 + HAIR);
 
-/** Below its average by some of its usual swings (standard deviations of the same closes), until it's back at the average. */
-function meanReversion(closes: Float64Array, { days, swings }: Settings): Uint8Array {
+/** The days in the long average, which a stock is above while it's rising. */
+export const LONG = 200;
+
+/**
+ * Below its average by some of its usual swings (standard deviations of the same closes), until it's back at the average.
+ * With `above`, only from a close that's still above its long average. With `limit`, for so many days at most.
+ */
+function meanReversion(closes: Float64Array, { days, swings, above, limit }: Settings): Uint8Array {
   const wants = new Uint8Array(closes.length);
   let sum = 0;
   let squares = 0;
+  let long = 0;
   let owns = 0;
+  /** The days it has wanted the stock, this time. */
+  let held = 0;
+  /** It sold before the price was back. The same fall isn't bought twice. */
+  let done = false;
   for (let i = 0; i < closes.length; i++) {
     sum += closes[i];
     squares += closes[i] ** 2;
@@ -25,12 +36,22 @@ function meanReversion(closes: Float64Array, { days, swings }: Settings): Uint8A
       sum -= closes[i - days];
       squares -= closes[i - days] ** 2;
     }
+    long += closes[i];
+    if (i >= LONG) long -= closes[i - LONG];
     if (i < days - 1) continue;
     const average = sum / days;
     // Rounding can take it under 0 when the closes are all the same.
     const swing = Math.sqrt(Math.max(squares / days - average ** 2, 0));
     const below = average - closes[i];
-    owns = below > (owns ? 0 : swings * swing) + HAIR * average ? 1 : 0;
+    const far = below > swings * swing + HAIR * average;
+    if (owns) {
+      owns = below > HAIR * average && held !== limit ? 1 : 0;
+      done = far;
+    } else {
+      done &&= far;
+      owns = far && !done && (!above || (i >= LONG - 1 && isAbove(closes[i], long / LONG))) ? 1 : 0;
+    }
+    held = owns ? held + 1 : 0;
     wants[i] = owns;
   }
   return wants;
@@ -136,6 +157,17 @@ export const ALGORITHMS: Algorithm[] = [
         tries: [1, 1.5, 2, 2.5, 3],
         show: (value) => `${value.toFixed(1)} × usual swing`,
         brief: (value) => `${value.toFixed(1)} ×`,
+      },
+      { id: "above", label: `Only above its ${LONG}-day average`, min: 0, max: 1, step: 1, start: 0, isSwitch: true, show: (value) => (value ? "On" : "Off") },
+      {
+        id: "limit",
+        label: "After at most",
+        min: 5,
+        max: 60,
+        step: 5,
+        start: 0,
+        show: inDays,
+        optional: { about: "Sells", out: "Back at the average", in: "Or after some days", from: 10 },
       },
     ],
     wants: meanReversion,

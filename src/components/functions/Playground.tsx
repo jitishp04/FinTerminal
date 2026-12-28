@@ -13,6 +13,7 @@ import { PlaygroundMoney } from "./PlaygroundMoney";
 import { PlaygroundPrice } from "./PlaygroundPrice";
 import { PlaygroundSettings } from "./PlaygroundSettings";
 import { PlaygroundTrades } from "./PlaygroundTrades";
+import { SettingField } from "./SettingField";
 import { Slider } from "./Slider";
 import { SourceError } from "./SourceError";
 import { StockField } from "./StockField";
@@ -35,8 +36,8 @@ export function Playground({ view }: { view?: string }) {
           <StockField stock={setup.stock} onPick={(stock) => change({ stock })} />
           <Algorithms chosen={algorithm} onChoose={({ id }) => change({ algorithm: id })} />
           <div className="grid gap-x-8 gap-y-2 @md:grid-cols-2 @3xl:grid-cols-3 @4xl:grid-cols-1">
-            {algorithm.settings.map(({ id, label, min, max, step, show }) => (
-              <Slider key={id} label={label} min={min} max={max} step={step} value={own[id]} text={show(own[id])} onChange={(value) => use({ ...own, [id]: value })} />
+            {algorithm.settings.map((setting) => (
+              <SettingField key={setting.id} setting={setting} value={own[setting.id]} onChange={(value) => use({ ...own, [setting.id]: value })} />
             ))}
             <Slider label="Cost of each trade" min={0} max={MAX_COST} step={0.0005} value={setup.cost} text={percent(setup.cost, 2)} onChange={(cost) => change({ cost })} />
           </div>

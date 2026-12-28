@@ -65,9 +65,10 @@ it("turns what 1 became into a return a year", () => {
   expect(yearly(0.25, 2)).toBeCloseTo(-0.5, 12);
 });
 
-describe.each(ALGORITHMS)("$name", (algorithm) => {
-  const settings = starts(algorithm);
+/** Each algorithm as it starts, and mean reversion with all it has. */
+const CASES = [...ALGORITHMS.map((algorithm) => ({ name: algorithm.name, algorithm, settings: starts(algorithm) })), { name: "Mean reversion, limited", algorithm: ALGORITHMS[0], settings: { days: 20, swings: 1.5, above: 1, limit: 10 } }];
 
+describe.each(CASES)("$name", ({ algorithm, settings }) => {
   it("trades on made-up prices, and its trades multiply to its result", () => {
     const closes = wander(3000, 1);
     const days = Array.from(closes, (close, i) => ({ date: new Date(Date.UTC(2010, 0, 1 + i)).toISOString().slice(0, 10), close, adjClose: close }));
@@ -89,8 +90,8 @@ describe.each(ALGORITHMS)("$name", (algorithm) => {
   });
 
   it("starts each slider at a value it can have, and tries only such values", () => {
-    for (const { min, max, step, start, tries } of algorithm.settings) {
-      for (const value of [start, max, ...tries]) {
+    for (const { min, max, step, start, tries = [start], optional } of algorithm.settings) {
+      for (const value of [optional ? optional.from : start, max, ...(optional ? [] : tries)]) {
         expect(value).toBeGreaterThanOrEqual(min);
         expect(value).toBeLessThanOrEqual(max);
         expect((value - min) / step).toBeCloseTo(Math.round((value - min) / step), 9);

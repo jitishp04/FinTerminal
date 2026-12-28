@@ -20,12 +20,16 @@ export interface Setting {
   max: number;
   step: number;
   start: number;
-  /** The values the table of other settings tries, from low to high. */
-  tries: number[];
+  /** The values the table of other settings tries, from low to high. Without them, it keeps to yours. */
+  tries?: number[];
   /** The value as its slider has it: "2.0 × its usual swing". */
   show: (value: number) => string;
   /** The value where there's little room, if that's shorter: "2.0 ×". */
   brief?: (value: number) => string;
+  /** On or off, as 1 or 0, in place of a slider. */
+  isSwitch?: boolean;
+  /** For one that can be left out, where it's 0: what it's about, the two choices, and where its slider starts once it's in. */
+  optional?: { about: string; out: string; in: string; from: number };
 }
 
 /** Each setting's value, by its id. */
@@ -44,6 +48,24 @@ export interface Algorithm {
    * later ones: what it wants after one day's close is done at the next day's.
    */
   wants: (closes: Float64Array, settings: Settings) => Uint8Array;
+}
+
+/** Whether a setting can have a value: one its slider stops at, or 0 where it can be left out. */
+function takes({ min, max, step, optional }: Setting, value: unknown): value is number {
+  if (typeof value !== "number") return false;
+  const steps = (value - min) / step;
+  return (optional !== undefined && value === 0) || (value >= min && value <= max && Math.abs(steps - Math.round(steps)) < 1e-6);
+}
+
+/** An algorithm's settings from what was saved, with `starts` in place of anything missing or no longer possible. */
+export function readSettings({ settings }: Algorithm, saved: unknown, starts: Settings = {}): Settings {
+  const known = (typeof saved === "object" && saved !== null ? saved : {}) as Record<string, unknown>;
+  return Object.fromEntries(
+    settings.map((setting) => {
+      const value = known[setting.id];
+      return [setting.id, takes(setting, value) ? value : (starts[setting.id] ?? setting.start)];
+    }),
+  );
 }
 
 export interface Outcome {

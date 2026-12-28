@@ -3,7 +3,7 @@
 import { type ReactNode, useMemo } from "react";
 import { formatDay, formatPrice } from "@/lib/format";
 import type { Setting, Settings, Trial } from "@/lib/playground";
-import { compareSettings, type Half, ordinal, placeOf, shade, shortHalves, type Tried } from "@/lib/playgroundSettings";
+import { compareSettings, type Half, keptOf, ordinal, placeOf, shade, shortHalves, type Tried, triedOf } from "@/lib/playgroundSettings";
 
 type Part = "older" | "newer";
 
@@ -20,14 +20,16 @@ const unbroken = (text: string) => text.replaceAll(" ", "\u00a0");
 /** What other settings made, in the older years and in the newer ones. */
 export function PlaygroundSettings({ trial, onUse }: { trial: Trial; onUse: (settings: Settings) => void }) {
   const { days, algorithm, cost, settings: used } = trial;
-  // Moving one of the algorithm's sliders makes a new trial, but only the days, the algorithm and the cost change these figures.
-  const { tried, best, ...halves } = useMemo(() => compareSettings(days, algorithm, cost), [days, algorithm, cost]);
-  const [down, across] = algorithm.settings;
+  // Moving a slider makes a new trial, but one whose other values are tried here anyway changes none of these figures.
+  const kept = JSON.stringify(keptOf(algorithm, used));
+  const { tried, best, ...halves } = useMemo(() => compareSettings(days, algorithm, cost, JSON.parse(kept) as Settings), [days, algorithm, cost, kept]);
+  const varied = triedOf(algorithm);
+  const [down, across] = varied;
   const returns = tried.flatMap(({ older, newer }) => [older, newer]);
   const lowest = Math.min(...returns);
   const highest = Math.max(...returns);
 
-  const valuesOf = (settings: Settings) => algorithm.settings.map((setting) => brief(setting, settings[setting.id]));
+  const valuesOf = (settings: Settings) => varied.map((setting) => brief(setting, settings[setting.id]));
   const isUsed = ({ settings }: Tried) => algorithm.settings.every(({ id }) => settings[id] === used[id]);
   const cell = (one: Tried, part: Part) => (
     <td key={`${part} ${valuesOf(one.settings).join()}`} className={`rounded-sm p-0 ${one === best ? "outline-2 outline-foreground" : ""}`}>
@@ -55,6 +57,7 @@ export function PlaygroundSettings({ trial, onUse }: { trial: Trial; onUse: (set
       </p>
       <p>
         Each figure is what those settings made a year in those years, costs included. The stronger its shade, the more they made. {across && `Down: “${down.label}”. Across: “${across.label}”. `}Click one to use it.
+        {varied.length < algorithm.settings.length && " Your other settings are the same in all of them."}
       </p>
       {shortHalves(halves) && <p className="text-warn">Each half is under a year, so a return a year makes more of its ups and downs than there was.</p>}
       {best && (

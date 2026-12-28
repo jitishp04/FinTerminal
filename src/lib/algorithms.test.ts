@@ -16,6 +16,28 @@ describe("mean reversion", () => {
     expect(wants("reversion", [100, 104, 96, 100, 94, 100], { days: 4, swings: 2 })).toEqual([0, 0, 0, 0, 0, 0]);
   });
 
+  it("sells after so many days if the price isn't back by then, and leaves the rest of that fall alone", () => {
+    // With the close at 80 for good, the average comes down to it on the fourth day: too late for a limit of two.
+    const fall = [100, 100, 100, 100, 80, 80, 80, 80];
+    expect(wants("reversion", fall, { days: 4, swings: 1, limit: 0 })).toEqual([0, 0, 0, 0, 1, 1, 1, 0]);
+    expect(wants("reversion", fall, { days: 4, swings: 1, limit: 2 })).toEqual([0, 0, 0, 0, 1, 1, 0, 0]);
+    // Falling on, it stays far below its average. Back up to 58 it isn't, and the next fall is a new one.
+    expect(wants("reversion", [100, 100, 100, 100, 80, 70, 60, 50, 58, 40], { days: 4, swings: 1, limit: 2 })).toEqual([0, 0, 0, 0, 1, 1, 0, 0, 0, 1]);
+  });
+
+  it("can keep to falls that stay above the 200-day average, looking at that only when it buys", () => {
+    const flat = Array<number>(200).fill(100);
+    const last = (closes: number[], above: number) => wants("reversion", closes, { days: 5, swings: 1.5, above }).slice(200);
+    // From 100 up to 120: 112 is a sharp fall but still above the long average of about 100. 90 isn't.
+    expect(last([...flat, 120, 120, 120, 120, 120, 112], 1)).toEqual([0, 0, 0, 0, 0, 1]);
+    expect(last([...flat, 120, 120, 120, 120, 120, 90], 0)).toEqual([0, 0, 0, 0, 0, 1]);
+    expect(last([...flat, 120, 120, 120, 120, 120, 90], 1)).toEqual([0, 0, 0, 0, 0, 0]);
+    // Bought at 112, it's kept at 90.
+    expect(last([...flat, 120, 120, 120, 120, 120, 112, 90], 1)).toEqual([0, 0, 0, 0, 0, 1, 1]);
+    // There's no 200-day average on the 199th day.
+    expect(wants("reversion", [...Array<number>(198).fill(100), 98], { days: 5, swings: 1, above: 1 })[198]).toBe(0);
+  });
+
   it("does nothing before it has an average, or when the price stands still", () => {
     expect(wants("reversion", [100, 50, 20], { days: 4, swings: 1 })).toEqual([0, 0, 0]);
     expect(wants("reversion", [0.1, 0.1, 0.1, 0.1, 0.1, 0.1], { days: 3, swings: 1 })).toEqual([0, 0, 0, 0, 0, 0]);

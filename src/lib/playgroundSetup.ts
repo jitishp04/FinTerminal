@@ -1,7 +1,7 @@
 // What you try in the Playground, as the browser keeps it. Pure.
 import { ALGORITHMS } from "./algorithms";
 import { createLocalStore } from "./localStore";
-import { type Algorithm, COST, type Settings } from "./playground";
+import { type Algorithm, COST, readSettings, type Settings } from "./playground";
 import { type Known, suggest } from "./suggest";
 import type { Company } from "./types";
 
@@ -24,7 +24,8 @@ export const setupStore = createLocalStore("finterminal.playground.v1");
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null;
 
-const within = (value: unknown, min: number, max: number, start: number) => (typeof value === "number" && value >= min && value <= max ? value : start);
+/** A cost as it was saved, or the start. */
+export const readCost = (saved: unknown) => (typeof saved === "number" && saved >= 0 && saved <= MAX_COST ? saved : COST);
 
 /** What was saved, with the start in place of anything missing or no longer possible. */
 export function readSetup(raw: string | null): Setup {
@@ -40,13 +41,8 @@ export function readSetup(raw: string | null): Setup {
   return {
     stock: isRecord(stock) && typeof stock.symbol === "string" ? { symbol: stock.symbol, ...(typeof stock.name === "string" && { name: stock.name }) } : FIRST_STOCK,
     algorithm: algorithmOf(saved.algorithm).id,
-    cost: within(saved.cost, 0, MAX_COST, COST),
-    settings: Object.fromEntries(
-      ALGORITHMS.map(({ id, settings }) => {
-        const own = known[id];
-        return [id, Object.fromEntries(settings.map(({ id: each, min, max, start }) => [each, within(isRecord(own) ? own[each] : undefined, min, max, start)]))];
-      }),
-    ),
+    cost: readCost(saved.cost),
+    settings: Object.fromEntries(ALGORITHMS.map((algorithm) => [algorithm.id, readSettings(algorithm, known[algorithm.id])])),
   };
 }
 

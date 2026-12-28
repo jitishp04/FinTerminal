@@ -120,9 +120,9 @@ export async function writePortfolio(portfolio: Portfolio, now = new Date()): Pr
  * Answers a request about the portfolio with `work`, from this PC only: other sites, and pages on another port, get 403.
  * `work` gets the body of a PUT or POST, which has to be JSON.
  */
-export async function serveLocal(request: Request, work: (body: unknown) => Promise<unknown>): Promise<Response> {
+export async function serveLocal(request: Request, work: (body: unknown) => Promise<unknown>, what = "your portfolio"): Promise<Response> {
   if (!isLocalOrigin(request.headers.get("origin"), request.headers.get("host"))) {
-    return Response.json({ error: "Only FinTerminal on this PC may use your portfolio." }, { status: 403 });
+    return Response.json({ error: `Only FinTerminal on this PC may use ${what}.` }, { status: 403 });
   }
   if (request.method === "GET") return respond(() => work(undefined));
   if (!request.headers.get("content-type")?.startsWith("application/json")) return Response.json({ error: "Send JSON." }, { status: 415 });

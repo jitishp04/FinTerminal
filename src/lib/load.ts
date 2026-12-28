@@ -7,8 +7,10 @@ import { MARKETS, type Performance, performanceOf, type SavedDay } from "./perfo
 import { rateSymbol, unitOf } from "./portfolio";
 import * as fred from "./providers/fred";
 import { nasdaq100Members, sp500Members, sp500Sectors } from "./providers/indexMembers";
+import { quotes } from "./providers/quotes";
 import * as yahoo from "./providers/yahoo";
 import { closesAt, steady, weekEnds } from "./risk";
+import { readSignal, type SignalList, type Signals } from "./ruleSignals";
 import { benchmarkFor } from "./thesis";
 import type { History, IndexFailure, IndexMap, IndexValuation, Makeup, PriceWeeks, Thesis, Valuation } from "./types";
 import { valueIndex } from "./valuation";
@@ -66,6 +68,32 @@ export async function loadTrends(symbols: string[], now = new Date()): Promise<T
     return [];
   });
   return { trends, changes: changes.flat(), failed, short };
+}
+
+/** Where the rule is on each stock after its last close, by name where Yahoo gives one. */
+export async function loadSignals({ symbols, ...rule }: SignalList, now = new Date()): Promise<Signals> {
+  if (symbols.length === 0) return { stocks: [], short: [], unknown: [], failed: [] };
+  const short: string[] = [];
+  const unknown: string[] = [];
+  const failed: string[] = [];
+  // Without the names, the symbols do.
+  const named = quotes(symbols).catch(() => []);
+  const read = await atMost(AT_ONCE, symbols, async (symbol) => {
+    try {
+      const { days } = await yahoo.history(symbol);
+      const signal = readSignal(symbol, steady(days).days, rule, localDate(now));
+      if (!signal) short.push(symbol);
+      return signal;
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 404) unknown.push(symbol);
+      else {
+        console.error(error);
+        failed.push(symbol);
+      }
+    }
+  });
+  const names = new Map((await named).map(({ symbol, name }) => [symbol, name]));
+  return { stocks: read.flatMap((signal) => (signal ? [{ ...signal, ...(names.has(signal.symbol) && { name: names.get(signal.symbol) }) }] : [])), short, unknown, failed };
 }
 
 const SP500 = "^GSPC";

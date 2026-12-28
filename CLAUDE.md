@@ -47,6 +47,8 @@ src/lib/algorithms.ts            the algorithms and their sliders. Each says whi
 src/lib/playgroundLuck.ts        its Luck tab (functions/PlaygroundLuck.tsx): 1,000 shuffles of the stock's own days, for whether the algorithm beat luck, and 1,000 made-up histories (pure, seeded). It's tested on made-up stocks with nothing to find, where 5% should pass
 src/lib/playgroundTrades.ts      its Trades tab (functions/PlaygroundTrades.tsx): what the trades came to, in words (pure). functions/PlaygroundPrice.tsx marks them on the price, and ownedBands.ts shades the days it owned the stock
 src/lib/playgroundSettings.ts    its Other settings tab (functions/PlaygroundSettings.tsx): every setting on the older and the newer half of the years (pure)
+src/lib/ruleSignals.ts           the Signals tab (functions/RuleSignals.tsx, W SIGNALS): the Playground's mean reversion, with your settings, on a list of stocks: where the rule is on each after its last close, the exact price where it next acts, and its wording (pure). /api/signals/check works it out on the server, as whole histories are too many to send. It says what the rule does, never what you should
+src/lib/signalList.ts            its list and rule, which the server keeps (/api/signals) in signals.json in the data folder. They can name the user's stocks, so never in the repo
 src/app/api/*/route.ts           server routes; the only place that calls data providers
 src/lib/providers/*.ts           one adapter per source → normalized types in src/lib/types.ts
 src/lib/cache.ts                 in-memory TTL cache + in-flight dedupe
@@ -97,7 +99,7 @@ demo/                            the README's demo video in Remotion (copy in fe
 ## Function codes
 Each screen has a code. People see pages and tabs, and can type a code in the search; the code, the MCP tools and `HELP` use them.
 
-`<SYM> GP` chart · `<SYM> DES` description · `<SYM> FA` financials · `<SYM> CF` filings · `<SYM> INS` insiders · `<SYM> DCA` DCA optimizer · `<SYM> DCF` DCF valuation · `<SYM> THS` thesis check · `<SYM> OMON` options chain · `HOME` home · `W` watchlist · `PORT` portfolio · `BRIEF` daily brief · `WEI` world indices · `MAP` heatmap · `SECT` sectors · `ROT` sector rotation · `VAL` index valuation · `MOST` movers · `EQS` stock screener · `LAB` playground · `N` / `<SYM> N` news · `FX` currencies · `CRYPTO` crypto · `CMDTY` commodities · `ECO [FRED_ID]` macro · `CURV` yield curve · `SET` settings · `HELP`
+`<SYM> GP` chart · `<SYM> DES` description · `<SYM> FA` financials · `<SYM> CF` filings · `<SYM> INS` insiders · `<SYM> DCA` DCA optimizer · `<SYM> DCF` DCF valuation · `<SYM> THS` thesis check · `<SYM> OMON` options chain · `HOME` home · `W [SIGNALS]` watchlist, and mean reversion signals · `PORT` portfolio · `BRIEF` daily brief · `WEI` world indices · `MAP` heatmap · `SECT` sectors · `ROT` sector rotation · `VAL` index valuation · `MOST` movers · `EQS` stock screener · `LAB` playground · `N` / `<SYM> N` news · `FX` currencies · `CRYPTO` crypto · `CMDTY` commodities · `ECO [FRED_ID]` macro · `CURV` yield curve · `SET` settings · `HELP`
 
 ## Commands
 - `npm run setup`: for a fresh clone. Plain Node, so it runs before `npm ci`: installs if needed, asks for `SEC_USER_AGENT`, `FRED_API_KEY` and `FINNHUB_API_KEY` and checks each with one request, writes `.env.local` (never printing a key), builds, and starts at the first free port from 3000. `node scripts/setup.mjs --no-start` stops after the build

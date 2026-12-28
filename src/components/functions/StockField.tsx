@@ -7,8 +7,17 @@ import type { Company } from "@/lib/types";
 import { lookUp, MINE } from "../Search";
 import { FIELD } from "./portfolioLook";
 
-/** The stock in use. Focused, it offers yours, and any other by name or symbol. */
-export function StockField({ stock, onPick }: { stock: Company; onPick: (stock: Company) => void }) {
+interface StockFieldProps {
+  label?: string;
+  /** The stock in use. Without one, it's for adding. */
+  stock?: Company;
+  /** Those of yours it needn't offer. */
+  without?: string[];
+  onPick: (stock: Company) => void;
+}
+
+/** A stock to choose. Focused, it offers yours, and any other by name or symbol. */
+export function StockField({ label = "Stock", stock, without = [], onPick }: StockFieldProps) {
   const id = useId();
   const input = useRef<HTMLInputElement>(null);
   /** Undefined while nobody is choosing. */
@@ -18,7 +27,9 @@ export function StockField({ stock, onPick }: { stock: Company; onPick: (stock: 
   const query = companyQuery(text ?? "");
   const mine = useQuery({ ...MINE, enabled: choosing });
   const found = useQuery({ ...lookUp(query), enabled: choosing && query !== "", placeholderData: keepPreviousData });
-  const options = choosing ? stocksFor(text, { mine: mine.data, found: found.data }) : [];
+  const offered = choosing ? stocksFor(text, { mine: mine.data, found: found.data }) : [];
+  // One typed is offered all the same, or it would look as if there were none.
+  const options = text?.trim() ? offered : offered.filter(({ symbol }) => !without.includes(symbol));
   const at = Math.min(active, options.length - 1);
 
   function pick(company: Company | undefined) {
@@ -45,7 +56,7 @@ export function StockField({ stock, onPick }: { stock: Company; onPick: (stock: 
   return (
     <div className="relative flex flex-col gap-1">
       <label htmlFor={id} className="text-xs text-muted">
-        Stock
+        {label}
       </label>
       <input
         ref={input}
@@ -55,7 +66,7 @@ export function StockField({ stock, onPick }: { stock: Company; onPick: (stock: 
         aria-controls={`${id}-list`}
         aria-autocomplete="list"
         aria-activedescendant={options.length > 0 ? `${id}-${at}` : undefined}
-        value={text ?? called(stock)}
+        value={text ?? (stock ? called(stock) : "")}
         placeholder="A name or a symbol"
         autoComplete="off"
         spellCheck={false}

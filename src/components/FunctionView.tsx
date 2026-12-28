@@ -63,6 +63,10 @@ const Watchlist =dynamic(() => import("./functions/Watchlist").then((m) => m.Wat
   ssr: false,
   loading: () => <p className="text-muted">Loading watchlist…</p>,
 });
+const RuleSignals = dynamic(() => import("./functions/RuleSignals").then((m) => m.RuleSignals), {
+  ssr: false,
+  loading: () => <p className="text-muted">Loading your signals…</p>,
+});
 const Home = dynamic(() => import("./functions/Home").then((m) => m.Home), {
   ssr: false,
   loading: () => <p className="text-muted">Loading…</p>,
@@ -136,7 +140,7 @@ export function FunctionView({ command, onOpen }: { command: Command; onOpen: (c
     return command.args[0] ? <MacroChart id={command.args[0]} /> : <MacroDashboard onOpen={onOpen} />;
   }
   if (command.fn === "CURV") return <YieldCurve />;
-  if (command.fn === "W") return <Watchlist onOpen={onOpen} />;
+  if (command.fn === "W") return command.args[0] === "SIGNALS" ? <RuleSignals onOpen={onOpen} /> : <Watchlist onOpen={onOpen} />;
   if (command.fn === "HOME") return <Home onOpen={onOpen} />;
   if (command.fn === "PORT") return <Portfolio view={command.args[0]} onOpen={onOpen} />;
   if (command.fn === "BRIEF") return <Brief onOpen={onOpen} />;

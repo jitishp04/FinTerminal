@@ -1,8 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "./api";
-import { loadGrades, loadIndexMap, loadLines, loadMakeups, loadPerformance, loadPriceWeeks, loadTrends } from "./load";
+import { loadGrades, loadIndexMap, loadLines, loadMakeups, loadPerformance, loadPriceWeeks, loadSignals, loadTrends } from "./load";
 import { sp500Sectors } from "./providers/indexMembers";
 import * as yahoo from "./providers/yahoo";
+import { EMPTY_LIST } from "./ruleSignals";
+import type { Quote } from "./types";
 
 vi.mock("./providers/yahoo");
 vi.mock("./providers/indexMembers");
@@ -20,6 +22,36 @@ describe("loadIndexMap", () => {
 
     expect(await loadIndexMap()).toEqual({ members: 3, stocks: [{ ...quote("JPM"), sector: "Financials" }, { ...quote("KO"), sector: "Consumer Staples" }] });
     expect(yahoo.memberQuotes).toHaveBeenCalledWith(["KO", "JPM", "NEW"]);
+  });
+});
+
+describe("loadSignals", () => {
+  const days = (count: number) => Array.from({ length: count }, (_, i) => ({ date: new Date(Date.UTC(2026, 11, 24 - count + 1 + i)).toISOString().slice(0, 10), close: 100 + (i % 2), adjClose: 100 + (i % 2) }));
+  const histories: Record<string, number> = { KO: 400, "VOLV-B.ST": 300, NEW: 100 };
+  const load = (symbols: string[]) => loadSignals({ ...EMPTY_LIST, symbols }, new Date(2026, 11, 28));
+
+  beforeEach(() => {
+    vi.mocked(yahoo.history).mockImplementation(async (symbol) => {
+      if (symbol === "DOWN") throw new Error("down");
+      if (!histories[symbol]) throw new ApiError(404, "Unknown symbol");
+      return { symbol, type: "EQUITY", days: days(histories[symbol]), dividends: [] };
+    });
+    vi.mocked(yahoo.quote).mockResolvedValue([{ symbol: "KO", name: "The Coca-Cola Company" } as Quote]);
+  });
+
+  it("reads the rule on each stock, by name, and lists the ones it can't", async () => {
+    const { stocks, ...missing } = await load(["KO", "NEW", "DOWN", "GONE", "VOLV-B.ST"]);
+    expect(stocks).toEqual([expect.objectContaining({ symbol: "KO", name: "The Coca-Cola Company", date: "2026-12-24", close: 101 }), expect.not.objectContaining({ name: expect.anything() })]);
+    expect(stocks[1].symbol).toBe("VOLV-B.ST");
+    expect(missing).toEqual({ short: ["NEW"], unknown: ["GONE"], failed: ["DOWN"] });
+  });
+
+  it("still answers without the names, and asks nothing for an empty list", async () => {
+    vi.mocked(yahoo.quote).mockRejectedValue(new Error("down"));
+    expect((await load(["KO"])).stocks).toHaveLength(1);
+    vi.mocked(yahoo.quote).mockClear();
+    expect(await load([])).toEqual({ stocks: [], short: [], unknown: [], failed: [] });
+    expect(yahoo.quote).not.toHaveBeenCalled();
   });
 });
 

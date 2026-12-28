@@ -1,4 +1,5 @@
 // What several routes answer with, worked out here so FinTerminal's MCP tools answer from the same place.
+import { YEAR } from "./algorithms";
 import { ApiError } from "./api";
 import { AT_ONCE, atMost } from "./atMost";
 import { localDate, weekdayBefore } from "./changes";
@@ -12,6 +13,7 @@ import { quotes } from "./providers/quotes";
 import * as yahoo from "./providers/yahoo";
 import { closesAt, steady, weekEnds } from "./risk";
 import { readSignal, type SignalList, type Signals } from "./ruleSignals";
+import { type Find, type Finds, fits, makesMoney, mightFit, nearestFirst } from "./signalFinder";
 import { benchmarkFor } from "./thesis";
 import type { History, IndexFailure, IndexMap, IndexValuation, Makeup, PriceWeeks, Thesis, Valuation } from "./types";
 import { valueIndex } from "./valuation";
@@ -102,6 +104,26 @@ export async function loadSignals({ symbols, ...rule }: SignalList, now = new Da
   const names = new Map((await named).map(({ symbol, name }) => [symbol, name]));
   const stocks = read.flatMap((signal) => (signal ? [{ ...signal, ...(names.has(signal.symbol) && { name: names.get(signal.symbol) }) }] : []));
   return { stocks, record: recordOf(trades), short, unknown, failed };
+}
+
+/** The S&P 500's stocks that make money and fit the rule by their last close. One quote for all says which of them can, and only their prices are asked for. */
+export async function loadFinds(rule: Omit<SignalList, "symbols">, now = new Date()): Promise<Finds> {
+  const members = await sp500Members();
+  const trends = await yahoo.memberTrends(members);
+  const possible = trends.filter((member) => makesMoney(member) && mightFit(member, rule.rule));
+  let failed = members.length - trends.length;
+  const read = await atMost(AT_ONCE, possible, async ({ symbol, name }): Promise<Find[]> => {
+    try {
+      const { days } = steady((await yahoo.recentHistory(symbol)).days);
+      const signal = readSignal(symbol, days, rule, localDate(now));
+      return signal && fits(signal) ? [{ ...signal, name, up: days[days.length - 1].adjClose / days[days.length - 1 - YEAR].adjClose - 1 }] : [];
+    } catch (error) {
+      console.error(error);
+      failed += 1;
+      return [];
+    }
+  });
+  return { members: members.length, stocks: nearestFirst(read.flat()), failed };
 }
 
 const SP500 = "^GSPC";

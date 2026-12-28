@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { clearCache } from "../cache";
-import { chart, companies, earningsDates, history, isinSymbols, makeup, memberEarnings, memberQuotes, movers, news, options, profile, quote, screen, sessionStart, weekly } from "./yahoo";
+import { chart, companies, earningsDates, history, isinSymbols, makeup, memberEarnings, memberQuotes, memberTrends, movers, news, options, profile, quote, recentHistory, screen, sessionStart, weekly } from "./yahoo";
 
 const yahoo = vi.hoisted(() => ({ quote: vi.fn(), chart: vi.fn(), quoteSummary: vi.fn(), screener: vi.fn(), options: vi.fn(), search: vi.fn() }));
 
@@ -339,6 +339,17 @@ describe("history", () => {
     expect(options).toMatchObject({ period1: new Date(0), interval: "1d", includePrePost: false, events: "div|split" });
   });
 
+  it("gives the last three years alone where that's enough, apart from the whole history", async () => {
+    yahoo.chart.mockResolvedValue(NVDA);
+    vi.useFakeTimers({ now: new Date("2026-12-28T12:00:00Z"), toFake: ["Date"] });
+    const recent = await recentHistory("NVDA");
+    vi.useRealTimers();
+
+    expect(yahoo.chart.mock.calls[0][1]).toMatchObject({ period1: new Date("2023-12-26T12:00:00Z"), interval: "1d", includePrePost: false });
+    expect(recent).toEqual(await history("NVDA"));
+    expect(yahoo.chart).toHaveBeenCalledTimes(2);
+  });
+
   it("gives the splits, on the exchange's own day", async () => {
     yahoo.chart.mockResolvedValue({ ...NVDA, events: { splits: [{ date: new Date("2024-06-10T13:30:00Z"), numerator: 10, denominator: 1, splitRatio: "10:1" }] } });
 
@@ -599,6 +610,18 @@ describe("memberQuotes", () => {
     yahoo.quote.mockResolvedValue([{ ...AAPL, sharesOutstanding: undefined }, { symbol: "BRK.B" }, { ...AAPL, symbol: "KO", sharesOutstanding: 10 }]);
 
     expect((await memberQuotes(["AAPL", "BRK.B", "KO"])).map(({ symbol }) => symbol)).toEqual(["KO"]);
+  });
+});
+
+describe("memberTrends", () => {
+  it("gives each member's year, its 200-day average and its earnings a share, where Yahoo has them", async () => {
+    const row = { ...AAPL, fiftyTwoWeekChangePercent: 26.8, twoHundredDayAverage: 249.4, epsTrailingTwelveMonths: 5.8, epsForward: 16.2 };
+    yahoo.quote.mockResolvedValue([row, { symbol: "NEW", shortName: "New Co", regularMarketPrice: 20 }, { symbol: "BRK.B" }]);
+
+    expect(await memberTrends(["AAPL", "NEW", "BRK.B"])).toEqual([
+      { symbol: "AAPL", name: "Apple Inc.", price: 344.46, yearPercent: 26.8, longAverage: 249.4, trailingEps: 5.8, nextYearEps: 16.2 },
+      { symbol: "NEW", name: "New Co", price: 20 },
+    ]);
   });
 });
 

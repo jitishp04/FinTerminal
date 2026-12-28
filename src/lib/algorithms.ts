@@ -1,7 +1,8 @@
 import type { Algorithm, Settings } from "./playground";
 
-/** The trading days in a month. */
+/** The trading days in a month, and in a year. */
 const MONTH = 21;
+export const YEAR = 12 * MONTH;
 
 const inDays = (value: number) => `${value} days`;
 const inMonths = (value: number) => (value === MONTH ? "1 month" : `${value / MONTH} months`);
@@ -17,9 +18,10 @@ export const LONG = 200;
 
 /**
  * Below its average by some of its usual swings (standard deviations of the same closes), until it's back at the average.
- * With `above`, only from a close that's still above its long average. With `limit`, for so many days at most.
+ * With `above`, only from a close that's still above its long average. With `year`, only from one that many percent
+ * above the close a year before. With `limit`, for so many days at most.
  */
-function meanReversion(closes: Float64Array, { days, swings, above, limit }: Settings): Uint8Array {
+function meanReversion(closes: Float64Array, { days, swings, above, year, limit }: Settings): Uint8Array {
   const wants = new Uint8Array(closes.length);
   let sum = 0;
   let squares = 0;
@@ -29,6 +31,8 @@ function meanReversion(closes: Float64Array, { days, swings, above, limit }: Set
   let held = 0;
   /** It sold before the price was back. The same fall isn't bought twice. */
   let done = false;
+  const isHigh = (i: number) => !above || (i >= LONG - 1 && isAbove(closes[i], long / LONG));
+  const isStrong = (i: number) => !year || (i >= YEAR && isAbove(closes[i], closes[i - YEAR] * (1 + year / 100)));
   for (let i = 0; i < closes.length; i++) {
     sum += closes[i];
     squares += closes[i] ** 2;
@@ -49,7 +53,7 @@ function meanReversion(closes: Float64Array, { days, swings, above, limit }: Set
       done = far;
     } else {
       done &&= far;
-      owns = far && !done && (!above || (i >= LONG - 1 && isAbove(closes[i], long / LONG))) ? 1 : 0;
+      owns = far && !done && isHigh(i) && isStrong(i) ? 1 : 0;
     }
     held = owns ? held + 1 : 0;
     wants[i] = owns;
@@ -159,6 +163,7 @@ export const ALGORITHMS: Algorithm[] = [
         brief: (value) => `${value.toFixed(1)} ×`,
       },
       { id: "above", label: `Only above its ${LONG}-day average`, min: 0, max: 1, step: 1, start: 0, isSwitch: true, show: (value) => (value ? "On" : "Off") },
+      { id: "year", label: "Only if up in a year by", min: 0, max: 100, step: 5, start: 0, show: (value) => (value ? `${value}%` : "Off") },
       {
         id: "limit",
         label: "After at most",
@@ -190,9 +195,9 @@ export const ALGORITHMS: Algorithm[] = [
         id: "days",
         label: "Compares with",
         min: MONTH,
-        max: 12 * MONTH,
+        max: YEAR,
         step: MONTH,
-        start: 12 * MONTH,
+        start: YEAR,
         tries: [1, 2, 3, 6, 9, 12].map((months) => months * MONTH),
         show: (value) => `${inMonths(value)} before`,
         brief: inMonths,

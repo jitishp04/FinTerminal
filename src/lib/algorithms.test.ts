@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ALGORITHMS } from "./algorithms";
+import { ALGORITHMS, YEAR } from "./algorithms";
 import { random } from "./dcf";
 import { WARM_UP } from "./playground";
 
@@ -36,6 +36,19 @@ describe("mean reversion", () => {
     expect(last([...flat, 120, 120, 120, 120, 120, 112, 90], 1)).toEqual([0, 0, 0, 0, 0, 1, 1]);
     // There's no 200-day average on the 199th day.
     expect(wants("reversion", [...Array<number>(198).fill(100), 98], { days: 5, swings: 1, above: 1 })[198]).toBe(0);
+  });
+
+  it("can keep to stocks that are up enough on a year ago, looking at that only when it buys", () => {
+    // At 100 until a year before the fall, then 150: a fall to 132 is up 32%, and one to 128 is up 28%.
+    const rise = [...Array<number>(10).fill(100), ...Array<number>(YEAR - 10).fill(150)];
+    const last = (closes: number[], year: number) => wants("reversion", [...rise, ...closes], { days: 5, swings: 1.5, year }).slice(rise.length);
+    expect(last([132], 30)).toEqual([1]);
+    expect(last([128], 30)).toEqual([0]);
+    expect(last([128], 0)).toEqual([1]);
+    // Bought at 132, it's kept at 128.
+    expect(last([132, 128], 30)).toEqual([1, 1]);
+    // There's no close a year before.
+    expect(wants("reversion", [...rise.slice(0, -1), 132], { days: 5, swings: 1.5, year: 30 }).at(-1)).toBe(0);
   });
 
   it("does nothing before it has an average, or when the price stands still", () => {

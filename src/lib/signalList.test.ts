@@ -29,7 +29,7 @@ describe("the signals' list on the server", () => {
   });
 
   it("saves the stocks and the rule to signals.json, and gives them back", async () => {
-    const rule = { days: 20, swings: 1.5, above: 0, limit: 10 };
+    const rule = { days: 20, swings: 1.5, above: 0, year: 45, limit: 10 };
     const saved = { symbols: ["KO", "VOLV-B.ST"], rule, cost: 0.0025 };
     expect(await (await put({ ...saved, symbols: ["ko", "VOLV-B.ST", "KO"] })).json()).toEqual(saved);
     expect(JSON.parse(await readFile(join(folder, "signals.json"), "utf8"))).toEqual(saved);

@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
+import { YEAR } from "./algorithms";
 import { random } from "./dcf";
 import { COST, type Settings, WARM_UP } from "./playground";
-import { canBuy, closesSay, headline, inOrder, nextSays, readSignal, RULE, RULE_START, standsSays, type StockSignal } from "./ruleSignals";
+import { canBuy, closesSay, floorSays, headline, inOrder, nextSays, readSignal, RULE, RULE_START, standsSays, type StockSignal } from "./ruleSignals";
 import type { DailyClose } from "./types";
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -12,7 +13,8 @@ const read = (closes: number[], rule: Settings, cost = COST) => readSignal("KO",
 
 /** A long rise in small steps up and down, to where it's well above its 200-day average, and then these. */
 const after = (...closes: number[]) => [...Array.from({ length: 300 }, (_, i) => 70 + i / 10 + (i % 2)), ...closes];
-const WITHOUT: Settings = { days: 20, swings: 2, above: 0, limit: 0 };
+const WITHOUT: Settings = { days: 20, swings: 2, above: 0, year: 0, limit: 0 };
+const ABOVE: Settings = { ...RULE_START, year: 0 };
 
 describe("readSignal", () => {
   it("is new on the day a close meets the rule, and then owns the stock until the price is back", () => {
@@ -44,17 +46,28 @@ describe("readSignal", () => {
   it("says when its 200-day average keeps it from buying", () => {
     const flat = Array.from({ length: 300 }, (_, i) => 100 + (i % 2));
     // On its long average, any sharp fall is under it.
-    expect(read([...flat, 102], RULE_START).stands).toBe("near");
-    expect(read([...flat, 90], RULE_START).stands).toBe("under");
-    expect(read([...flat, 90], { ...RULE_START, above: 0 }).stands).toBe("buys");
+    expect(read([...flat, 102], ABOVE).stands).toBe("near");
+    expect(read([...flat, 90], ABOVE).stands).toBe("under");
+    expect(read([...flat, 90], { ...ABOVE, above: 0 }).stands).toBe("buys");
+  });
+
+  it("says when it's up too little in a year to buy, or would be after a fall", () => {
+    // Up 31% in a year or so, in steps so small that a sharp fall takes only a few percent off.
+    const rise = Array.from({ length: 300 }, (_, i) => 100 * 1.31 ** (i / YEAR) + (i % 2) / 4);
+    expect(read(rise, { ...ABOVE, year: 20 }).stands).toBe("waits");
+    expect(read(rise, { ...ABOVE, year: 30 })).toMatchObject({ stands: "fades" });
+    expect(read(rise, { ...ABOVE, year: 30 }).buysUnder).toBeUndefined();
+    expect(read(rise, { ...ABOVE, year: 35 }).stands).toBe("weak");
+    // Under its long average comes first, as it takes longer to get back over.
+    expect(read([...rise, 90], { ...ABOVE, year: 35 }).stands).toBe("under");
   });
 
   it("gives its levels as prices, where Yahoo's adjusted closes are something else", () => {
     const closes = after();
     const halved = daysOf(closes).map((day) => ({ ...day, adjClose: day.close / 2 }));
-    const { buysUnder, buysOver } = readSignal("KO", halved, { rule: RULE_START, cost: COST }, dayOf(300))!;
-    expect(buysUnder).toBeCloseTo(read(closes, RULE_START).buysUnder!, 9);
-    expect(buysOver).toBeCloseTo(read(closes, RULE_START).buysOver!, 9);
+    const { buysUnder, buysOver } = readSignal("KO", halved, { rule: ABOVE, cost: COST }, dayOf(300))!;
+    expect(buysUnder).toBeCloseTo(read(closes, ABOVE).buysUnder!, 9);
+    expect(buysOver).toBeCloseTo(read(closes, ABOVE).buysOver!, 9);
   });
 
   it("gives up on a stock with no close for more than ten days, and on one with under a year of them", () => {
@@ -76,7 +89,15 @@ describe("the prices where it next acts", () => {
   const closes = [100];
   for (let i = 1; i < 2400; i++) closes.push(closes[i - 1] * (1.0006 + 0.03 * (next() - 0.5)));
   const days = daysOf(closes);
-  const RULES: Settings[] = [WITHOUT, RULE_START, { days: 5, swings: 1.5, above: 1, limit: 0 }, { days: 50, swings: 1, above: 1, limit: 5 }, { days: 100, swings: 1.5, above: 0, limit: 10 }];
+  const RULES: Settings[] = [
+    WITHOUT,
+    ABOVE,
+    { days: 5, swings: 1.5, above: 1, year: 0, limit: 0 },
+    { days: 50, swings: 1, above: 1, year: 0, limit: 5 },
+    { days: 100, swings: 1.5, above: 0, year: 0, limit: 10 },
+    { days: 20, swings: 1.5, above: 1, year: 10, limit: 0 },
+    { days: 20, swings: 1, above: 0, year: 15, limit: 0 },
+  ];
 
   it.each(RULES)("are where the next close turns it, on %j", (rule) => {
     const seen = new Set<string>();
@@ -105,7 +126,7 @@ describe("the prices where it next acts", () => {
         expect([0.01, 0.5, 0.7, 0.8, 0.85, 0.9, 0.93, 0.96, 0.98, 1, 1.05, 2].filter((part) => wants(known[length - 1] * part))).toEqual([]);
       }
     }
-    expect([...seen]).toEqual(expect.arrayContaining(["owns", "waits", ...(rule.above ? ["under"] : []), ...(rule.limit ? ["spent"] : [])]));
+    expect([...seen]).toEqual(expect.arrayContaining(["owns", "waits", ...(rule.above ? ["under"] : []), ...(rule.year ? ["weak", "fades"] : []), ...(rule.limit ? ["spent"] : [])]));
   });
 
   it("aren't there for a rule that no close can meet", () => {
@@ -136,8 +157,18 @@ describe("in words", () => {
     expect(says(stock("PFE", "owns", { trade, sellsIn: 2 }))[1]).toBe("sells in 2 days");
     expect(says(stock("KO", "waits", { buysUnder: 90.78, buysOver: 80 }))).toEqual(["Waiting", "buys under 90.78"]);
     expect(says(stock("NKE", "under", { buysUnder: 107, buysOver: 105 }))).toEqual(["Under its 200-day average", "buys from 105.00 to 107.00"]);
+    expect(says(stock("NKE", "weak", { buysUnder: 107, buysOver: 105 }))).toEqual(["Up too little in a year", "buys from 105.00 to 107.00"]);
+    expect(says(stock("NKE", "fades"))).toEqual(["Would be up too little in a year", undefined]);
     expect(says(stock("NKE", "under"))).toEqual(["Under its 200-day average", undefined]);
     expect(says(stock("NKE", "old", { date: "2026-03-03" }))).toEqual(["No close since 3 Mar 2026", undefined]);
+  });
+
+  it("says what the price has to stay over, unless that's said already", () => {
+    const waits = stock("KO", "waits", { buysUnder: 90.78, buysOver: 80 });
+    expect(floorSays(waits, RULE_START)).toBe("As long as it's over 80.00, which keeps it above its 200-day average and up 30% in a year");
+    expect(floorSays(waits, ABOVE)).toBe("As long as it's over 80.00, which keeps it above its 200-day average");
+    expect(floorSays({ ...waits, buysOver: 105 }, RULE_START)).toBeUndefined();
+    expect(floorSays(stock("KO", "near"), RULE_START)).toBeUndefined();
   });
 
   it("dates the closes, whose markets have their own holidays", () => {

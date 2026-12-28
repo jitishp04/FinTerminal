@@ -66,7 +66,7 @@ it("turns what 1 became into a return a year", () => {
 });
 
 /** Each algorithm as it starts, and mean reversion with all it has. */
-const CASES = [...ALGORITHMS.map((algorithm) => ({ name: algorithm.name, algorithm, settings: starts(algorithm) })), { name: "Mean reversion, limited", algorithm: ALGORITHMS[0], settings: { days: 20, swings: 1.5, above: 1, limit: 10 } }];
+const CASES = [...ALGORITHMS.map((algorithm) => ({ name: algorithm.name, algorithm, settings: starts(algorithm) })), { name: "Mean reversion, limited", algorithm: ALGORITHMS[0], settings: { days: 20, swings: 1.5, above: 1, year: 10, limit: 10 } }];
 
 describe.each(CASES)("$name", ({ algorithm, settings }) => {
   it("trades on made-up prices, and its trades multiply to its result", () => {

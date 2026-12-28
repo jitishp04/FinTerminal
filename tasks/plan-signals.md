@@ -21,16 +21,25 @@ On 88 well-known US stocks, in Python, with 0.10% for each buy and each sale. "O
 - **A mistake of mine, put right in Task 3:** the first figures set trades since 2001 against holding over all years, the strong 1980s and 90s included. That was too hard on the rule.
 - **Signals are rare:** about 0.8 a year for each stock.
 
+## Which stocks suit it, tried on 28 December 2026
+The same rule on 492 of the S&P 500's stocks since 2001, in Python, counting a trade only while the stock was in the index. "Over holding" is as above.
+
+- **How well it did on a stock before says nothing about after.** The fifth of the stocks where it did best before 2013 made +0.91 over holding from then on, and the rest +0.96. So the finder doesn't rank stocks by their past trades.
+- **A strong year does.** Any stock: +0.52 ± 0.62. Up 30% or more in a year at the buy: +1.15 ± 1.10 to 2012 and +1.57 ± 0.80 from 2013, with 77% won and +2.8% a trade. Anything from 20% to 40% did about the same, so 30% isn't a lucky number among them.
+- **The app's own rule gives the same,** on all 499 with enough prices and without looking at when each joined the index: 3,044 trades, 77% won, +1.37 ± 0.69 (+1.34 to 2012, +1.40 from 2013).
+- **What this doesn't show:** companies that left the index aren't in the prices, which flatters every figure here. I tried about ten traits, and one of ten can look good by luck. On average the trades lost money in 2002 and 2008. That a company makes money couldn't be tested, as there are no free earnings from back then: it's common sense, not a finding. Only US stocks were tried.
+
 ## The rule
 | Setting | Starts at | Notes |
 |---|---|---|
 | Average of the last | 50 days | |
 | Buys below it by | 2.0 × its usual swing | |
 | Only above its 200-day average | on | Looked at when it buys, not after |
+| Only if up in a year by | 30% | Dividends counted, over 252 trading days. Looked at when it buys, not after |
 | Sells | back at the average | Or after some days too, if it isn't back by then. It then waits until the price is no longer that far below before it buys again |
 | Cost of each trade | 0.10% | |
 
-It's the Playground's mean reversion with two new settings, so one function does both, and the Playground can test any rule used here.
+It's the Playground's mean reversion with three new settings, so one function does both, and the Playground can test any rule used here.
 
 ## Architecture decisions
 - **The server keeps the list and the rule** (`signals.json` in the data folder), as it does the watchlist, so Home and every browser use the same ones. Never in the repo.
@@ -87,7 +96,31 @@ It's the Playground's mean reversion with two new settings, so one function does
 **Verification:** tests. In the browser.
 **Dependencies:** Task 2. **Files:** `worthALook.ts`, `WorthALook.tsx`, tests. **Scope:** S.
 
+### Task 5 (#261): Only if up in a year by
+**Description:** A new setting of mean reversion, in the Playground (off at the start) and in the Signals tab (30%).
+
+**Acceptance criteria:**
+- [ ] With it off, every result is what it was.
+- [ ] The prices where the rule next acts stay exact, with the year's mark in them.
+- [ ] A stock that's up too little, or would be after a fall deep enough to buy, says so.
+
+**Verification:** tests, and the figures above. In the browser.
+**Dependencies:** Task 1. **Files:** `algorithms.ts`, `ruleSignals.ts`, `RuleSignals.tsx`, tests. **Scope:** S.
+
+### Task 6 (#262): Find stocks in the S&P 500
+**Description:** "S&P 500" beside "Your list": the index's stocks that make money and fit the rule, the nearest to a buy first, to add to your list.
+
+**Acceptance criteria:**
+- [ ] It shows the same signals and prices as "Your list" does for the same stocks.
+- [ ] It asks Yahoo for the prices of the stocks that could fit only, a few at a time, and keeps them for later looks.
+- [ ] Stocks Yahoo didn't answer for are counted, and a full list takes no more.
+- [ ] It works in all three layouts, both looks, on a phone and by keyboard, and going back from a stock returns to it.
+
+**Verification:** tests, no network. In the browser.
+**Dependencies:** Task 5. **Files:** `signalFinder.ts`, `load.ts`, `yahoo.ts`, a route, `SignalFinder.tsx`, tests. **Scope:** L.
+
 ## Left out, for later if you want it
+- **The finder on Stockholm's stocks.** The rule hasn't been tried on them, and there's no free list of an index's members to start from yet.
 - **More than one list or rule at a time.**
 - **A stop at a loss.** Not tried yet, and mean reversion buys what is falling, so it needs its own test.
 - **Signals in the daily brief or for Claude** through MCP.

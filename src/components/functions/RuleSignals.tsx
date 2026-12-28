@@ -6,7 +6,7 @@ import { type Command, tickerCommand } from "@/lib/commands";
 import { formatChange, formatInteger, formatPercent, formatPrice } from "@/lib/format";
 import { recordSays, SINCE, type Tally, type TradeRecord } from "@/lib/pastTrades";
 import { MAX_COST, readSetup, setupStore } from "@/lib/playgroundSetup";
-import { canBuy, closesSay, headline, inOrder, isNew, nextSays, RULE, type SignalList, type Signals, STANDS, standsSays, type StockSignal } from "@/lib/ruleSignals";
+import { canBuy, closesSay, floorSays, headline, inOrder, isNew, nextSays, RULE, type SignalList, type Signals, STANDS, standsSays, type StockSignal } from "@/lib/ruleSignals";
 import { MAX_QUOTE_SYMBOLS } from "@/lib/types";
 import { CommandLink } from "../PageLink";
 import { toneOf } from "./Move";
@@ -222,7 +222,7 @@ function Checked({ list, signals, error, onChange, onOpen }: PartProps & { signa
               cell: ({ signal }) => {
                 const says = signal && nextSays(signal);
                 if (!says) return none;
-                return <span title={signal.buysOver !== undefined && signal.stands !== "under" ? `As long as it's over ${formatPrice(signal.buysOver)}, its ${LONG}-day average` : undefined}>{says}</span>;
+                return <span title={floorSays(signal, list.rule)}>{says}</span>;
               },
             },
             past("trades", "Trades", `How many the rule finished on it since ${YEAR}`, "hidden @5xl:table-cell", ({ trades }) => trades, formatInteger),
@@ -302,6 +302,7 @@ function PastTrades({ record, stocks }: { record?: TradeRecord; stocks: number }
 const WHY: Partial<Record<StockSignal["stands"], string>> = {
   spent: "It sold after the days you set, and doesn't buy the same fall twice",
   near: `A close low enough to buy would also be under its ${LONG}-day average, so none can`,
+  fades: "A close low enough to buy would leave it up less in a year than your rule asks, so none can",
 };
 
 function Stands({ signal }: { signal: StockSignal }) {

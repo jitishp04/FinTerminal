@@ -1,6 +1,6 @@
 // The Signals tab: your mean reversion rule on a list of stocks, and what it has done on each by the last close. It says
 // what the rule does, never what you should. Pure.
-import { ALGORITHMS, LONG } from "./algorithms";
+import { ALGORITHMS, LONG, YEAR } from "./algorithms";
 import { formatDay, formatPrice } from "./format";
 import { COST, type Settings, tradesOf, WARM_UP } from "./playground";
 import type { Tally, TradeRecord } from "./pastTrades";
@@ -19,7 +19,7 @@ export interface SignalList {
 }
 
 /** What held up best on years and stocks that had no part in choosing it. See tasks/plan-signals.md. */
-export const RULE_START: Settings = { days: 50, swings: 2, above: 1, limit: 0 };
+export const RULE_START: Settings = { days: 50, swings: 2, above: 1, year: 30, limit: 0 };
 export const EMPTY_LIST: SignalList = { symbols: [], rule: RULE_START, cost: COST };
 
 /**
@@ -29,10 +29,12 @@ export const EMPTY_LIST: SignalList = { symbols: [], rule: RULE_START, cost: COS
  * - `waits`: a close far enough below the average would make it buy.
  * - `spent`: it sold after some days, and that fall isn't over.
  * - `near`: a close that far down would also be under the 200-day average, so none can make it buy.
+ * - `fades`: a close that far down would leave it up less in a year than the rule asks, so none can either.
  * - `under`: it's under the 200-day average.
+ * - `weak`: it's up less in a year than the rule asks.
  * - `old`: no close for some time.
  */
-export const STANDS = ["buys", "sells", "owns", "waits", "spent", "near", "under", "old"] as const;
+export const STANDS = ["buys", "sells", "owns", "waits", "spent", "near", "fades", "under", "weak", "old"] as const;
 
 export interface StockSignal {
   symbol: string;
@@ -45,7 +47,7 @@ export interface StockSignal {
   stands: (typeof STANDS)[number];
   /** While it owns the stock: the day it bought, and the gain so far, with what buying cost taken off. */
   trade?: { bought: string; gain: number };
-  /** The next close makes it buy under this price, and only over the other, its 200-day average, if the rule asks for that. */
+  /** The next close makes it buy under this price, and only over the other: its 200-day average, or as far up in a year as the rule asks. */
   buysUnder?: number;
   buysOver?: number;
   /** The next close makes it sell from this price up, or in so many trading days whatever the price. */
@@ -126,15 +128,21 @@ export function readSignal(symbol: string, days: DailyClose[], { rule, cost }: O
   if (wants[last]) return { ...stock, stands: "buys" };
 
   const under = canBuy(rule) ? buyLevel(closes, rule) : 0;
-  const over = rule.above ? lastOf(closes, LONG - 1).average : 0;
+  const long = rule.above ? lastOf(closes, LONG - 1).average : 0;
+  /** How high it has to be on a day, to be up enough in the year before it. */
+  const mark = (day: number) => (rule.year ? closes[day - YEAR] * (1 + rule.year / 100) : 0);
+  const over = Math.max(long, mark(last + 1));
   // Asked of the rule itself, which also knows when it's still done with this fall.
   const buys = under > over && wantsAfter((Math.max(over, 0.999 * under) + under) / 2);
-  const isUnder = rule.above === 1 && closes[last] <= lastOf(closes, LONG).average;
-  return {
-    ...stock,
-    stands: isUnder ? "under" : buys ? "waits" : swings !== undefined && swings < -rule.swings ? "spent" : under > 0 && under <= over ? "near" : "waits",
-    ...(buys && { buysUnder: price(under), ...(over > 0 && { buysOver: price(over) }) }),
+  const stands = () => {
+    if (rule.above && closes[last] <= lastOf(closes, LONG).average) return "under";
+    if (closes[last] <= mark(last)) return "weak";
+    if (buys) return "waits";
+    if (swings !== undefined && swings < -rule.swings) return "spent";
+    if (under > 0 && under <= over) return over > long ? "fades" : "near";
+    return "waits";
   };
+  return { ...stock, stands: stands(), ...(buys && { buysUnder: price(under), ...(over > 0 && { buysOver: price(over) }) }) };
 }
 
 /** What's worth reading first: the new signals, what it owns, then the nearest to a buy. */
@@ -154,18 +162,27 @@ export function standsSays({ stands, date, trade }: StockSignal): string {
     waits: "Waiting",
     spent: "Waiting for this fall to end",
     near: `Too near its ${LONG}-day average`,
+    fades: "Would be up too little in a year",
     under: `Under its ${LONG}-day average`,
+    weak: "Up too little in a year",
     old: `No close since ${formatDay(date)}`,
   }[stands];
 }
 
 /** The close that would make it act next: "buys under 90.78". Undefined where none would, or where it acts anyway. */
-export function nextSays({ stands, buysUnder, buysOver, sellsAt, sellsIn }: StockSignal): string | undefined {
+export function nextSays({ close, buysUnder, buysOver = 0, sellsAt, sellsIn }: StockSignal): string | undefined {
   const ways = [...(sellsAt === undefined ? [] : [`over ${formatPrice(sellsAt)}`]), ...(sellsIn === undefined ? [] : [`in ${sellsIn} days`])];
   if (ways.length > 0) return `sells ${ways.join(", or ")}`;
   if (buysUnder === undefined) return undefined;
-  // From under its long average, it has to be back over that too.
-  return stands === "under" && buysOver !== undefined ? `buys from ${formatPrice(buysOver)} to ${formatPrice(buysUnder)}` : `buys under ${formatPrice(buysUnder)}`;
+  // From below that other price, it has to be back over it too.
+  return buysOver > close ? `buys from ${formatPrice(buysOver)} to ${formatPrice(buysUnder)}` : `buys under ${formatPrice(buysUnder)}`;
+}
+
+/** The other price that a buy depends on, where `nextSays` leaves it out. */
+export function floorSays({ close, buysOver }: StockSignal, { above, year }: Settings): string | undefined {
+  if (buysOver === undefined || buysOver > close) return undefined;
+  const stays = [...(above ? [`above its ${LONG}-day average`] : []), ...(year ? [`up ${year}% in a year`] : [])];
+  return `As long as it's over ${formatPrice(buysOver)}, which keeps it ${stays.join(" and ")}`;
 }
 
 const list = new Intl.ListFormat("en-GB", { type: "conjunction" });

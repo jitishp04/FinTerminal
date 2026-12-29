@@ -55,7 +55,7 @@ const WEEKLY_TTL = 9 * MINUTE;
 // Under the VAL panel's 10-minute refresh, for the same reason.
 const MEMBERS_TTL = 9 * MINUTE;
 const EARNINGS_FIELDS = ["regularMarketPrice", "sharesOutstanding", "epsTrailingTwelveMonths", "epsCurrentYear", "epsForward"];
-const TREND_FIELDS = ["longName", "shortName", "regularMarketPrice", "fiftyTwoWeekChangePercent", "twoHundredDayAverage", "epsTrailingTwelveMonths", "epsForward"];
+const TREND_FIELDS = ["longName", "shortName", "regularMarketPrice", "fiftyTwoWeekChangePercent", "twoHundredDayAverage", "epsTrailingTwelveMonths", "epsForward", "averageDailyVolume3Month"];
 // Under the heatmap's 60 s poll, for the same reason.
 const MAP_TTL = 50 * SECOND;
 const MAP_FIELDS = ["longName", "shortName", "regularMarketPrice", "regularMarketChangePercent", "regularMarketTime", "sharesOutstanding"];
@@ -232,14 +232,14 @@ export function memberEarnings(symbols: string[]): Promise<MemberEarnings[]> {
   );
 }
 
-/** Each index member's year, its 200-day average, and its trailing EPS and next fiscal year's estimate. One without a price is left out. */
+/** Each stock's year, its 200-day average, its trailing EPS and next fiscal year's estimate, and how much it trades. One without a price is left out. */
 export function memberTrends(symbols: string[]): Promise<MemberTrend[]> {
   return cached(`member-trends:${symbols.join(",")}`, MEMBERS_TTL, () =>
     tracked("yahoo", async () =>
       (await memberRows(symbols, TREND_FIELDS)).flatMap((row) => {
         const price = known(row.regularMarketPrice);
         if (!price) return [];
-        const [yearPercent, longAverage, trailingEps, nextYearEps] = [row.fiftyTwoWeekChangePercent, row.twoHundredDayAverage, row.epsTrailingTwelveMonths, row.epsForward].map(known);
+        const [yearPercent, longAverage, trailingEps, nextYearEps, volume] = [row.fiftyTwoWeekChangePercent, row.twoHundredDayAverage, row.epsTrailingTwelveMonths, row.epsForward, row.averageDailyVolume3Month].map(known);
         return [
           {
             symbol: row.symbol,
@@ -249,6 +249,7 @@ export function memberTrends(symbols: string[]): Promise<MemberTrend[]> {
             ...(longAverage !== undefined && { longAverage }),
             ...(trailingEps !== undefined && { trailingEps }),
             ...(nextYearEps !== undefined && { nextYearEps }),
+            ...(volume !== undefined && { traded: volume * price }),
           },
         ];
       }),

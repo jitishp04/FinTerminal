@@ -614,12 +614,12 @@ describe("memberQuotes", () => {
 });
 
 describe("memberTrends", () => {
-  it("gives each member's year, its 200-day average and its earnings a share, where Yahoo has them", async () => {
-    const row = { ...AAPL, fiftyTwoWeekChangePercent: 26.8, twoHundredDayAverage: 249.4, epsTrailingTwelveMonths: 5.8, epsForward: 16.2 };
+  it("gives each stock's year, its 200-day average, its earnings a share and what it trades for, where Yahoo has them", async () => {
+    const row = { ...AAPL, fiftyTwoWeekChangePercent: 26.8, twoHundredDayAverage: 249.4, epsTrailingTwelveMonths: 5.8, epsForward: 16.2, averageDailyVolume3Month: 50 };
     yahoo.quote.mockResolvedValue([row, { symbol: "NEW", shortName: "New Co", regularMarketPrice: 20 }, { symbol: "BRK.B" }]);
 
     expect(await memberTrends(["AAPL", "NEW", "BRK.B"])).toEqual([
-      { symbol: "AAPL", name: "Apple Inc.", price: 344.46, yearPercent: 26.8, longAverage: 249.4, trailingEps: 5.8, nextYearEps: 16.2 },
+      { symbol: "AAPL", name: "Apple Inc.", price: 344.46, yearPercent: 26.8, longAverage: 249.4, trailingEps: 5.8, nextYearEps: 16.2, traded: 17223 },
       { symbol: "NEW", name: "New Co", price: 20 },
     ]);
   });

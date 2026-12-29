@@ -31,7 +31,7 @@ describe("the signals' list on the server", () => {
 
   it("saves the stocks and the rule to signals.json, and gives them back", async () => {
     const rule = { days: 20, swings: 1.5, above: 0, year: 45, limit: 10 };
-    const saved = { symbols: ["KO", "VOLV-B.ST"], rule, cost: 0.0025, places: 5 };
+    const saved = { symbols: ["KO", "VOLV-B.ST"], markets: ["stockholm", "us"], rule, cost: 0.005, swedishCost: 0.0025, places: 5 };
     expect(await (await put({ ...saved, symbols: ["ko", "VOLV-B.ST", "KO"] })).json()).toEqual(saved);
     expect(JSON.parse(await readFile(join(folder, "signals.json"), "utf8"))).toEqual(saved);
     expect(await (await GET(new Request(`http://${HOST}/api/signals`, { headers: { host: HOST } }))).json()).toEqual(saved);
@@ -44,9 +44,13 @@ describe("the signals' list on the server", () => {
   });
 
   it("puts the start in place of a setting the rule can't have, and refuses what isn't a list", async () => {
-    expect(checkSignalList({ symbols: [], rule: { days: 7, swings: 9, above: "yes" }, cost: -1, places: 2.5 })).toEqual({ symbols: [], rule: RULE_START, cost: COST, places: 10 });
+    expect(checkSignalList({ symbols: [], rule: { days: 7, swings: 9, above: "yes" }, cost: -1, places: 2.5 })).toEqual({ ...EMPTY_LIST, symbols: [], rule: RULE_START, cost: COST, places: 10 });
     // One saved before there were places.
     expect(checkSignalList({ symbols: ["KO"], rule: RULE_START, cost: COST }).places).toBe(10);
+    // And one from before Stockholm.
+    expect(checkSignalList({ symbols: [], rule: RULE_START, cost: 0.005 })).toMatchObject({ markets: ["sp500", "stockholm"], cost: 0.005, swedishCost: 0.005 });
+    expect(checkSignalList({ symbols: [], markets: ["us", "mars", "us"] }).markets).toEqual(["us"]);
+    expect(checkSignalList({ symbols: [], markets: [] }).markets).toEqual([]);
     expect((await put({ symbols: "KO" })).status).toBe(400);
     expect((await put({ symbols: ["not a symbol!"] })).status).toBe(400);
     expect((await put(null)).status).toBe(400);

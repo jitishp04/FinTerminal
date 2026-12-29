@@ -2,16 +2,27 @@
 // and at which close. It's the rule's answer and no advice, and you place every order yourself. Pure.
 import { formatDay, formatDayOfYear } from "./format";
 import { covers } from "./live";
-import { isUsMarketOpen, nextUsMarketChange, usCloseAfter } from "./market";
+import { closeAfter, isMarketOpen, NEW_YORK, nextMarketChange, STOCKHOLM } from "./market";
 import { called, closesSay, nextSays, STANDS, type StockSignal, waitSays } from "./ruleSignals";
-import { hasToFall } from "./signalFinder";
+import { hasToFall, isInStockholm } from "./signalFinder";
 
 /** In the order worth reading. */
 export const ACTS = ["Buy", "Sell", "Hold", "Wait"] as const;
 export type Act = (typeof ACTS)[number];
 
-/** A signal is for the close after its own. Only New York's hours are known here, so elsewhere it stands until a new close is in. */
-const hasPassed = ({ symbol, date }: StockSignal, now: Date) => covers(symbol) && usCloseAfter(date) <= now;
+/** Whose hours a stock keeps, where they're known here. */
+const marketOf = (symbol: string) => (covers(symbol) ? NEW_YORK : isInStockholm(symbol) ? STOCKHOLM : undefined);
+
+/** The close a signal is for: the one after its own. Undefined where the market's hours aren't known, so there it stands until a new close is in. */
+function closeFor({ symbol, date }: StockSignal): Date | undefined {
+  const market = marketOf(symbol);
+  return market && closeAfter(market, date);
+}
+
+const hasPassed = (signal: StockSignal, now: Date) => {
+  const close = closeFor(signal);
+  return close !== undefined && close <= now;
+};
 
 /** Sell and Hold are for what you've logged. A buy is for one close: once that has passed, the rule has bought and you'd be late. */
 export function actOf(signal: StockSignal, now: Date): Act {
@@ -35,17 +46,18 @@ const weekday = new Intl.DateTimeFormat("en-GB", { weekday: "long" });
 
 /** The market's next close, in this PC's time: "at the close today, 22:00", or "at the close on Monday, 22:00". */
 function nextClose(symbol: string, now: Date): string {
-  if (!covers(symbol)) return "at the next close";
-  const change = nextUsMarketChange(now);
-  const close = isUsMarketOpen(now) ? change : nextUsMarketChange(change);
+  const market = marketOf(symbol);
+  if (!market) return "at the next close";
+  const change = nextMarketChange(market, now);
+  const close = isMarketOpen(market, now) ? change : nextMarketChange(market, change);
   return `at the close ${close.toDateString() === now.toDateString() ? "today" : `on ${weekday.format(close)}`}, ${time.format(close)}`;
 }
 
 /** When to act, or what it's waiting for. The rule's own gain so far goes after it, where it owns the stock and you don't. */
 export function whenSays(signal: StockSignal, now: Date): string {
-  const { symbol, mine, stands, trade, date } = signal;
+  const { symbol, mine, stands, trade } = signal;
   if (mine && stands !== "old") return mine.sells ? nextClose(symbol, now) : nextSays({ ...signal, ...mine })!;
-  if (stands === "buys") return hasPassed(signal, now) ? `the buy was for the close on ${formatDayOfYear(usCloseAfter(date).getTime())}` : nextClose(symbol, now);
+  if (stands === "buys") return hasPassed(signal, now) ? `the buy was for the close on ${formatDayOfYear(closeFor(signal)!.getTime())}` : nextClose(symbol, now);
   if (trade) return `the rule ${stands === "sells" ? "sells what it bought" : "bought"} ${shortDay(trade.bought, now)}`;
   return nextSays(signal) ?? waitSays(signal)!;
 }
@@ -68,9 +80,9 @@ export function headline(stocks: StockSignal[], now: Date): string {
   return `No signals. ${near === 0 ? "No stock" : near} ${near < 2 ? "is" : "are"} within a ${100 * NEAR}% fall of a buy.`;
 }
 
-/** When the closes are from, and that a newer one isn't in yet. A day's close comes in once that day is over in New York. */
+/** When the closes are from, and that a newer one isn't in yet. A day's close comes in once that day is over there. */
 export function freshSays(stocks: StockSignal[], now: Date): string {
-  const behind = stocks.filter((each) => each.stands !== "old" && hasPassed(each, now)).map(({ date }) => usCloseAfter(date).getTime());
+  const behind = stocks.filter((each) => each.stands !== "old" && hasPassed(each, now)).map((each) => closeFor(each)!.getTime());
   const says = closesSay(stocks);
   return behind.length > 0 ? `${says}. The one on ${formatDay(Math.max(...behind))} comes in overnight` : says;
 }

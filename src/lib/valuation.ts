@@ -5,7 +5,7 @@ import type { IndexValuation, MemberEarnings, Multiple, SectorMember } from "./t
 const SYMBOL_TEMPLATE = /\{\{\s*(?:NyseSymbol|NasdaqSymbol|CboeSymbol)\s*\|\s*([A-Za-z0-9.]+)\s*\}\}/gi;
 
 /** As Yahoo writes a ticker: BRK.B is BRK-B there. */
-const yahooTicker = (symbol: string) => symbol.trim().toUpperCase().replace(/[./]/g, "-");
+export const yahooTicker = (symbol: string) => symbol.trim().toUpperCase().replace(/[./]/g, "-");
 
 /** The companies in the wikitext of Wikipedia's "List of S&P 500 companies": a table whose cells are the ticker, the name, then the sector. */
 export function parseSp500(wikitext: string): SectorMember[] {

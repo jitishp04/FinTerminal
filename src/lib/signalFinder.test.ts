@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { RULE_START, type StockSignal } from "./ruleSignals";
-import { fits, hasToFall, makesMoney, mightFit, together, yours } from "./signalFinder";
+import { costOf, fits, hasToFall, makesMoney, mightFit, together, tradesEnough, yours } from "./signalFinder";
 import type { MemberTrend } from "./types";
 
 const member = (more: Partial<MemberTrend> = {}): MemberTrend => ({ symbol: "KO", name: "The Coca-Cola Company", price: 100, yearPercent: 40, longAverage: 90, trailingEps: 3, nextYearEps: 3.2, ...more });
@@ -8,11 +8,13 @@ const find = (symbol: string, stands: StockSignal["stands"], more: Partial<Stock
 const waits = (symbol: string, buysUnder: number) => find(symbol, "waits", { buysUnder });
 
 describe("which stocks it looks at", () => {
-  it("keeps to those that made money and are expected to", () => {
+  it("keeps to those that made money, and aren't expected to lose any", () => {
     expect(makesMoney(member())).toBe(true);
     expect(makesMoney(member({ trailingEps: -1 }))).toBe(false);
     expect(makesMoney(member({ nextYearEps: 0 }))).toBe(false);
     expect(makesMoney(member({ trailingEps: undefined }))).toBe(false);
+    // No one estimates it.
+    expect(makesMoney(member({ nextYearEps: undefined }))).toBe(true);
   });
 
   it("skips those far from what the rule asks, by a margin, as Yahoo's figures leave out dividends", () => {
@@ -41,6 +43,23 @@ describe("the stocks it finds", () => {
     expect(hasToFall(find("KO", "near"))).toBeUndefined();
   });
 
+});
+
+describe("tradesEnough", () => {
+  const stock = (symbol: string, traded?: number) => ({ symbol, name: symbol, price: 100, ...(traded !== undefined && { traded }) });
+  const left = (...stocks: ReturnType<typeof stock>[]) => tradesEnough(stocks, 10e6).map(({ symbol }) => symbol);
+
+  it("keeps those that trade for so much a day, and none without a figure", () => {
+    expect(left(stock("ABB.ST", 10e6), stock("SMALL.ST", 9.9e6), stock("NEW.ST"))).toEqual(["ABB.ST"]);
+  });
+
+  it("keeps a company's most traded share only", () => {
+    expect(left(stock("ATCO-A.ST", 90e6), stock("ATCO-B.ST", 40e6), stock("VOLV-A.ST", 11e6), stock("VOLV-B.ST", 80e6), stock("HEI", 12e6), stock("HEI-A", 20e6))).toEqual(["ATCO-A.ST", "VOLV-B.ST", "HEI-A"]);
+  });
+});
+
+it("costOf has Stockholm's own", () => {
+  expect(["KO", "VOLV-B.ST", "VOD.L"].map((symbol) => costOf({ cost: 0.005, swedishCost: 0.0025 }, symbol))).toEqual([0.005, 0.0025, 0.005]);
 });
 
 describe("together", () => {

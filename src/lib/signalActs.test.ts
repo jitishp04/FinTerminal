@@ -1,5 +1,4 @@
 import { describe, expect, it, vi } from "vitest";
-import { nextUsMarketChange, usCloseAfter } from "./market";
 import type { StockSignal } from "./ruleSignals";
 import { actOf, byAct, freshSays, headline, isDue, whenSays } from "./signalActs";
 
@@ -18,8 +17,8 @@ const AFTER = new Date("2026-12-28T21:00:00Z");
 describe("actOf", () => {
   it("is Buy where the rule buys, until the close it's for has passed", () => {
     expect([SATURDAY, MONDAY, new Date("2026-12-28T20:59:00Z"), AFTER].map((now) => actOf(stock("KO", "buys"), now))).toEqual(["Buy", "Buy", "Buy", "Wait"]);
-    // Only New York's hours are known.
-    expect(actOf(stock("VOLV-B.ST", "buys"), AFTER)).toBe("Buy");
+    // London's hours aren't known, so there it stays.
+    expect(actOf(stock("VOD.L", "buys"), AFTER)).toBe("Buy");
   });
 
   it("is Sell and Hold for what you've logged only, and stays Sell", () => {
@@ -39,7 +38,7 @@ describe("whenSays", () => {
     expect(whenSays(stock("KO", "buys"), SATURDAY)).toBe("at the close on Monday, 22:00");
     // The day's own has passed, so a sell is for the next.
     expect(whenSays(stock("KO", "owns", SOLD), AFTER)).toBe("at the close on Tuesday, 22:00");
-    expect(whenSays(stock("VOLV-B.ST", "buys"), MONDAY)).toBe("at the next close");
+    expect(whenSays(stock("VOD.L", "buys"), MONDAY)).toBe("at the next close");
     expect(whenSays(stock("KO", "buys"), AFTER)).toBe("the buy was for the close on 28 Dec");
   });
 
@@ -88,11 +87,19 @@ describe("the page's heading", () => {
   });
 });
 
-describe("usCloseAfter", () => {
-  it("is the next trading day's close, over a weekend, a holiday and an early one", () => {
-    const at = (day: string) => usCloseAfter(day).toISOString().slice(0, 16);
-    expect([at("2026-12-22"), at("2026-12-23"), at("2026-12-24"), at("2026-12-28")]).toEqual(["2026-12-23T21:00", "2026-12-24T18:00", "2026-12-28T21:00", "2026-12-29T21:00"]);
-    expect(at("2026-07-16")).toBe("2026-07-17T20:00");
-    expect(nextUsMarketChange(new Date("2026-12-28T15:00:00Z"))).toEqual(usCloseAfter("2026-12-24"));
+describe("in Stockholm", () => {
+  // It's closed on the 24th, so the 23rd's signal is for Monday the 28th, at 17:30 there.
+  const buys = stock("VOLV-B.ST", "buys", { date: "2026-12-23" });
+
+  it("goes by Stockholm's own close", () => {
+    expect(whenSays(buys, MONDAY)).toBe("at the close today, 17:30");
+    expect(["2026-12-28T16:29:00Z", "2026-12-28T16:30:00Z"].map((at) => actOf(buys, new Date(at)))).toEqual(["Buy", "Wait"]);
+    expect(whenSays(buys, new Date("2026-12-28T17:00:00Z"))).toBe("the buy was for the close on 28 Dec");
+    // Before Epiphany it closes early.
+    expect(whenSays(stock("VOLV-B.ST", "buys", { date: "2027-01-04" }), new Date("2027-01-05T08:00:00Z"))).toBe("at the close today, 13:00");
+  });
+
+  it("says when its close comes in, though New York is still open", () => {
+    expect(freshSays([buys, stock("KO", "waits", { date: "2026-12-23" })], new Date("2026-12-28T17:00:00Z"))).toContain("The one on 28 Dec 2026 comes in overnight");
   });
 });

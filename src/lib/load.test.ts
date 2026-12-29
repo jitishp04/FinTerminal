@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "./api";
 import { loadFinds, loadGrades, loadIndexCloses, loadIndexMap, loadLines, loadMakeups, loadPerformance, loadPriceWeeks, loadSignals, loadTrends } from "./load";
-import { sp500Members, sp500Sectors } from "./providers/indexMembers";
+import { largeUsShares, sp500Members, sp500Sectors, stockholmShares } from "./providers/indexMembers";
 import * as yahoo from "./providers/yahoo";
 import { EMPTY_LIST } from "./ruleSignals";
 import type { LoggedTrade } from "./signalTrades";
@@ -83,7 +83,7 @@ describe("loadFinds", () => {
   /** Up 40% in a year, in small steps up and down. */
   const rise = (from: number) => Array.from({ length: 700 }, (_, i) => ({ date: new Date(Date.UTC(2026, 11, 24 - 699 + i)).toISOString().slice(0, 10), close: from * 1.4 ** (i / 252) + (i % 3), adjClose: from * 1.4 ** (i / 252) + (i % 3) }));
   const trend = (symbol: string, more = {}) => ({ symbol, name: `${symbol} Inc.`, price: 100, yearPercent: 40, longAverage: 90, trailingEps: 3, nextYearEps: 4, ...more });
-  const find = () => loadFinds({ ...EMPTY_LIST, rule: { ...EMPTY_LIST.rule, year: 20 } }, new Date(2026, 11, 28));
+  const find = (market: Parameters<typeof loadFinds>[1] = "sp500") => loadFinds({ ...EMPTY_LIST, rule: { ...EMPTY_LIST.rule, year: 20 } }, market, new Date(2026, 11, 28));
 
   it("asks for the prices of those that make money and could fit only, and counts the ones without an answer", async () => {
     vi.mocked(sp500Members).mockResolvedValue(["KO", "JPM", "LOSS", "WEAK", "DOWN", "GONE", "FLAT"]);
@@ -100,6 +100,19 @@ describe("loadFinds", () => {
     expect({ members, failed }).toEqual({ members: 7, failed: 2 });
     expect(stocks.map(({ symbol }) => symbol).toSorted()).toEqual(["JPM", "KO"]);
     expect(stocks[0]).toMatchObject({ name: expect.stringContaining("Inc."), date: "2026-12-24", stands: "waits", up: expect.closeTo(0.4, 1) });
+  });
+
+  it("looks through Stockholm's and the other large US companies that trade enough, and leaves out what's in the index", async () => {
+    vi.mocked(sp500Members).mockResolvedValue(["KO", "BRK-B"]);
+    vi.mocked(stockholmShares).mockResolvedValue(["VOLV-A.ST", "VOLV-B.ST", "TINY.ST", "GONE.ST"]);
+    vi.mocked(largeUsShares).mockResolvedValue(["KO", "BRK-A", "GRMN", "SLOW"]);
+    const traded: Record<string, number> = { "VOLV-A.ST": 15e6, "VOLV-B.ST": 900e6, "TINY.ST": 1e6, GRMN: 200e6, SLOW: 20e6 };
+    vi.mocked(yahoo.memberTrends).mockImplementation(async (symbols) => symbols.filter((symbol) => symbol !== "GONE.ST").map((symbol) => trend(symbol, { traded: traded[symbol] })));
+    vi.mocked(yahoo.recentHistory).mockImplementation(async (symbol) => ({ symbol, type: "EQUITY", days: rise(50), dividends: [] }));
+
+    expect(await find("stockholm")).toEqual({ members: 1, failed: 0, stocks: [expect.objectContaining({ symbol: "VOLV-B.ST" })] });
+    expect(await find("us")).toEqual({ members: 1, failed: 0, stocks: [expect.objectContaining({ symbol: "GRMN" })] });
+    expect(vi.mocked(yahoo.memberTrends).mock.calls.at(-1)).toEqual([["GRMN", "SLOW"]]);
   });
 });
 

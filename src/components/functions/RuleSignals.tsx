@@ -7,7 +7,7 @@ import { recordSays, SINCE, type TradeRecord } from "@/lib/pastTrades";
 import { MAX_COST, readSetup, setupStore } from "@/lib/playgroundSetup";
 import { called, canBuy, RULE, type SignalList, type Signals, type StockSignal } from "@/lib/ruleSignals";
 import { ACTS, actOf, byAct, freshSays, headline, isDue, shortDay } from "@/lib/signalActs";
-import { type Finds, hasToFall, together, yours } from "@/lib/signalFinder";
+import { costOf, hasToFall, MARKETS, together, yours } from "@/lib/signalFinder";
 import { isOpen, type LoggedTrade } from "@/lib/signalTrades";
 import { MAX_QUOTE_SYMBOLS } from "@/lib/types";
 import { CommandLink } from "../PageLink";
@@ -23,7 +23,8 @@ import { StockField } from "./StockField";
 import { StockName } from "./StockName";
 import { NAME, Table } from "./Table";
 import { usePortfolio } from "./usePortfolio";
-import { hasStocks, useFinds, useIndexCloses, useNow, useSignalCheck, useSignalList, useSignalTrades } from "./useSignalList";
+import { Toggle } from "./Toggle";
+import { hasStocks, type MarketLook, useIndexCloses, useMarkets, useNow, useSignalCheck, useSignalList, useSignalTrades } from "./useSignalList";
 import { useWatchlist } from "./useWatchlist";
 
 type OnOpen = (command: Command) => void;
@@ -40,7 +41,7 @@ function useRested<T>(value: T): T {
   return rested;
 }
 
-/** W SIGNALS: what your mean reversion rule says to buy, sell or hold by the last close, on the S&P 500's stocks, those you follow and those you own by the trades you log. */
+/** W SIGNALS: what your mean reversion rule says to buy, sell or hold by the last close, on the markets you choose, the stocks you follow and those you own by the trades you log. */
 export function RuleSignals({ onOpen }: { onOpen: OnOpen }) {
   const { list, error, change, saveError } = useSignalList();
   const logged = useSignalTrades();
@@ -48,7 +49,7 @@ export function RuleSignals({ onOpen }: { onOpen: OnOpen }) {
   const now = useNow();
   const rested = useRested(list);
   const check = useSignalCheck(rested, trades);
-  const finds = useFinds(rested);
+  const markets = useMarkets(rested);
 
   if (!list || !trades) {
     const failed = error ?? logged.error;
@@ -69,7 +70,7 @@ export function RuleSignals({ onOpen }: { onOpen: OnOpen }) {
               Couldn&apos;t save: {saveError.message}
             </p>
           )}
-          <Checked list={list} trades={trades} save={logged.save} signals={check.data} finds={finds.data} looking={finds.isPending || (hasStocks(list, trades) && check.isPending)} stale={finds.isPlaceholderData} errors={[finds.error, check.error]} now={now} onChange={change} onOpen={onOpen} />
+          <Checked list={list} trades={trades} save={logged.save} signals={check.data} markets={markets} checking={hasStocks(list, trades) && check.isPending} error={check.error} now={now} onChange={change} onOpen={onOpen} />
         </div>
         {/* After the signals, which come first where it's narrow. */}
         <section aria-label="Your rule" className="relative flex shrink-0 flex-col gap-4 border-t border-border p-(--pad) @4xl:order-first @4xl:w-72 @4xl:overflow-y-auto @4xl:border-t-0 @4xl:border-r">
@@ -90,11 +91,11 @@ interface PartProps {
 }
 
 function Rule({ list, onChange, onOpen }: PartProps & { onOpen: OnOpen }) {
-  const { rule, cost, places } = list;
+  const { rule, cost, swedishCost, places } = list;
   /** The Playground keeps its own rule, so it takes this one with it. */
   const take = () => {
     const setup = readSetup(setupStore.getSnapshot());
-    setupStore.save(JSON.stringify({ ...setup, algorithm: RULE.id, cost, settings: { ...setup.settings, [RULE.id]: rule } }));
+    setupStore.save(JSON.stringify({ ...setup, algorithm: RULE.id, cost: costOf(list, setup.stock.symbol), settings: { ...setup.settings, [RULE.id]: rule } }));
   };
   return (
     <div className="flex flex-col gap-3">
@@ -110,6 +111,7 @@ function Rule({ list, onChange, onOpen }: PartProps & { onOpen: OnOpen }) {
         ))}
         <div>
           <Slider label="Cost of each buy or sale" min={0} max={MAX_COST} step={0.0005} value={cost} text={`${(100 * cost).toFixed(2)}%`} onChange={(next) => onChange({ ...list, cost: next })} />
+          <Slider label="In Stockholm" min={0} max={MAX_COST} step={0.0005} value={swedishCost} text={`${(100 * swedishCost).toFixed(2)}%`} onChange={(next) => onChange({ ...list, swedishCost: next })} />
           <p className="text-xs text-muted">Your broker&apos;s fee, and the currency exchange for a foreign stock. Where there&apos;s a lowest fee, a small order costs more.</p>
         </div>
         <Slider label="Stocks at once" min={1} max={MAX_QUOTE_SYMBOLS} step={1} value={places} text={`${places}, ${Math.round(100 / places)}% each`} onChange={(next) => onChange({ ...list, places: next })} />
@@ -169,11 +171,11 @@ interface Row {
 }
 
 /** Every stock it has something to say of: what you own that isn't checked yet, then what to act on, then the rest, and those you follow that couldn't be checked. */
-function rowsOf(list: SignalList, trades: LoggedTrade[], signals: Signals | undefined, finds: Finds | undefined, now: Date): Row[] {
+function rowsOf(list: SignalList, trades: LoggedTrade[], signals: Signals | undefined, found: StockSignal[], now: Date): Row[] {
   const open = new Map(trades.filter(isOpen).map((trade) => [trade.symbol, trade]));
-  const checked = byAct(together(list, trades, signals?.stocks, finds?.stocks), now);
+  const checked = byAct(together(list, trades, signals?.stocks, found), now);
   const rest = yours(list, trades).filter((symbol) => !checked.some((each) => each.symbol === symbol));
-  const names = new Map([...trades, ...(signals?.stocks ?? []), ...(finds?.stocks ?? [])].flatMap(({ symbol, name }) => (name ? [[symbol, name]] : [])));
+  const names = new Map([...trades, ...(signals?.stocks ?? []), ...found].flatMap(({ symbol, name }) => (name ? [[symbol, name]] : [])));
   const why = (symbol: string) => {
     if (signals?.failed.includes(symbol)) return "Yahoo didn't answer";
     if (signals?.unknown.includes(symbol)) return "Yahoo doesn't know this symbol";
@@ -187,29 +189,37 @@ interface CheckedProps extends PartProps {
   trades: LoggedTrade[];
   save: ReturnType<typeof useSignalTrades>["save"];
   signals?: Signals;
-  finds?: Finds;
-  /** Whether it's still on its first look, or on one by a rule that has just changed: until that's in, the last one's stocks stay. */
-  looking: boolean;
-  stale: boolean;
-  errors: (Error | null)[];
+  markets: MarketLook[];
+  /** Whether your own stocks are still on their first check. */
+  checking: boolean;
+  error: Error | null;
   now: Date;
   onOpen: OnOpen;
 }
 
-function Checked({ list, trades, save, signals, finds, looking, stale, errors, now, onChange, onOpen }: CheckedProps) {
+function Checked({ list, trades, save, signals, markets, checking, error, now, onChange, onOpen }: CheckedProps) {
   /** The stock whose trade is being logged, and the button that opened it. */
   const [logging, setLogging] = useState<{ symbol: string; button: HTMLButtonElement }>();
   /** The trade just taken out, and the log before. */
   const [undo, setUndo] = useState<{ name: string; before: LoggedTrade[] }>();
   const index = useIndexCloses(trades);
   const [all, setAll] = useState(false);
-  const every = rowsOf(list, trades, signals, finds, now);
+  const every = rowsOf(list, trades, signals, markets.flatMap(({ finds }) => finds?.stocks ?? []), now);
   const stocks = every.flatMap(({ signal }) => (signal ? [signal] : []));
   const due = stocks.some((each) => isDue(each, now));
+  const looking = markets.filter(({ isPending }) => isPending).map(({ name }) => name);
+  // After a change to the rule, the last look's stocks stay until the new one is in.
+  const stale = markets.some(({ isPlaceholderData }) => isPlaceholderData);
   const owns = trades.some(isOpen);
   const follows = (symbol: string) => list.symbols.includes(symbol);
   // Yours always show, and so does what to act on.
   const rows = all ? every : every.filter(({ symbol, trade, signal }, i) => i < SHOWN || trade || follows(symbol) || (signal && isDue(signal, now)));
+  const heading = () => {
+    if (!due && looking.length > 0) return `Looking through ${listed(looking)}…`;
+    if (!due && checking) return "Checking your stocks…";
+    if (stocks.length > 0 || markets.some(({ finds }) => finds)) return headline(stocks, now);
+    return markets.length > 0 ? "Nothing could be checked." : "Choose a market to look through, or a stock to follow.";
+  };
   const none = <span className="text-muted">—</span>;
   const remove = (trade: LoggedTrade) =>
     save.mutate(
@@ -228,13 +238,14 @@ function Checked({ list, trades, save, signals, finds, looking, stale, errors, n
   };
   return (
     <>
+      <LookIn list={list} markets={markets} onChange={onChange} />
       <div role="status">
-        <p className="text-xl font-semibold tracking-tight">{looking && !due ? (finds ? "Checking your stocks…" : "Looking through the S&P 500…") : stocks.length > 0 || finds ? headline(stocks, now) : "Nothing could be checked."}</p>
+        <p className="text-xl font-semibold tracking-tight">{heading()}</p>
         <p className="text-xs text-muted">
-          {stale ? "Looking again, by the rule as it is now…" : <About finds={finds} failed={errors.some(Boolean)} fresh={freshSays(stocks, now)} />}
+          {stale ? "Looking again, by the rule as it is now…" : <About markets={markets} looking={looking} due={due} fresh={freshSays(stocks, now)} />}
         </p>
       </div>
-      {errors.map((error, i) => error && <SourceError key={i} error={error} />)}
+      {[...markets.map((market) => market.error), error].map((each, i) => each && <SourceError key={i} error={each} />)}
       {trades.length > 0 && <MyResults trades={trades} index={index.data} places={list.places} />}
       {/* A form shows its own. */}
       {save.error && !logging && (
@@ -251,7 +262,7 @@ function Checked({ list, trades, save, signals, finds, looking, stale, errors, n
         </p>
       )}
       {/* The titles stay at the very top: under the page's own space there, rows would show over them. */}
-      <div aria-busy={stale} className={`@container [--edge:0px] @4xl:[&_thead]:-top-(--pad) ${stale ? "opacity-50 transition-opacity delay-300" : ""}`}>
+      <div hidden={rows.length === 0} aria-busy={stale} className={`@container [--edge:0px] @4xl:[&_thead]:-top-(--pad) ${stale ? "opacity-50 transition-opacity delay-300" : ""}`}>
         <Table<Row>
           label="Signals"
           rows={rows}
@@ -264,7 +275,7 @@ function Checked({ list, trades, save, signals, finds, looking, stale, errors, n
                 signal={signal}
                 trade={trade}
                 trades={trades}
-                cost={list.cost}
+                cost={costOf(list, symbol)}
                 save={save}
                 onRemove={remove}
                 onClose={() => {
@@ -423,14 +434,45 @@ function Checked({ list, trades, save, signals, finds, looking, stale, errors, n
 /** How far it has to fall for the rule to buy, where that's what it waits for. */
 const fallOf = (signal?: StockSignal) => (signal && !signal.mine ? hasToFall(signal) : undefined);
 
+const conjunction = new Intl.ListFormat("en-GB", { type: "conjunction" });
+/** "the S&P 500 and Stockholm". */
+const listed = (markets: string[]) => conjunction.format(markets.map((name) => (name === "Stockholm" ? name : name === "S&P 500" ? "the S&P 500" : "other large US stocks")));
+
+/** The markets to look through, each with how many stocks that is once it's known. */
+function LookIn({ list, markets, onChange }: PartProps & { markets: MarketLook[] }) {
+  return (
+    <div className="flex flex-col gap-1">
+      <div role="group" aria-label="Look in" className="flex flex-wrap items-center gap-1">
+        <span aria-hidden className="mr-1 text-muted">
+          Look in
+        </span>
+        {MARKETS.map(({ id, name, about }) => {
+          const on = list.markets.includes(id);
+          const members = markets.find((each) => each.id === id)?.finds?.members;
+          return (
+            <Toggle key={id} pressed={on} title={about} onClick={() => onChange({ ...list, markets: on ? list.markets.filter((each) => each !== id) : [...list.markets, id] })}>
+              {name}
+              {members !== undefined && <span className="ml-1.5 opacity-70">{members}</span>}
+            </Toggle>
+          );
+        })}
+      </div>
+      {list.markets.includes("us") && <p className="text-xs text-muted">Other large US stocks gave more buys in a test since 2001, but not more money, and their worst trades lost twice as much as the S&amp;P 500&apos;s.</p>}
+    </div>
+  );
+}
+
 /** When the closes are from, and which stocks these are. */
-function About({ finds, failed, fresh }: { finds?: Finds; failed: boolean; fresh: string }) {
-  if (!finds && !failed) return "It reads three years of prices for each stock that could fit your rule. The first time takes about ten seconds.";
+function About({ markets, looking, due, fresh }: { markets: MarketLook[]; looking: string[]; due: boolean; fresh: string }) {
+  const done = markets.flatMap(({ finds }) => finds ?? []);
+  const total = (of: (each: (typeof done)[number]) => number) => done.reduce((sum, each) => sum + of(each), 0);
+  const failed = total((each) => each.failed);
   return (
     <>
       {fresh && `${fresh}. `}
-      {finds && `It looked through the ${finds.members - finds.failed} stocks of the S&P 500: ${finds.stocks.length} make money and fit your rule.`}
-      {finds && finds.failed > 0 && <span className="text-warn"> Yahoo didn&apos;t answer for {finds.failed}.</span>}
+      {done.length > 0 && `It looked through ${formatInteger(total(({ members }) => members) - failed)} stocks: ${total(({ stocks }) => stocks.length)} make money and fit your rule.`}
+      {failed > 0 && <span className="text-warn"> Yahoo didn&apos;t answer for {failed}.</span>}
+      {looking.length > 0 && (due ? ` Still looking through ${listed(looking)}.` : " It reads three years of prices for each stock that could fit your rule, which takes some seconds the first time.")}
     </>
   );
 }

@@ -2,7 +2,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tansta
 import { useEffect, useState } from "react";
 import { fetchApi, pollEvery } from "@/lib/fetchApi";
 import type { SignalList, Signals } from "@/lib/ruleSignals";
-import type { Finds } from "@/lib/signalFinder";
+import { type Finds, type MarketId, MARKETS } from "@/lib/signalFinder";
 import { isOpen, type LoggedTrade } from "@/lib/signalTrades";
 
 const LIST = ["signals"];
@@ -80,7 +80,7 @@ export const hasStocks = (list: SignalList, trades: LoggedTrade[]) => list.symbo
 /** Where a list's rule is on each stock you follow, and on those you've logged. Closes come once a day, so it doesn't ask often. */
 export function useSignalCheck(list: SignalList | undefined, trades: LoggedTrade[] | undefined) {
   return useQuery({
-    queryKey: ["signal check", list?.symbols, list?.rule, list?.cost, trades],
+    queryKey: ["signal check", list?.symbols, list?.rule, list?.cost, list?.swedishCost, trades],
     queryFn: () => fetchApi<Signals>("/api/signals/check", send("POST", { ...list!, trades })),
     enabled: list !== undefined && trades !== undefined && hasStocks(list, trades),
     placeholderData: keepPreviousData,
@@ -89,14 +89,24 @@ export function useSignalCheck(list: SignalList | undefined, trades: LoggedTrade
   });
 }
 
-/** The S&P 500's stocks that fit a list's rule. The first look at a rule asks for many prices, and the server keeps them. */
-export function useFinds(list: SignalList | undefined) {
+/** A market's stocks that fit a list's rule. The first look at a rule asks for many prices, and the server keeps them. */
+function useFinds(list: SignalList | undefined, market: MarketId) {
   return useQuery({
-    queryKey: ["signal finds", list?.rule, list?.cost],
-    queryFn: () => fetchApi<Finds>("/api/signals/find", send("POST", { ...list!, symbols: [] })),
-    enabled: list !== undefined,
+    queryKey: ["signal finds", market, list?.rule, market === "stockholm" ? list?.swedishCost : list?.cost],
+    queryFn: () => fetchApi<Finds>("/api/signals/find", send("POST", { ...list!, symbols: [], market })),
+    enabled: list?.markets.includes(market) ?? false,
     placeholderData: keepPreviousData,
     refetchInterval: pollEvery(30 * MINUTE),
     staleTime: 10 * MINUTE,
   });
 }
+
+/** Each market a list looks through, with what was found there. One that fails leaves the others. */
+export function useMarkets(list: SignalList | undefined) {
+  const looks = { sp500: useFinds(list, "sp500"), stockholm: useFinds(list, "stockholm"), us: useFinds(list, "us") };
+  return MARKETS.filter(({ id }) => list?.markets.includes(id)).map(({ id, name }) => {
+    const { data, error, isPending, isPlaceholderData } = looks[id];
+    return { id, name, finds: data, error, isPending, isPlaceholderData };
+  });
+}
+export type MarketLook = ReturnType<typeof useMarkets>[number];

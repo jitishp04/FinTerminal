@@ -167,11 +167,38 @@ It's the Playground's mean reversion with three new settings, so one function do
 **Verification:** tests, no network. In the browser.
 **Dependencies:** Tasks 6 and 7. **Files:** `signalFinder.ts`, `signalActs.ts`, `RuleSignals.tsx`, `WorthALook.tsx`, tests. **Scope:** M.
 
+### Task 10 (#272): Stockholm and other large US stocks
+**Description:** Choose which markets it looks through. The S&P 500 and Stockholm's main market are on from the start. Other large US companies are one click away. Stockholm has its own hours, and its own cost, as a Swedish stock needs no currency exchange for a Swede.
+
+**What the test said.** The rule as it starts, on 2,272 US shares from outside the index and 394 of Stockholm's, since 2001, 10 stocks at once, at 0.50% each way in the US and 0.25% in Stockholm. Only shares that are still listed, which flatters every line. Whole accounts, a year:
+
+| Looks in | Since 2001 | Since 2013 | Worst fall |
+|---|---|---|---|
+| S&P 500 | 3.8% | 4.8% | -34% |
+| and Stockholm, over 10m kronor a day | 4.7% | 5.8% | -36% |
+| and other US over $5bn, $50m a day | 3.5% | 4.7% | -32% |
+| and other US over $2bn, $20m a day | 2.4% | 3.9% | -47% |
+| and other US over $1bn, $10m a day | 0.4% | 2.5% | -59% |
+| and Stockholm and US over $5bn | 4.1% | 5.4% | -35% |
+| Just holding the S&P 500, with dividends | 8.8% | 14.4% | -55% |
+
+- Stockholm's gain is 1.1 points a year, give or take 2.5, and it was better in 15 of 26 years, so it may be luck. It held for limits from 1 to 50 million kronor.
+- Smaller US companies made it worse, so they aren't offered. The large ones gave as many buys again but no more money, and their worst trades (1 in 20) lost 22% against the index's 11%: they start turned off, and the page says so.
+
+**Acceptance criteria:**
+- [ ] A market can be turned on and off, and one whose list fails leaves the others.
+- [ ] A Stockholm signal goes by Stockholm's close, half days and days off.
+- [ ] A company with several shares is there once, by the one that trades the most.
+- [ ] A list saved before keeps its cost, for Stockholm too.
+
+**Verification:** tests, no network, with the days off from Nasdaq's own list and the index's past closes. In the browser with live data.
+**Dependencies:** Task 9. **Files:** `listedShares.ts`, `indexMembers.ts`, `signalFinder.ts`, `market.ts`, `load.ts`, `RuleSignals.tsx`, tests. **Scope:** L.
+
 ## Left out, for later if you want it
 - **Placing the orders.** The app never trades: you do, with your broker.
 - **Amounts of money.** The log keeps days, prices and costs, and its results are percentages.
-- **The finder on Stockholm's stocks.** The rule hasn't been tried on them, and there's no free list of an index's members to start from yet.
 - **More than one list or rule at a time.**
+- **Exchange rates in your results.** Each trade is counted in the stock's own currency, beside the S&P 500 in dollars.
 - **A stop at a loss.** Not tried yet, and mean reversion buys what is falling, so it needs its own test.
 - **Signals in the daily brief or for Claude** through MCP.
 

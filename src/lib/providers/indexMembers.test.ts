@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { clearCache } from "../cache";
-import { nasdaq100Members, sp500Members, sp500Sectors } from "./indexMembers";
+import { largeUsShares, nasdaq100Members, sp500Members, sp500Sectors, stockholmShares } from "./indexMembers";
 
 const answer = (status: number, body: unknown) => ({ ok: status === 200, status, json: async () => body });
 // Wikipedia's API wraps the page's wikitext.
@@ -83,5 +83,24 @@ describe("nasdaq100Members", () => {
     fetched.mockRejectedValue(new TypeError("fetch failed"));
 
     await expect(nasdaq100Members()).rejects.toMatchObject({ status: 502, message: "Nasdaq's Nasdaq-100 list isn't responding. Retrying…" });
+  });
+});
+
+describe("whole markets", () => {
+  const list = (count: number, more = {}) => Array.from({ length: count }, (_, i) => ({ symbol: `N${i}`, name: "Common Stock", marketCap: "6000000000.00", ...more }));
+
+  it("reads each from Nasdaq's lists, once a day", async () => {
+    fetched.mockImplementation(async (url: string) => answer(200, { data: url.includes("nordic") ? { instrumentListing: { rows: list(300) } } : { rows: list(700) } }));
+    expect(await stockholmShares()).toHaveLength(300);
+    expect((await largeUsShares()).slice(0, 2)).toEqual(["N0", "N1"]);
+    await stockholmShares();
+    expect(fetched).toHaveBeenCalledTimes(2);
+  });
+
+  it("names the list that fails, or has changed shape", async () => {
+    fetched.mockResolvedValueOnce(answer(503, {}));
+    await expect(stockholmShares()).rejects.toThrow("Nasdaq's Stockholm list isn't responding");
+    fetched.mockResolvedValueOnce(answer(200, { data: { rows: list(700, { marketCap: "9" }) } }));
+    await expect(largeUsShares()).rejects.toThrow("Nasdaq's list of US stocks has 0 members");
   });
 });

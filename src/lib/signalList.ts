@@ -8,6 +8,7 @@ import { dataDir, writeData } from "./dataDir";
 import { readSettings } from "./playground";
 import { readCost } from "./playgroundSetup";
 import { EMPTY_LIST, RULE, RULE_START, type SignalList } from "./ruleSignals";
+import { MARKETS } from "./signalFinder";
 import { isOpen, type LoggedTrade, MOST_COST } from "./signalTrades";
 import { MAX_QUOTE_SYMBOLS } from "./types";
 import { checkSymbols } from "./watchlistFile";
@@ -18,9 +19,17 @@ const TRADES = "signal-trades.json";
 /** A list and a rule to save or check, or a 400 saying what's wrong with them. A setting it can't have goes back to its start. */
 export function checkSignalList(value: unknown): SignalList {
   if (typeof value !== "object" || value === null) throw new ApiError(400, 'Send the list as { "symbols": ["KO", "PEP"], "rule": { "days": 50 }, "cost": 0.001 }.');
-  const { symbols, rule, cost, places } = value as Record<string, unknown>;
+  const { symbols, markets, rule, cost, swedishCost, places } = value as Record<string, unknown>;
   const fits = Number.isInteger(places) && (places as number) >= 1 && (places as number) <= MAX_QUOTE_SYMBOLS;
-  return { symbols: checkSymbols(symbols), rule: readSettings(RULE, rule, RULE_START), cost: readCost(cost), places: fits ? (places as number) : EMPTY_LIST.places };
+  return {
+    symbols: checkSymbols(symbols),
+    markets: Array.isArray(markets) ? MARKETS.flatMap(({ id }) => (markets.includes(id) ? [id] : [])) : EMPTY_LIST.markets,
+    rule: readSettings(RULE, rule, RULE_START),
+    cost: readCost(cost),
+    // A list saved before Stockholm had its own.
+    swedishCost: readCost(swedishCost ?? cost),
+    places: fits ? (places as number) : EMPTY_LIST.places,
+  };
 }
 
 const isDay = (value: unknown): value is string => typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value);

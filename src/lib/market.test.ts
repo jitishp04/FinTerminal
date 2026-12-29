@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isUsMarketOpen, nextUsMarketChange } from "./market";
+import { closeAfter, isMarketOpen, isUsMarketOpen, NEW_YORK, nextUsMarketChange, STOCKHOLM } from "./market";
 
 const at = (iso: string) => isUsMarketOpen(new Date(iso));
 
@@ -56,5 +56,48 @@ describe("nextUsMarketChange", () => {
     expect(next("2026-10-26T13:29:59Z")).toBe("2026-10-26T13:30"); // Mon 09:29
     expect(next("2026-10-30T20:00:00Z")).toBe("2026-11-02T14:30"); // Fri close, and the clocks change that weekend
     expect(next("2026-12-24T18:00:00Z")).toBe("2026-12-28T14:30"); // over Christmas
+  });
+});
+
+describe("Stockholm", () => {
+  const open = (iso: string) => isMarketOpen(STOCKHOLM, new Date(iso));
+
+  it("is open 9:00–17:30 on weekdays, by its own clock", () => {
+    expect(["06:59", "07:00", "15:29", "15:30"].map((time) => open(`2026-10-22T${time}:00Z`))).toEqual([false, true, true, false]);
+    expect(["07:59", "08:00", "16:29", "16:30"].map((time) => open(`2026-10-29T${time}:00Z`))).toEqual([false, true, true, false]);
+  });
+
+  // The weekdays from 2023 to 2026 on which its index has no close, and Nasdaq's own list for 2027.
+  it.each([
+    [2023, ["01-06", "04-07", "04-10", "05-01", "05-18", "06-06", "06-23", "12-25", "12-26"]],
+    [2024, ["01-01", "03-29", "04-01", "05-01", "05-09", "06-06", "06-21", "12-24", "12-25", "12-26", "12-31"]],
+    [2025, ["01-01", "01-06", "04-18", "04-21", "05-01", "05-29", "06-06", "06-20", "12-24", "12-25", "12-26", "12-31"]],
+    [2026, ["01-01", "01-06", "04-03", "04-06", "05-01", "05-14", "06-19", "12-24", "12-25", "12-31"]],
+    [2027, ["01-01", "01-06", "03-26", "03-29", "05-06", "06-25", "12-24", "12-31"]],
+  ])("is closed on %i's holidays, and open on every other weekday", (year, holidays) => {
+    const closed = [];
+    for (let day = new Date(`${year}-01-01T10:00:00Z`); day.getUTCFullYear() === year; day = new Date(day.getTime() + 86_400_000)) {
+      if (day.getUTCDay() % 6 !== 0 && !isMarketOpen(STOCKHOLM, day)) closed.push(day.toISOString().slice(5, 10));
+    }
+    expect(closed).toEqual(holidays);
+  });
+
+  it("closes at 13:00 on 2027's half days, and no others", () => {
+    const early = [];
+    for (let day = new Date("2027-01-01T14:00:00Z"); day.getUTCFullYear() === 2027; day = new Date(day.getTime() + 86_400_000)) {
+      if (!isMarketOpen(STOCKHOLM, day) && isMarketOpen(STOCKHOLM, new Date(day.getTime() - 4 * 3_600_000))) early.push(day.toISOString().slice(5, 10));
+    }
+    expect(early).toEqual(["01-05", "03-25", "04-30", "05-05", "11-05"]);
+    expect([open("2027-01-05T11:59:00Z"), open("2027-01-05T12:00:00Z")]).toEqual([true, false]);
+  });
+});
+
+describe("closeAfter", () => {
+  it("is the next trading day's close, over a weekend, a holiday and an early one", () => {
+    const at = (day: string, market = NEW_YORK) => closeAfter(market, day).toISOString().slice(0, 16);
+    expect([at("2026-12-22"), at("2026-12-23"), at("2026-12-24"), at("2026-12-28")]).toEqual(["2026-12-23T21:00", "2026-12-24T18:00", "2026-12-28T21:00", "2026-12-29T21:00"]);
+    expect(at("2026-07-16")).toBe("2026-07-17T20:00");
+    expect(nextUsMarketChange(new Date("2026-12-28T15:00:00Z"))).toEqual(closeAfter(NEW_YORK, "2026-12-24"));
+    expect([at("2026-12-23", STOCKHOLM), at("2026-12-30", STOCKHOLM), at("2026-07-16", STOCKHOLM)]).toEqual(["2026-12-28T16:30", "2027-01-04T16:30", "2026-07-17T15:30"]);
   });
 });

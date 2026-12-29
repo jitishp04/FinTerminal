@@ -7,12 +7,12 @@ import { type PastTrade, pastTrades, recordOf } from "./pastTrades";
 import { MARKETS, type Performance, performanceOf, type SavedDay } from "./performance";
 import { rateSymbol, unitOf } from "./portfolio";
 import * as fred from "./providers/fred";
-import { nasdaq100Members, sp500Members, sp500Sectors } from "./providers/indexMembers";
+import { largeUsShares, nasdaq100Members, sp500Members, sp500Sectors, stockholmShares } from "./providers/indexMembers";
 import { quotes } from "./providers/quotes";
 import * as yahoo from "./providers/yahoo";
 import { closesAt, steady, weekEnds } from "./risk";
 import { readSignal, type SignalList, type Signals, type StockSignal } from "./ruleSignals";
-import { type Finds, fits, makesMoney, mightFit, yours } from "./signalFinder";
+import { companyOf, costOf, type Finds, fits, makesMoney, type MarketId, MARKETS as LOOK_IN, mightFit, tradesEnough, yours } from "./signalFinder";
 import { closesOn, isOpen, type LoggedTrade, readMine } from "./signalTrades";
 import { benchmarkFor } from "./thesis";
 import type { History, IndexFailure, IndexMap, IndexValuation, Makeup, PriceWeeks, Thesis, Valuation } from "./types";
@@ -74,10 +74,10 @@ export async function loadTrends(symbols: string[], now = new Date()): Promise<T
 }
 
 /** Where the rule is on each of your stocks after its last close, those you follow and those you've logged and still own, by name where Yahoo gives one. */
-export async function loadSignals({ symbols: listed, ...rule }: SignalList, trades: LoggedTrade[] = [], now = new Date()): Promise<Signals> {
+export async function loadSignals(list: SignalList, trades: LoggedTrade[] = [], now = new Date()): Promise<Signals> {
   const open = new Map(trades.filter(isOpen).map((trade) => [trade.symbol, trade]));
   // What you own is always checked, followed or not.
-  const symbols = yours({ symbols: listed }, trades);
+  const symbols = yours(list, trades);
   if (symbols.length === 0) return { stocks: [], short: [], unknown: [], failed: [] };
   const short: string[] = [];
   const unknown: string[] = [];
@@ -86,6 +86,7 @@ export async function loadSignals({ symbols: listed, ...rule }: SignalList, trad
   // Without the names, the symbols do.
   const named = quotes(symbols).catch(() => []);
   const read = await atMost(AT_ONCE, symbols, async (symbol) => {
+    const rule = { rule: list.rule, cost: costOf(list, symbol) };
     try {
       const { days: raw, splits } = await yahoo.history(symbol);
       const { days } = steady(raw);
@@ -116,16 +117,29 @@ export async function loadIndexCloses(trades: LoggedTrade[]): Promise<Record<str
   return dates.length === 0 ? {} : closesOn(dates, (await yahoo.history(SP500)).days);
 }
 
-/** The S&P 500's stocks that make money and fit the rule by their last close. One quote for all says which of them can, and only their prices are asked for. */
-export async function loadFinds(rule: Pick<SignalList, "rule" | "cost">, now = new Date()): Promise<Finds> {
-  const members = await sp500Members();
-  const trends = await yahoo.memberTrends(members);
-  const possible = trends.filter((member) => makesMoney(member) && mightFit(member, rule.rule));
-  let failed = members.length - trends.length;
+/** The symbols it looks through on a market. */
+async function symbolsOn(market: MarketId): Promise<string[]> {
+  if (market === "stockholm") return stockholmShares();
+  const index = await sp500Members();
+  if (market === "sp500") return index;
+  const inIndex = new Set(index.map(companyOf));
+  return (await largeUsShares()).filter((symbol) => !inIndex.has(companyOf(symbol)));
+}
+
+/** A market's stocks that trade enough, make money and fit the rule by their last close. One quote for all says which of them can, and only their prices are asked for. */
+export async function loadFinds(list: SignalList, market: MarketId, now = new Date()): Promise<Finds> {
+  const { least } = LOOK_IN.find(({ id }) => id === market)!;
+  const symbols = await symbolsOn(market);
+  const trends = await yahoo.memberTrends(symbols);
+  // The index's all count. Elsewhere, one that Yahoo has no quote for isn't known to trade enough.
+  const traded = least > 0 ? tradesEnough(trends, least) : trends;
+  const members = least > 0 ? traded.length : symbols.length;
+  const possible = traded.filter((member) => makesMoney(member) && mightFit(member, list.rule));
+  let failed = members - traded.length;
   const read = await atMost(AT_ONCE, possible, async ({ symbol, name }): Promise<StockSignal[]> => {
     try {
       const { days } = steady((await yahoo.recentHistory(symbol)).days);
-      const signal = readSignal(symbol, days, rule, localDate(now));
+      const signal = readSignal(symbol, days, { rule: list.rule, cost: costOf(list, symbol) }, localDate(now));
       return signal && fits(signal) ? [{ ...signal, name }] : [];
     } catch (error) {
       console.error(error);
@@ -133,7 +147,7 @@ export async function loadFinds(rule: Pick<SignalList, "rule" | "cost">, now = n
       return [];
     }
   });
-  return { members: members.length, stocks: read.flat(), failed };
+  return { members, stocks: read.flat(), failed };
 }
 
 const SP500 = "^GSPC";

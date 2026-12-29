@@ -11,7 +11,7 @@ import { Part } from "./Part";
 import { useMakeups } from "./PortfolioExposure";
 import { useGrades, useTrends } from "./usePortfolio";
 import { useReports } from "./useReports";
-import { hasStocks, useFinds, useSignalCheck, useSignalList, useSignalTrades } from "./useSignalList";
+import { hasStocks, useMarkets, useSignalCheck, useSignalList, useSignalTrades } from "./useSignalList";
 
 /** How many are listed until you ask for the rest. */
 const MOST = 6;
@@ -41,7 +41,7 @@ export function WorthALook({ portfolio, valued, loading, className, onOpen }: Wo
   const followed = useSignalList();
   const logged = useSignalTrades();
   const signals = useSignalCheck(followed.list, logged.trades);
-  const finds = useFinds(followed.list);
+  const markets = useMarkets(followed.list);
 
   const looks = worthALook(
     {
@@ -51,7 +51,7 @@ export function WorthALook({ portfolio, valued, loading, className, onOpen }: Wo
       trends: trends.data?.changes ?? [],
       grades: grades.data?.grades ?? [],
       reports: reports.data ?? [],
-      signals: followed.list && logged.trades ? together(followed.list, logged.trades, signals.data?.stocks, finds.data?.stocks) : [],
+      signals: followed.list && logged.trades ? together(followed.list, logged.trades, signals.data?.stocks, markets.flatMap(({ finds }) => finds?.stocks ?? [])) : [],
     },
     new Date(),
   );
@@ -62,7 +62,7 @@ export function WorthALook({ portfolio, valued, loading, className, onOpen }: Wo
       error: followed.error ?? logged.error ?? signals.error,
       waiting: followed.list && logged.trades ? hasStocks(followed.list, logged.trades) && signals.isPending : !followed.error && !logged.error,
     },
-    { what: "The S&P 500's signals", error: finds.error, waiting: followed.list !== undefined && finds.isPending },
+    ...markets.map(({ name, error, isPending }) => ({ what: `The signals in ${name}`, error, waiting: isPending })),
     // A query with nothing to ask for stays pending.
     ...[
       { what: "The trends", ...trends },

@@ -5,9 +5,22 @@ import type { SignalList, StockSignal } from "./ruleSignals";
 import { isOpen, type LoggedTrade } from "./signalTrades";
 import type { MemberTrend } from "./types";
 
-/** What /api/signals/find answers. */
+/** Where it can look: which stocks, and what has to be traded in one on a usual day, in the market's currency. */
+export const MARKETS = [
+  { id: "sp500", name: "S&P 500", about: "The index's large US companies", least: 0 },
+  { id: "stockholm", name: "Stockholm", about: "The main market's companies, where over 10 million kronor is traded in the stock a day", least: 10e6 },
+  { id: "us", name: "Other large US", about: "Companies outside the S&P 500 worth over 5 billion dollars, where over 50 million is traded in the stock a day", least: 50e6 },
+] as const;
+export type MarketId = (typeof MARKETS)[number]["id"];
+
+export const isInStockholm = (symbol: string) => symbol.endsWith(".ST");
+
+/** What a buy or a sale of a stock costs, as a fraction. */
+export const costOf = ({ cost, swedishCost }: Pick<SignalList, "cost" | "swedishCost">, symbol: string) => (isInStockholm(symbol) ? swedishCost : cost);
+
+/** What /api/signals/find answers for one market. */
 export interface Finds {
-  /** How many the index has. */
+  /** How many stocks it looked at: the whole index, or those that trade enough. */
   members: number;
   /** Those that make money and fit the rule by their last close. */
   stocks: StockSignal[];
@@ -15,8 +28,21 @@ export interface Finds {
   failed: number;
 }
 
-/** It made money in the last year, and is expected to in the next. */
-export const makesMoney = ({ trailingEps = 0, nextYearEps = 0 }: MemberTrend) => trailingEps > 0 && nextYearEps > 0;
+/** The company a symbol is of, whichever of its shares: HEI for HEI-A, and ATCO for ATCO-A.ST. */
+export const companyOf = (symbol: string) => symbol.split(/[-.]/)[0];
+
+/** Those that trade for so much a day, and of a company with several shares the one that trades the most. */
+export function tradesEnough(stocks: MemberTrend[], least: number): MemberTrend[] {
+  const most = new Map<string, MemberTrend>();
+  for (const stock of stocks) {
+    const known = most.get(companyOf(stock.symbol));
+    if ((stock.traded ?? 0) >= least && (stock.traded ?? 0) > (known?.traded ?? 0)) most.set(companyOf(stock.symbol), stock);
+  }
+  return [...most.values()];
+}
+
+/** It made money in the last year, and isn't expected to lose any in the next. No one estimates that for many of Stockholm's. */
+export const makesMoney = ({ trailingEps = 0, nextYearEps }: MemberTrend) => trailingEps > 0 && (nextYearEps === undefined || nextYearEps > 0);
 
 /** Yahoo leaves the dividends out of both, and has today's price in them. On 28 December 2026, 10 points and 5% would have lost no stock. */
 const YEAR_MARGIN = 15;

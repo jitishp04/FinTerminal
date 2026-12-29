@@ -4,6 +4,7 @@ import { ALGORITHMS, LONG, YEAR } from "./algorithms";
 import { formatDay, formatPrice } from "./format";
 import { COST, type Settings, tradesOf, WARM_UP } from "./playground";
 import type { TradeRecord } from "./pastTrades";
+import type { MarketId } from "./signalFinder";
 import { shortName } from "./shortName";
 import type { DailyClose } from "./types";
 
@@ -14,8 +15,11 @@ export const RULE = ALGORITHMS.find(({ id }) => id === "reversion")!;
 export interface SignalList {
   symbols: string[];
   rule: Settings;
-  /** What each buy and each sale costs, as a fraction. */
+  /** The markets it looks through. */
+  markets: MarketId[];
+  /** What each buy and each sale costs, as a fraction, and what it does in Stockholm. */
   cost: number;
+  swedishCost: number;
   /** How many stocks the money is split over, in equal parts. */
   places: number;
 }
@@ -24,7 +28,7 @@ export interface SignalList {
 export const RULE_START: Settings = { days: 50, swings: 2, above: 1, year: 30, limit: 0 };
 /** As the whole account was tried with. See the same plan. */
 const PLACES = 10;
-export const EMPTY_LIST: SignalList = { symbols: [], rule: RULE_START, cost: COST, places: PLACES };
+export const EMPTY_LIST: SignalList = { symbols: [], markets: ["sp500", "stockholm"], rule: RULE_START, cost: COST, swedishCost: COST, places: PLACES };
 
 /**
  * Where the rule is on a stock after its last close, those worth reading first:
@@ -112,7 +116,7 @@ function buyLevel(closes: Float64Array, { days, swings }: Settings): number {
 }
 
 /** Where the rule is on one stock. `today` is the date now, as "2026-12-28". Undefined with too few prices. */
-export function readSignal(symbol: string, days: DailyClose[], { rule, cost }: Pick<SignalList, "rule" | "cost">, today: string): StockSignal | undefined {
+export function readSignal(symbol: string, days: DailyClose[], { rule, cost }: { rule: Settings; cost: number }, today: string): StockSignal | undefined {
   // It can trade from the day after the warm-up.
   if (days.length <= WARM_UP + 1) return undefined;
   const closes = Float64Array.from(days, ({ adjClose }) => adjClose);

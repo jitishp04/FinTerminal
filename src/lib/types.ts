@@ -298,7 +298,7 @@ export interface IndexMap {
   stocks: (MemberQuote & { sector?: string })[];
 }
 
-/** How an index member has done, and what it earns a share. A figure is missing where Yahoo has none. */
+/** How a stock has done, what it earns a share, and how much it trades. A figure is missing where Yahoo has none. */
 export interface MemberTrend {
   symbol: string;
   name: string;
@@ -310,6 +310,8 @@ export interface MemberTrend {
   trailingEps?: number;
   /** The consensus estimate for the next fiscal year. */
   nextYearEps?: number;
+  /** What's traded in it on a usual day of the last three months, in its own currency. */
+  traded?: number;
 }
 
 /** What an index member adds to the index's P/E. An EPS is missing where Yahoo has none. */

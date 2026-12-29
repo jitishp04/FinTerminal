@@ -80,7 +80,7 @@ describe("readSignal", () => {
   });
 
   it("has no distance where the price stands still", () => {
-    expect(read(Array<number>(300).fill(10), RULE_START)).toEqual({ symbol: "KO", date: dayOf(299), close: 10, stands: "under" });
+    expect(read(Array<number>(300).fill(10), RULE_START)).toEqual({ symbol: "KO", up: 0, date: dayOf(299), close: 10, stands: "under" });
   });
 });
 

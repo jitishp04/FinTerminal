@@ -74,10 +74,10 @@ export function useNow(): Date {
   return now;
 }
 
-/** Whether there's anything to check: a stock on the list, or one you've logged and still own. */
+/** Whether there's anything of yours to check: a stock you follow, or one you've logged and still own. */
 export const hasStocks = (list: SignalList, trades: LoggedTrade[]) => list.symbols.length > 0 || trades.some(isOpen);
 
-/** Where a list's rule is on each of its stocks, and on those you've logged. Closes come once a day, so it doesn't ask often. */
+/** Where a list's rule is on each stock you follow, and on those you've logged. Closes come once a day, so it doesn't ask often. */
 export function useSignalCheck(list: SignalList | undefined, trades: LoggedTrade[] | undefined) {
   return useQuery({
     queryKey: ["signal check", list?.symbols, list?.rule, list?.cost, trades],
@@ -89,11 +89,12 @@ export function useSignalCheck(list: SignalList | undefined, trades: LoggedTrade
   });
 }
 
-/** The S&P 500's stocks that fit a rule. The first look at a rule asks for many prices, and the server keeps them. */
-export function useFinds({ rule, cost }: SignalList) {
+/** The S&P 500's stocks that fit a list's rule. The first look at a rule asks for many prices, and the server keeps them. */
+export function useFinds(list: SignalList | undefined) {
   return useQuery({
-    queryKey: ["signal finds", rule, cost],
-    queryFn: () => fetchApi<Finds>("/api/signals/find", send("POST", { symbols: [], rule, cost })),
+    queryKey: ["signal finds", list?.rule, list?.cost],
+    queryFn: () => fetchApi<Finds>("/api/signals/find", send("POST", { ...list!, symbols: [] })),
+    enabled: list !== undefined,
     placeholderData: keepPreviousData,
     refetchInterval: pollEvery(30 * MINUTE),
     staleTime: 10 * MINUTE,

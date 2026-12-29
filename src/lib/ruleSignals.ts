@@ -1,4 +1,4 @@
-// The Signals tab: your mean reversion rule on a list of stocks, and what it has done on each by the last close. It says
+// The Signals tab: your mean reversion rule, and what it has done on each stock by the last close. It says
 // what the rule does, never what you should. Pure.
 import { ALGORITHMS, LONG, YEAR } from "./algorithms";
 import { formatDay, formatPrice } from "./format";
@@ -10,7 +10,7 @@ import type { DailyClose } from "./types";
 /** The Playground's own mean reversion, so a rule can be tested there. */
 export const RULE = ALGORITHMS.find(({ id }) => id === "reversion")!;
 
-/** The stocks you've put on the list, and the rule they're checked by. */
+/** The stocks you follow besides those it finds, and the rule they're all checked by. */
 export interface SignalList {
   symbols: string[];
   rule: Settings;
@@ -48,6 +48,8 @@ export interface StockSignal {
   close: number;
   /** That close's distance from the average, in usual swings: -2.1. None where the price stood still. */
   swings?: number;
+  /** How far it's up in a year as the rule sees it, dividends counted, as a fraction. */
+  up?: number;
   stands: (typeof STANDS)[number];
   /** While it owns the stock: the day it bought, and the gain so far, with what buying cost taken off. */
   trade?: { bought: string; gain: number };
@@ -131,7 +133,7 @@ export function readSignal(symbol: string, days: DailyClose[], { rule, cost }: P
     longer[last + 1] = next;
     return RULE.wants(longer, rule)[last + 1] === 1;
   };
-  const stock = { symbol, date, close, ...(swings !== undefined && { swings }) };
+  const stock = { symbol, date, close, ...(swings !== undefined && { swings }), up: closes[last] / closes[last - YEAR] - 1 };
   if (Date.parse(today) - Date.parse(date) > OLD_DAYS * DAY) return { ...stock, stands: "old" };
 
   if (owned) {

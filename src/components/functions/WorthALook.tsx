@@ -2,6 +2,7 @@ import { useState } from "react";
 import type { Command } from "@/lib/commands";
 import { exposure } from "@/lib/exposure";
 import type { Portfolio, ValuedPortfolio } from "@/lib/portfolio";
+import { together } from "@/lib/signalFinder";
 import { driftOf } from "@/lib/targets";
 import { notChecked, REPORT_DAYS, shortList, worthALook } from "@/lib/worthALook";
 import { CommandLink } from "../PageLink";
@@ -10,7 +11,7 @@ import { Part } from "./Part";
 import { useMakeups } from "./PortfolioExposure";
 import { useGrades, useTrends } from "./usePortfolio";
 import { useReports } from "./useReports";
-import { hasStocks, useSignalCheck, useSignalList, useSignalTrades } from "./useSignalList";
+import { hasStocks, useFinds, useSignalCheck, useSignalList, useSignalTrades } from "./useSignalList";
 
 /** How many are listed until you ask for the rest. */
 const MOST = 6;
@@ -25,7 +26,7 @@ interface WorthALookProps {
   onOpen: (command: Command) => void;
 }
 
-/** What has happened to your holdings, and to the stocks your rule follows, each line opening the tab that shows it. The lines come as each check finishes. */
+/** What has happened to your holdings, and what your rule says to buy or sell, each line opening the tab that shows it. The lines come as each check finishes. */
 export function WorthALook({ portfolio, valued, loading, className, onOpen }: WorthALookProps) {
   const [all, setAll] = useState(false);
   const symbols = valued.holdings.map(({ symbol }) => symbol);
@@ -40,6 +41,7 @@ export function WorthALook({ portfolio, valued, loading, className, onOpen }: Wo
   const followed = useSignalList();
   const logged = useSignalTrades();
   const signals = useSignalCheck(followed.list, logged.trades);
+  const finds = useFinds(followed.list);
 
   const looks = worthALook(
     {
@@ -49,7 +51,7 @@ export function WorthALook({ portfolio, valued, loading, className, onOpen }: Wo
       trends: trends.data?.changes ?? [],
       grades: grades.data?.grades ?? [],
       reports: reports.data ?? [],
-      signals: signals.data?.stocks ?? [],
+      signals: followed.list && logged.trades ? together(followed.list, logged.trades, signals.data?.stocks, finds.data?.stocks) : [],
     },
     new Date(),
   );
@@ -60,6 +62,7 @@ export function WorthALook({ portfolio, valued, loading, className, onOpen }: Wo
       error: followed.error ?? logged.error ?? signals.error,
       waiting: followed.list && logged.trades ? hasStocks(followed.list, logged.trades) && signals.isPending : !followed.error && !logged.error,
     },
+    { what: "The S&P 500's signals", error: finds.error, waiting: followed.list !== undefined && finds.isPending },
     // A query with nothing to ask for stays pending.
     ...[
       { what: "The trends", ...trends },

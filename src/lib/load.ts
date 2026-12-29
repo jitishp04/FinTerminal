@@ -1,5 +1,4 @@
 // What several routes answer with, worked out here so FinTerminal's MCP tools answer from the same place.
-import { YEAR } from "./algorithms";
 import { ApiError } from "./api";
 import { AT_ONCE, atMost } from "./atMost";
 import { localDate, weekdayBefore } from "./changes";
@@ -12,8 +11,8 @@ import { nasdaq100Members, sp500Members, sp500Sectors } from "./providers/indexM
 import { quotes } from "./providers/quotes";
 import * as yahoo from "./providers/yahoo";
 import { closesAt, steady, weekEnds } from "./risk";
-import { readSignal, type SignalList, type Signals } from "./ruleSignals";
-import { type Find, type Finds, fits, makesMoney, mightFit, nearestFirst } from "./signalFinder";
+import { readSignal, type SignalList, type Signals, type StockSignal } from "./ruleSignals";
+import { type Finds, fits, makesMoney, mightFit, yours } from "./signalFinder";
 import { closesOn, isOpen, type LoggedTrade, readMine } from "./signalTrades";
 import { benchmarkFor } from "./thesis";
 import type { History, IndexFailure, IndexMap, IndexValuation, Makeup, PriceWeeks, Thesis, Valuation } from "./types";
@@ -74,11 +73,11 @@ export async function loadTrends(symbols: string[], now = new Date()): Promise<T
   return { trends, changes: changes.flat(), failed, short };
 }
 
-/** Where the rule is on each stock after its last close, those on the list and those you've logged and still own, by name where Yahoo gives one. */
+/** Where the rule is on each of your stocks after its last close, those you follow and those you've logged and still own, by name where Yahoo gives one. */
 export async function loadSignals({ symbols: listed, ...rule }: SignalList, trades: LoggedTrade[] = [], now = new Date()): Promise<Signals> {
   const open = new Map(trades.filter(isOpen).map((trade) => [trade.symbol, trade]));
-  // What you own is always checked, on the list or not.
-  const symbols = [...new Set([...open.keys(), ...listed])];
+  // What you own is always checked, followed or not.
+  const symbols = yours({ symbols: listed }, trades);
   if (symbols.length === 0) return { stocks: [], short: [], unknown: [], failed: [] };
   const short: string[] = [];
   const unknown: string[] = [];
@@ -123,18 +122,18 @@ export async function loadFinds(rule: Pick<SignalList, "rule" | "cost">, now = n
   const trends = await yahoo.memberTrends(members);
   const possible = trends.filter((member) => makesMoney(member) && mightFit(member, rule.rule));
   let failed = members.length - trends.length;
-  const read = await atMost(AT_ONCE, possible, async ({ symbol, name }): Promise<Find[]> => {
+  const read = await atMost(AT_ONCE, possible, async ({ symbol, name }): Promise<StockSignal[]> => {
     try {
       const { days } = steady((await yahoo.recentHistory(symbol)).days);
       const signal = readSignal(symbol, days, rule, localDate(now));
-      return signal && fits(signal) ? [{ ...signal, name, up: days[days.length - 1].adjClose / days[days.length - 1 - YEAR].adjClose - 1 }] : [];
+      return signal && fits(signal) ? [{ ...signal, name }] : [];
     } catch (error) {
       console.error(error);
       failed += 1;
       return [];
     }
   });
-  return { members: members.length, stocks: nearestFirst(read.flat()), failed };
+  return { members: members.length, stocks: read.flat(), failed };
 }
 
 const SP500 = "^GSPC";

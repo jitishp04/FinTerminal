@@ -4,6 +4,7 @@ import { formatDay, formatDayOfYear } from "./format";
 import { covers } from "./live";
 import { isUsMarketOpen, nextUsMarketChange, usCloseAfter } from "./market";
 import { called, closesSay, nextSays, STANDS, type StockSignal, waitSays } from "./ruleSignals";
+import { hasToFall } from "./signalFinder";
 
 /** In the order worth reading. */
 export const ACTS = ["Buy", "Sell", "Hold", "Wait"] as const;
@@ -20,10 +21,10 @@ export function actOf(signal: StockSignal, now: Date): Act {
 
 export const isDue = (signal: StockSignal, now: Date) => ["Buy", "Sell"].includes(actOf(signal, now));
 
-/** What to act on first, then what you own, then the rest in the rule's order, the nearest to a buy first. */
+/** What to act on first, then what you own, then the rest, the nearest to a buy first. */
 export const byAct = (stocks: StockSignal[], now: Date) =>
   stocks.toSorted(
-    (a, b) => ACTS.indexOf(actOf(a, now)) - ACTS.indexOf(actOf(b, now)) || STANDS.indexOf(a.stands) - STANDS.indexOf(b.stands) || (a.swings ?? 0) - (b.swings ?? 0),
+    (a, b) => ACTS.indexOf(actOf(a, now)) - ACTS.indexOf(actOf(b, now)) || (hasToFall(b) ?? -1) - (hasToFall(a) ?? -1) || STANDS.indexOf(a.stands) - STANDS.indexOf(b.stands) || (a.swings ?? 0) - (b.swings ?? 0),
   );
 
 /** "15 Dec", or "15 Dec 2025" in another year. */
@@ -52,8 +53,10 @@ export function whenSays(signal: StockSignal, now: Date): string {
 const list = new Intl.ListFormat("en-GB", { type: "conjunction" });
 /** More names than this in the heading are a count. */
 const NAMED = 3;
+/** Near enough to a buy to count there. */
+const NEAR = 0.05;
 
-/** The page's heading: "2 signals: buy Coca-Cola, sell McDonald's." */
+/** The page's heading: "2 signals: buy Coca-Cola, sell McDonald's.", or how many are near one. */
 export function headline(stocks: StockSignal[], now: Date): string {
   const due = stocks.filter((each) => isDue(each, now));
   const named = (act: Act) => {
@@ -61,8 +64,8 @@ export function headline(stocks: StockSignal[], now: Date): string {
     return those.length > 0 ? [`${act.toLowerCase()} ${due.length > NAMED ? those.length : list.format(those.map(called))}`] : [];
   };
   if (due.length > 0) return `${due.length} ${due.length === 1 ? "signal" : "signals"}: ${[...named("Buy"), ...named("Sell")].join(", ")}.`;
-  const owned = stocks.filter(({ mine }) => mine).length;
-  return owned > 0 ? `No signals. You own ${owned} of ${stocks.length}.` : `No signals on ${stocks.length === 1 ? "this stock" : `these ${stocks.length} stocks`}.`;
+  const near = stocks.filter((each) => actOf(each, now) === "Wait" && (hasToFall(each) ?? -1) > -NEAR - 1e-9).length;
+  return `No signals. ${near === 0 ? "No stock" : near} ${near < 2 ? "is" : "are"} within a ${100 * NEAR}% fall of a buy.`;
 }
 
 /** When the closes are from, and that a newer one isn't in yet. A day's close comes in once that day is over in New York. */

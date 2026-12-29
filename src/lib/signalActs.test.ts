@@ -63,9 +63,14 @@ describe("the page's heading", () => {
     expect(headline([buy, stock("MCD", "waits", SOLD), stock("JNJ", "waits")], MONDAY)).toBe("2 signals: buy Coca-Cola, sell MCD.");
     expect(headline([buy, stock("PEP", "buys")], MONDAY)).toBe("2 signals: buy Coca-Cola and PEP.");
     expect(headline([..."ABCD"].map((symbol, i) => stock(symbol, "buys", i ? {} : SOLD)), MONDAY)).toBe("4 signals: buy 3, sell 1.");
-    expect(headline([buy], AFTER)).toBe("No signals on this stock.");
-    expect(headline([stock("KO", "owns"), stock("PEP", "waits")], MONDAY)).toBe("No signals on these 2 stocks.");
-    expect(headline([stock("KO", "owns", mine()), stock("PEP", "waits")], MONDAY)).toBe("No signals. You own 1 of 2.");
+    expect(headline([buy], AFTER)).toBe("No signals. No stock is within a 5% fall of a buy.");
+  });
+
+  it("without any, counts those near a buy, but not what you own", () => {
+    const near = (symbol: string, buysUnder: number, more = {}) => stock(symbol, "waits", { buysUnder, ...more });
+    expect(headline([near("A", 98), near("B", 95), near("C", 94), stock("D", "near")], MONDAY)).toBe("No signals. 2 are within a 5% fall of a buy.");
+    expect(headline([near("A", 101), near("B", 50)], MONDAY)).toBe("No signals. 1 is within a 5% fall of a buy.");
+    expect(headline([near("A", 98, mine()), stock("KO", "owns")], MONDAY)).toBe("No signals. No stock is within a 5% fall of a buy.");
   });
 
   it("dates the closes, and says when a newer one is still to come in", () => {
@@ -77,6 +82,8 @@ describe("the page's heading", () => {
   it("has what to act on first, then what you own, then the nearest to a buy", () => {
     const stocks = [stock("A", "under"), stock("B", "waits", { swings: 0.5 }), stock("C", "waits", { swings: -1.5 }), stock("D", "under", mine()), stock("E", "waits", SOLD), stock("F", "buys")];
     expect(byAct(stocks, MONDAY).map(({ symbol }) => symbol).join("")).toBe("FEDCBA");
+    const falls = [stock("A", "fades"), stock("B", "waits", { buysUnder: 80 }), stock("C", "owns"), stock("D", "waits", { buysUnder: 97 }), stock("E", "near"), stock("F", "buys")];
+    expect(byAct(falls, MONDAY).map(({ symbol }) => symbol).join("")).toBe("FDBCEA");
     expect(stocks.filter((each) => isDue(each, MONDAY)).map(({ symbol }) => symbol)).toEqual(["E", "F"]);
   });
 });

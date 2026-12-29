@@ -74,7 +74,7 @@ interface Sources {
   trends: Change[];
   grades: Grades["grades"];
   reports: NextReport[];
-  /** The stocks on the Signals tab's list, and those logged there, held here or not. */
+  /** The stocks the Signals tab shows, held here or not. */
   signals: StockSignal[];
 }
 

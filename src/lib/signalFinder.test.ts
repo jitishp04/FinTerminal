@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { RULE_START } from "./ruleSignals";
-import { type Find, findsSay, fits, hasToFall, makesMoney, mightFit, nearestFirst, toAdd } from "./signalFinder";
+import { RULE_START, type StockSignal } from "./ruleSignals";
+import { fits, hasToFall, makesMoney, mightFit, together, yours } from "./signalFinder";
 import type { MemberTrend } from "./types";
 
 const member = (more: Partial<MemberTrend> = {}): MemberTrend => ({ symbol: "KO", name: "The Coca-Cola Company", price: 100, yearPercent: 40, longAverage: 90, trailingEps: 3, nextYearEps: 3.2, ...more });
-const find = (symbol: string, stands: Find["stands"], more: Partial<Find> = {}): Find => ({ symbol, date: "2026-12-24", close: 100, swings: -1, stands, up: 0.4, ...more });
+const find = (symbol: string, stands: StockSignal["stands"], more: Partial<StockSignal> = {}): StockSignal => ({ symbol, date: "2026-12-24", close: 100, swings: -1, stands, ...more });
 const waits = (symbol: string, buysUnder: number) => find(symbol, "waits", { buysUnder });
 
 describe("which stocks it looks at", () => {
@@ -41,32 +41,26 @@ describe("the stocks it finds", () => {
     expect(hasToFall(find("KO", "near"))).toBeUndefined();
   });
 
-  it("come with the new buys first, then the nearest to one, then the rest", () => {
-    const stocks = [find("A", "fades"), waits("B", 80), find("C", "owns"), waits("D", 97), find("E", "near", { up: 0.5 }), find("F", "near", { up: 0.9 }), find("G", "buys")];
-    expect(nearestFirst(stocks).map(({ symbol }) => symbol).join("")).toBe("GDBCFEA");
-  });
-
-  it("are worth adding if the rule can buy them next and they aren't on your list", () => {
-    const stocks = [find("A", "buys"), waits("B", 97), waits("C", 95), find("D", "owns"), find("E", "near")];
-    expect(toAdd(stocks, ["B"]).map(({ symbol }) => symbol)).toEqual(["A", "C"]);
-  });
 });
 
-describe("findsSay", () => {
-  const NOW = new Date("2026-12-28T12:00:00Z");
-  const say = (...stocks: Find[]) => findsSay({ members: 502, stocks, failed: 0 }, ["OWN"], NOW);
+describe("together", () => {
+  const bought = { symbol: "PEP", bought: "2026-12-04", price: 95, cost: 0 };
+  const sold = { ...bought, symbol: "MCD", sold: "2026-12-10", soldFor: 99 };
+  const mine = { mine: { bought: "2026-12-04", price: 95 } };
+  const list = { symbols: ["KO", "PEP"] };
+  const names = (stocks: StockSignal[]) => stocks.map(({ symbol, mine }) => symbol + (mine ? "*" : ""));
 
-  it("counts those that fit, and those near a buy", () => {
-    expect(say(waits("A", 98), waits("B", 95), waits("C", 94), find("D", "near"))).toBe("4 of 502 stocks fit your rule. 2 are within a 5% fall of a buy.");
-    expect(say(waits("A", 98))).toBe("1 of 502 stocks fits your rule. 1 is within a 5% fall of a buy.");
-    expect(say(find("D", "near"), waits("C", 50))).toBe("2 of 502 stocks fit your rule. None is within a 5% fall of a buy.");
-    expect(say()).toBe("None of the 502 stocks fits your rule.");
-    expect(findsSay({ members: 502, stocks: [], failed: 160 }, [], NOW)).toBe("None of the 342 stocks it could check fits your rule.");
+  it("has each stock once, yours as they were checked", () => {
+    expect(yours(list, [bought, sold])).toEqual(["PEP", "KO"]);
+    expect(names(together(list, [bought, sold], [find("PEP", "buys", mine), find("KO", "under")], [find("PEP", "buys"), find("KO", "waits"), find("MCD", "buys"), find("JPM", "waits")]))).toEqual(["PEP*", "KO", "MCD", "JPM"]);
   });
 
-  it("names the buys, or counts them if there are many, without what you own or a close that has passed", () => {
-    expect(say(find("KO", "buys", { name: "The Coca-Cola Company" }), find("JPM", "buys"))).toBe("2 of 502 stocks fit your rule. 2 are a buy now: Coca-Cola and JPM. None is within a 5% fall of a buy.");
-    expect(say(...["A", "B", "C", "D"].map((symbol) => find(symbol, "buys")))).toContain("4 are a buy now.");
-    expect(say(find("OWN", "buys"), find("JPM", "buys"), find("A", "buys", { date: "2026-12-23" }))).toContain("1 is a buy now: JPM.");
+  it("leaves yours out until they're checked, so one you own is never a buy", () => {
+    expect(names(together(list, [bought], undefined, [find("PEP", "buys"), find("JPM", "waits")]))).toEqual(["JPM"]);
+    // Checked before the buy was logged, and before the sale was.
+    expect(names(together(list, [bought], [find("PEP", "buys")]))).toEqual([]);
+    expect(names(together(list, [], [find("PEP", "buys", mine)]))).toEqual([]);
+    // No longer followed.
+    expect(names(together({ symbols: [] }, [], [find("KO", "under")]))).toEqual([]);
   });
 });

@@ -156,6 +156,17 @@ It's the Playground's mean reversion with three new settings, so one function do
 **Verification:** tests, no network. In the browser.
 **Dependencies:** Task 7. **Files:** `signalTrades.ts`, `load.ts`, a route, `RuleSignals.tsx`, tests. **Scope:** M.
 
+### Task 9 (#271): Buys straight from the market
+**Description:** One table: what to act on, what you own, then the S&P 500's stocks that fit the rule, the nearest to a buy first. Nothing has to be put on a list, and the stocks you follow yourself are in it too.
+
+**Acceptance criteria:**
+- [ ] "I bought it" is on every row, and a stock you own is never shown as a buy.
+- [ ] It says nothing about signals until your own stocks are checked.
+- [ ] Home's "Worth a look" has the buys from the index too.
+
+**Verification:** tests, no network. In the browser.
+**Dependencies:** Tasks 6 and 7. **Files:** `signalFinder.ts`, `signalActs.ts`, `RuleSignals.tsx`, `WorthALook.tsx`, tests. **Scope:** M.
+
 ## Left out, for later if you want it
 - **Placing the orders.** The app never trades: you do, with your broker.
 - **Amounts of money.** The log keeps days, prices and costs, and its results are percentages.

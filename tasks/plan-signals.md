@@ -151,7 +151,7 @@ It's the Playground's mean reversion with three new settings, so one function do
 - [ ] With few trades, it says they can't tell skill from luck.
 - [ ] It says when every place is used.
 - [ ] A finished trade can be removed.
-- [ ] The cost says what it covers.
+- [ ] The cost says what it covers, and can be changed for one trade, as a lowest fee makes a small order cost more.
 
 **Verification:** tests, no network. In the browser.
 **Dependencies:** Task 7. **Files:** `signalTrades.ts`, `load.ts`, a route, `RuleSignals.tsx`, tests. **Scope:** M.

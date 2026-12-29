@@ -77,9 +77,9 @@ export function recordOf(trades: PastTrade[]): TradeRecord | undefined {
 /** A share in percentage points, to one decimal and without its sign: "0.5". */
 const points = (share: number) => Math.abs(100 * share).toFixed(1);
 
-/** What the record is worth, in words. */
-export function recordSays({ over, within }: TradeRecord): string {
-  const than = `It made ${points(over)} points ${over < 0 ? "less" : "more"} a trade than holding for as long`;
+/** What the record is worth, in words: `who` made more or less than `what`. */
+export function recordSays({ over, within }: TradeRecord, who = "It", what = "holding for as long"): string {
+  const than = `${who} made ${points(over)} points ${over < 0 ? "less" : "more"} a trade than ${what}`;
   if (within === undefined) return `${than}. That's too few trades to tell it from luck.`;
   if (over > within) return `${than}, give or take ${points(within)}. That's more than luck usually gives, but the more rules you try, the easier it is to find a lucky one.`;
   if (over < -within) return `${than}, give or take ${points(within)}. That's worse than luck usually gives.`;

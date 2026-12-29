@@ -50,6 +50,20 @@ export function useSignalTrades() {
   return { trades: data, error, save };
 }
 
+/** The S&P 500 on the days of the trades you've finished, which the server knows from its own copy. */
+export function useIndexCloses(trades: LoggedTrade[] | undefined) {
+  const finished = trades?.filter((trade) => !isOpen(trade)) ?? [];
+  return useQuery({
+    queryKey: ["signal index", finished],
+    queryFn: () => fetchApi<Record<string, number>>("/api/signals/index"),
+    enabled: finished.length > 0,
+    placeholderData: keepPreviousData,
+    // The close of a day you've just sold on comes in overnight.
+    refetchInterval: pollEvery(30 * MINUTE),
+    staleTime: 10 * MINUTE,
+  });
+}
+
 /** The time, by the minute: once a close has passed, a buy for it has too. */
 export function useNow(): Date {
   const [now, setNow] = useState(() => new Date());
@@ -66,7 +80,7 @@ export const hasStocks = (list: SignalList, trades: LoggedTrade[]) => list.symbo
 /** Where a list's rule is on each of its stocks, and on those you've logged. Closes come once a day, so it doesn't ask often. */
 export function useSignalCheck(list: SignalList | undefined, trades: LoggedTrade[] | undefined) {
   return useQuery({
-    queryKey: ["signal check", list, trades],
+    queryKey: ["signal check", list?.symbols, list?.rule, list?.cost, trades],
     queryFn: () => fetchApi<Signals>("/api/signals/check", send("POST", { ...list!, trades })),
     enabled: list !== undefined && trades !== undefined && hasStocks(list, trades),
     placeholderData: keepPreviousData,

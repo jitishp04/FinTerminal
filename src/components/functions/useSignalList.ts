@@ -1,14 +1,16 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { fetchApi, pollEvery } from "@/lib/fetchApi";
 import type { SignalList, Signals } from "@/lib/ruleSignals";
 import type { Finds } from "@/lib/signalFinder";
+import { isOpen, type LoggedTrade } from "@/lib/signalTrades";
 
 const LIST = ["signals"];
+const TRADES = ["signal trades"];
 const SAVE = ["save signals"];
 const MINUTE = 60_000;
 
-const send = (method: string, list: SignalList): RequestInit => ({ method, headers: { "content-type": "application/json" }, body: JSON.stringify(list) });
+const send = (method: string, body: object): RequestInit => ({ method, headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
 
 /** The list and the rule the server keeps. A change shows at once, and is saved behind it: one after the other, as a slider makes many. If saving fails, they go back. */
 export function useSignalList() {
@@ -37,12 +39,36 @@ export function useSignalList() {
   };
 }
 
-/** Where a list's rule is on each of its stocks. Closes come once a day, so it doesn't ask often. */
-export function useSignalCheck(list: SignalList | undefined) {
+/** The trades you've logged. One counts once the server has it, so a form stays until then. */
+export function useSignalTrades() {
+  const queryClient = useQueryClient();
+  const { data, error } = useQuery({ queryKey: TRADES, queryFn: () => fetchApi<LoggedTrade[]>("/api/signals/trades") });
+  const save = useMutation({
+    mutationFn: (trades: LoggedTrade[]) => fetchApi<LoggedTrade[]>("/api/signals/trades", send("PUT", trades)),
+    onSuccess: (saved) => queryClient.setQueryData(TRADES, saved),
+  });
+  return { trades: data, error, save };
+}
+
+/** The time, by the minute: once a close has passed, a buy for it has too. */
+export function useNow(): Date {
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const id = setInterval(() => setNow(new Date()), MINUTE);
+    return () => clearInterval(id);
+  }, []);
+  return now;
+}
+
+/** Whether there's anything to check: a stock on the list, or one you've logged and still own. */
+export const hasStocks = (list: SignalList, trades: LoggedTrade[]) => list.symbols.length > 0 || trades.some(isOpen);
+
+/** Where a list's rule is on each of its stocks, and on those you've logged. Closes come once a day, so it doesn't ask often. */
+export function useSignalCheck(list: SignalList | undefined, trades: LoggedTrade[] | undefined) {
   return useQuery({
-    queryKey: ["signal check", list],
-    queryFn: () => fetchApi<Signals>("/api/signals/check", send("POST", list!)),
-    enabled: list !== undefined && list.symbols.length > 0,
+    queryKey: ["signal check", list, trades],
+    queryFn: () => fetchApi<Signals>("/api/signals/check", send("POST", { ...list!, trades })),
+    enabled: list !== undefined && trades !== undefined && hasStocks(list, trades),
     placeholderData: keepPreviousData,
     refetchInterval: pollEvery(30 * MINUTE),
     staleTime: 10 * MINUTE,

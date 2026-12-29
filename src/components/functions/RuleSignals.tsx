@@ -4,22 +4,26 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { type Command, tickerCommand } from "@/lib/commands";
 import { formatInteger, formatPrice } from "@/lib/format";
 import { createLocalStore } from "@/lib/localStore";
-import { recordSays, SINCE, type Tally, type TradeRecord } from "@/lib/pastTrades";
+import { recordSays, SINCE, type TradeRecord } from "@/lib/pastTrades";
 import { MAX_COST, readSetup, setupStore } from "@/lib/playgroundSetup";
-import { canBuy, closesSay, floorSays, headline, inOrder, nextSays, RULE, type SignalList, type Signals, STANDS, type StockSignal } from "@/lib/ruleSignals";
+import { called, canBuy, RULE, type SignalList, type Signals, type StockSignal } from "@/lib/ruleSignals";
+import { ACTS, actOf, byAct, freshSays, headline, isDue, shortDay } from "@/lib/signalActs";
+import { isOpen, type LoggedTrade } from "@/lib/signalTrades";
 import { MAX_QUOTE_SYMBOLS } from "@/lib/types";
 import { CommandLink } from "../PageLink";
-import { BUTTON } from "./portfolioLook";
+import { toneOf } from "./Move";
+import { BUTTON, EDGED } from "./portfolioLook";
 import { Choice, SettingField } from "./SettingField";
-import { change, Distance, Stands } from "./SignalCells";
+import { ActMark, change, Distance, When } from "./SignalCells";
 import { SignalFinder } from "./SignalFinder";
+import { LogForm } from "./SignalLog";
 import { Slider } from "./Slider";
 import { SourceError } from "./SourceError";
 import { StockField } from "./StockField";
 import { StockName } from "./StockName";
-import { type Column, NAME, Table } from "./Table";
+import { NAME, Table } from "./Table";
 import { usePortfolio } from "./usePortfolio";
-import { useSignalCheck, useSignalList } from "./useSignalList";
+import { hasStocks, useNow, useSignalCheck, useSignalList, useSignalTrades } from "./useSignalList";
 import { useWatchlist } from "./useWatchlist";
 
 type OnOpen = (command: Command) => void;
@@ -40,17 +44,21 @@ function useRested<T>(value: T): T {
 const VIEWS = ["list", "index"];
 const viewStore = createLocalStore("finterminal.signals.v1");
 
-/** W SIGNALS: your mean reversion rule on a list of stocks, and what it has done on each by the last close. Or the S&P 500's stocks that fit it. */
+/** W SIGNALS: what your mean reversion rule says of each stock on a list by its last close, to buy, sell, hold or wait, and the trades you log. Or the S&P 500's stocks that fit it. */
 export function RuleSignals({ onOpen }: { onOpen: OnOpen }) {
   const { list, error, change, saveError } = useSignalList();
+  const logged = useSignalTrades();
+  const { trades } = logged;
+  const now = useNow();
   const view = useSyncExternalStore(viewStore.subscribe, viewStore.getSnapshot, viewStore.getServerSnapshot);
   const isIndex = view === "index";
   const rested = useRested(list);
-  const check = useSignalCheck(isIndex ? undefined : rested);
+  const check = useSignalCheck(isIndex ? undefined : rested, trades);
 
-  if (!list) {
-    return error ? (
-      <SourceError error={error} />
+  if (!list || !trades) {
+    const failed = error ?? logged.error;
+    return failed ? (
+      <SourceError error={failed} />
     ) : (
       <p role="status" className="text-muted">
         Loading your signals…
@@ -71,11 +79,11 @@ export function RuleSignals({ onOpen }: { onOpen: OnOpen }) {
             <Choice about="Stocks" untitled options={["Your list", "S&P 500"]} chosen={isIndex ? 1 : 0} onChoose={show} />
           </div>
           {isIndex ? (
-            <SignalFinder list={list} rested={rested ?? list} onChange={change} onOpen={onOpen} />
-          ) : list.symbols.length === 0 ? (
+            <SignalFinder list={list} rested={rested ?? list} owned={trades.filter(isOpen).map(({ symbol }) => symbol)} now={now} onChange={change} onOpen={onOpen} />
+          ) : !hasStocks(list, trades) ? (
             <Empty onFind={() => show(1)} />
           ) : (
-            <Checked list={list} signals={check.data} error={check.error} onChange={change} onOpen={onOpen} />
+            <Checked list={list} trades={trades} save={logged.save} signals={check.data} error={check.error} now={now} onChange={change} onOpen={onOpen} />
           )}
         </div>
         {/* After the signals, which come first where it's narrow. */}
@@ -83,7 +91,7 @@ export function RuleSignals({ onOpen }: { onOpen: OnOpen }) {
           <Rule list={list} onChange={change} onOpen={onOpen} />
           <Stocks list={list} onChange={change} />
           <p className="text-xs text-muted">
-            A signal means that a close met your rule, not that you should trade. It reads one day&apos;s close and trades at the next day&apos;s, on paper: nothing here places an order. The past is no forecast, and the stocks you know today are the ones that lasted.
+            Buy and Sell are what your rule says, not advice. It reads one day&apos;s close and trades at the next day&apos;s. You place every order yourself with your broker, then log it here: nothing here trades. The past is no forecast, and the stocks you know today are the ones that lasted.
           </p>
         </section>
       </div>
@@ -164,42 +172,65 @@ const Empty = ({ onFind }: { onFind: () => void }) => (
       <button type="button" onClick={onFind} className="text-link hover:underline focus-visible:outline focus-visible:outline-accent">
         find some in the S&amp;P 500
       </button>
-      . After each day&apos;s close you see which of them met it, the price where it next buys or sells, and how its past trades did.
+      . After each day&apos;s close, each one says Buy, Sell, Hold or Wait, with the price where that changes. Log what you buy, and it tells you when to sell.
     </p>
   </div>
 );
 
+const CHECKING = "Checking…";
+
 interface Row {
   symbol: string;
+  name?: string;
   signal?: StockSignal;
   /** Why there's no signal. */
   missing?: string;
+  /** What you've logged on it and still own. */
+  trade?: LoggedTrade;
 }
 
-/** Each stock on the list: the ones that were checked in the order worth reading, then the rest. */
-function rowsOf({ symbols }: SignalList, signals: Signals | undefined): Row[] {
-  const checked = inOrder(signals?.stocks ?? []).filter(({ symbol }) => symbols.includes(symbol));
+/** Each stock you own or have on the list: the ones that were checked, what to act on first, then the rest. */
+function rowsOf({ symbols: listed }: SignalList, trades: LoggedTrade[], signals: Signals | undefined, now: Date): Row[] {
+  const open = new Map(trades.filter(isOpen).map((trade) => [trade.symbol, trade]));
+  const symbols = [...new Set([...open.keys(), ...listed])];
+  // One from before a trade was logged says nothing about it.
+  const checked = byAct(signals?.stocks ?? [], now).filter(({ symbol, mine }) => symbols.includes(symbol) && open.has(symbol) === (mine !== undefined));
   const rest = symbols.filter((symbol) => !checked.some((each) => each.symbol === symbol));
+  const names = new Map([...trades, ...(signals?.stocks ?? [])].map(({ symbol, name }) => [symbol, name]));
   const why = (symbol: string) => {
     if (signals?.failed.includes(symbol)) return "Yahoo didn't answer";
     if (signals?.unknown.includes(symbol)) return "Yahoo doesn't know this symbol";
-    return signals?.short.includes(symbol) ? "Under a year of prices" : "Checking…";
+    return signals?.short.includes(symbol) ? "Under a year of prices" : CHECKING;
   };
-  return [...checked.map((signal) => ({ symbol: signal.symbol, signal })), ...rest.map((symbol) => ({ symbol, missing: why(symbol) }))];
+  return [...checked.map((signal) => ({ symbol: signal.symbol, signal })), ...rest.map((symbol) => ({ symbol, missing: why(symbol) }))].map((row) => ({ ...row, name: names.get(row.symbol), trade: open.get(row.symbol) }));
 }
 
-function Checked({ list, signals, error, onChange, onOpen }: PartProps & { signals?: Signals; error: Error | null; onOpen: OnOpen }) {
-  const rows = rowsOf(list, signals);
+interface CheckedProps extends PartProps {
+  trades: LoggedTrade[];
+  save: ReturnType<typeof useSignalTrades>["save"];
+  signals?: Signals;
+  error: Error | null;
+  now: Date;
+  onOpen: OnOpen;
+}
+
+function Checked({ list, trades, save, signals, error, now, onChange, onOpen }: CheckedProps) {
+  /** The stock whose trade is being logged, and the button that opened it. */
+  const [logging, setLogging] = useState<{ symbol: string; button: HTMLButtonElement }>();
+  const rows = rowsOf(list, trades, signals, now);
   const stocks = rows.flatMap(({ signal }) => (signal ? [signal] : []));
   const none = <span className="text-muted">—</span>;
+  const log = (symbol: string, button: HTMLButtonElement) => {
+    save.reset();
+    setLogging(logging?.symbol === symbol ? undefined : { symbol, button });
+  };
   return (
     <>
       <div role="status">
-        <p className="text-xl font-semibold tracking-tight">{stocks.length > 0 ? headline(stocks) : error || signals ? "Nothing could be checked." : `Checking ${rows.length} ${rows.length === 1 ? "stock" : "stocks"}…`}</p>
-        <p className="text-xs text-muted">{closesSay(stocks)}</p>
+        <p className="text-xl font-semibold tracking-tight">{stocks.length > 0 ? headline(stocks, now) : error || signals ? "Nothing could be checked." : `Checking ${rows.length} ${rows.length === 1 ? "stock" : "stocks"}…`}</p>
+        <p className="text-xs text-muted">{freshSays(stocks, now)}</p>
       </div>
       {error && <SourceError error={error} />}
-      {signals && <PastTrades record={signals.record} stocks={stocks.length} />}
       {/* The titles stay at the very top: under the page's own space there, rows would show over them. */}
       <div className="@container [--edge:0px] @4xl:[&_thead]:-top-(--pad)">
         <Table<Row>
@@ -207,89 +238,159 @@ function Checked({ list, signals, error, onChange, onOpen }: PartProps & { signa
           rows={rows}
           id={({ symbol }) => symbol}
           open={({ symbol }) => () => onOpen(tickerCommand(symbol))}
+          under={({ symbol, signal, trade }) =>
+            signal &&
+            logging?.symbol === symbol && (
+              <LogForm
+                signal={signal}
+                trade={trade}
+                trades={trades}
+                cost={list.cost}
+                save={save}
+                onClose={() => {
+                  setLogging(undefined);
+                  logging.button.focus();
+                }}
+              />
+            )
+          }
           columns={[
-            { id: "name", title: "Stock", left: true, className: NAME, value: ({ symbol, signal }) => signal?.name ?? symbol, cell: ({ symbol, signal }) => <StockName symbol={symbol} name={signal?.name} onOpen={onOpen} /> },
+            {
+              id: "name",
+              title: "Stock",
+              left: true,
+              className: NAME,
+              value: ({ symbol, name }) => name ?? symbol,
+              cell: ({ symbol, name, signal }) => (
+                <>
+                  <StockName symbol={symbol} name={name} onOpen={onOpen} />
+                  {signal && (
+                    <span className="block text-xs whitespace-normal text-muted @lg:hidden">
+                      <When signal={signal} rule={list.rule} now={now} />
+                      {signal.mine && (
+                        <span className="block">
+                          <Owned mine={signal.mine} now={now} />
+                        </span>
+                      )}
+                    </span>
+                  )}
+                </>
+              ),
+            },
             { id: "close", title: "Last close", show: "hidden @2xl:table-cell", value: ({ signal }) => signal?.close, cell: ({ signal }) => (signal ? formatPrice(signal.close) : none) },
             {
               id: "swings",
               title: "From its average",
               about: "The dot is the last close, and the line is the average, where the rule sells. It buys in the shaded end.",
-              show: "hidden @6xl:table-cell",
+              show: "hidden @5xl:table-cell",
               left: true,
               value: ({ signal }) => signal?.swings,
               cell: ({ signal }) => (signal?.swings === undefined ? none : <Distance swings={signal.swings} buysAt={-list.rule.swings} />),
             },
             {
-              id: "stands",
-              title: "The rule",
-              about: "What the rule has done, not you",
+              id: "signal",
+              title: "Signal",
+              about: "What your rule says now. Sell and Hold are for what you've logged buying.",
               left: true,
-              value: ({ signal }) => (signal ? STANDS.indexOf(signal.stands) : undefined),
-              cell: ({ signal, missing }) =>
+              value: ({ signal }) => (signal ? ACTS.indexOf(actOf(signal, now)) : undefined),
+              cell: ({ signal, missing }) => (signal ? <ActMark act={actOf(signal, now)} /> : <span className={missing?.startsWith("Yahoo") ? "text-warn" : "text-muted"}>{missing}</span>),
+            },
+            {
+              id: "when",
+              title: "When",
+              about: "The close to act at, or the price that would change the signal",
+              show: "hidden @lg:table-cell",
+              left: true,
+              cell: ({ signal }) =>
                 signal ? (
-                  <>
-                    <Stands signal={signal} />
-                    <span className="block text-xs text-muted @lg:hidden">{nextSays(signal)}</span>
-                  </>
+                  <span className={actOf(signal, now) === "Wait" ? "text-muted" : ""}>
+                    <When signal={signal} rule={list.rule} now={now} />
+                    {signal.mine && (
+                      <span className="block text-xs text-muted @4xl:hidden">
+                        <Owned mine={signal.mine} now={now} />
+                      </span>
+                    )}
+                  </span>
                 ) : (
-                  <span className={missing?.startsWith("Yahoo") ? "text-warn" : "text-muted"}>{missing}</span>
+                  none
                 ),
             },
             {
-              id: "next",
-              title: "Next",
-              about: "The close that would make it act, at the close after",
-              show: "hidden @lg:table-cell",
+              id: "own",
+              title: "You own",
+              about: "What you've logged, and your gain so far, with the cost of buying taken off and dividends left out",
+              show: "hidden @4xl:table-cell",
               left: true,
-              cell: ({ signal }) => {
-                const says = signal && nextSays(signal);
-                if (!says) return none;
-                return <span title={floorSays(signal, list.rule)}>{says}</span>;
-              },
+              value: ({ signal }) => signal?.mine?.gain,
+              cell: ({ signal }) => (signal?.mine ? <Owned mine={signal.mine} now={now} /> : none),
             },
-            past("trades", "Trades", `How many the rule finished on it since ${YEAR}`, "hidden @5xl:table-cell", ({ trades }) => trades, formatInteger),
-            past("won", "Won", "The share of them that made money", "hidden @5xl:table-cell", ({ won }) => won, whole),
-            past("gain", "A trade", "What one made on average, after costs", "hidden @4xl:table-cell", ({ gain }) => gain, change),
-            past("over", "Over holding", "How much more that is than holding it for as many days", "hidden @4xl:table-cell", ({ over }) => over, change),
+            {
+              id: "log",
+              title: "Log",
+              untitled: true,
+              className: "w-px",
+              // It stays while a stock is checked again, as what you've just logged is.
+              cell: ({ symbol, name, signal, missing, trade }) =>
+                (signal || missing === CHECKING) && (
+                  <button
+                    type="button"
+                    aria-expanded={logging?.symbol === symbol}
+                    aria-label={`I ${trade ? "sold" : "bought"} ${called({ symbol, name })}`}
+                    title={trade ? "Log its sale, or take it out" : "Log what you paid for it, and when"}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      log(symbol, e.currentTarget);
+                    }}
+                    className={signal && isDue(signal, now) ? `${EDGED} text-foreground!` : `${BUTTON} border border-transparent`}
+                  >
+                    I {trade ? "sold" : "bought"} it
+                  </button>
+                ),
+            },
             {
               id: "remove",
               title: "Remove",
               untitled: true,
               className: "w-px",
-              cell: ({ symbol }) => (
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onChange({ ...list, symbols: list.symbols.filter((each) => each !== symbol) });
-                  }}
-                  aria-label={`Remove ${symbol}`}
-                  title={`Remove ${symbol}`}
-                  className={BUTTON}
-                >
-                  ×
-                </button>
-              ),
+              // What you own stays, on the list or not.
+              cell: ({ symbol, trade }) =>
+                !trade && (
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onChange({ ...list, symbols: list.symbols.filter((each) => each !== symbol) });
+                    }}
+                    aria-label={`Remove ${symbol}`}
+                    title={`Remove ${symbol}`}
+                    className={BUTTON}
+                  >
+                    ×
+                  </button>
+                ),
             },
           ]}
         />
       </div>
+      {signals && <PastTrades record={signals.record} stocks={stocks.length} />}
     </>
   );
 }
 
+/** What you paid and when, and how it's doing. */
+const Owned = ({ mine: { bought, price, gain }, now }: { mine: NonNullable<StockSignal["mine"]>; now: Date }) => (
+  <>
+    {shortDay(bought, now)} at {formatPrice(price)}
+    {gain !== undefined && (
+      <>
+        , <span className={toneOf(gain)}>{change(gain)}</span>
+      </>
+    )}
+  </>
+);
+
 const YEAR = SINCE.slice(0, 4);
 const whole = (share: number) => `${(100 * share).toFixed(0)}%`;
-
-/** A column about a stock's past trades. */
-const past = (id: string, title: string, about: string, show: string, value: (tally: Tally) => number, text: (value: number) => string): Column<Row> => ({
-  id,
-  title,
-  about,
-  show,
-  value: ({ signal }) => signal?.past && value(signal.past),
-  cell: ({ signal }) => (signal?.past ? text(value(signal.past)) : <span className="text-muted">—</span>),
-});
 
 /** All the past trades on the list, always beside what holding made, as most small gains win on any stock. */
 function PastTrades({ record, stocks }: { record?: TradeRecord; stocks: number }) {

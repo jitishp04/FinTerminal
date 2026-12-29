@@ -2,10 +2,11 @@ import { useState } from "react";
 import { type Command, tickerCommand } from "@/lib/commands";
 import { formatPrice } from "@/lib/format";
 import { closesSay, floorSays, type SignalList } from "@/lib/ruleSignals";
+import { actOf } from "@/lib/signalActs";
 import { type Find, type Finds, findsSay, hasToFall, toAdd } from "@/lib/signalFinder";
 import { MAX_QUOTE_SYMBOLS } from "@/lib/types";
 import { BUTTON } from "./portfolioLook";
-import { change, Distance, Stands } from "./SignalCells";
+import { ActMark, change, Distance, When } from "./SignalCells";
 import { SourceError } from "./SourceError";
 import { StockName } from "./StockName";
 import { NAME, Table } from "./Table";
@@ -21,12 +22,15 @@ interface SignalFinderProps {
   list: SignalList;
   /** The list once its rule has stopped moving. */
   rested: SignalList;
+  /** What you've logged and still own. */
+  owned: string[];
+  now: Date;
   onChange: (list: SignalList) => void;
   onOpen: (command: Command) => void;
 }
 
 /** The S&P 500's stocks that make money and fit your rule, the nearest to a buy first, to add to your list. */
-export function SignalFinder({ list, rested, onChange, onOpen }: SignalFinderProps) {
+export function SignalFinder({ list, rested, owned, now, onChange, onOpen }: SignalFinderProps) {
   const { data, error, isPlaceholderData } = useFinds(rested);
   if (!data) {
     return error ? (
@@ -42,11 +46,11 @@ export function SignalFinder({ list, rested, onChange, onOpen }: SignalFinderPro
     // Until the new rule's stocks are in, the last one's stay, dimmed if it takes a while.
     <div aria-busy={isPlaceholderData} className={`flex flex-col gap-4 ${isPlaceholderData ? "opacity-50 transition-opacity delay-300" : ""}`}>
       <div role="status">
-        <p className="text-xl font-semibold tracking-tight">{findsSay(data)}</p>
+        <p className="text-xl font-semibold tracking-tight">{findsSay(data, owned, now)}</p>
         <p className="text-xs text-muted">{isPlaceholderData ? "Looking again, by the rule as it is now…" : <About finds={data} />}</p>
       </div>
       {error && <SourceError error={error} />}
-      {data.stocks.length > 0 && <Stocks stocks={data.stocks} list={list} onChange={onChange} onOpen={onOpen} />}
+      {data.stocks.length > 0 && <Stocks stocks={data.stocks} list={list} owned={owned} now={now} onChange={onChange} onOpen={onOpen} />}
     </div>
   );
 }
@@ -61,12 +65,21 @@ function About({ finds: { stocks, failed } }: { finds: Finds }) {
   );
 }
 
-function Stocks({ stocks, list, onChange, onOpen }: Omit<SignalFinderProps, "rested"> & { stocks: Find[] }) {
+function Stocks({ stocks, list, owned, now, onChange, onOpen }: Omit<SignalFinderProps, "rested"> & { stocks: Find[] }) {
   const [all, setAll] = useState(false);
   const { symbols, rule } = list;
   const room = MAX_QUOTE_SYMBOLS - symbols.length;
   const nearest = toAdd(stocks, symbols).slice(0, Math.min(ADDED, room));
   const some = stocks.some(({ symbol }) => symbols.includes(symbol));
+  /** What stands in for a price to buy under, where there's none. */
+  const says = (find: Find) => {
+    if (owned.includes(find.symbol)) return "You own it";
+    return (
+      <>
+        {actOf(find, now) === "Buy" && <ActMark act="Buy" />} <When signal={find} rule={rule} now={now} />
+      </>
+    );
+  };
   return (
     <>
       <div className="@container [--edge:0px] @4xl:[&_thead]:-top-(--pad)">
@@ -85,11 +98,7 @@ function Stocks({ stocks, list, onChange, onOpen }: Omit<SignalFinderProps, "res
               cell: (find) => (
                 <>
                   <StockName symbol={find.symbol} name={find.name} onOpen={onOpen} />
-                  {find.buysUnder === undefined && (
-                    <span className="block text-xs whitespace-normal @lg:hidden">
-                      <Stands signal={find} />
-                    </span>
-                  )}
+                  {find.buysUnder === undefined && <span className="block text-xs whitespace-normal @lg:hidden">{says(find)}</span>}
                 </>
               ),
             },
@@ -112,9 +121,7 @@ function Stocks({ stocks, list, onChange, onOpen }: Omit<SignalFinderProps, "res
                 find.buysUnder === undefined ? (
                   <>
                     <span className="text-muted @lg:hidden">—</span>
-                    <span className="hidden @lg:inline">
-                      <Stands signal={find} />
-                    </span>
+                    <span className="hidden @lg:inline">{says(find)}</span>
                   </>
                 ) : (
                   <span title={floorSays(find, rule)}>{formatPrice(find.buysUnder)}</span>

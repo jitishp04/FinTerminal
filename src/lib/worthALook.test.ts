@@ -70,19 +70,17 @@ describe("worthALook", () => {
     ]);
   });
 
-  it("has the stocks whose last close met your rule, held or not, and no others", () => {
+  it("has the stocks your rule says to buy, and those you've logged to sell, and no others", () => {
     const signal = (symbol: string, stands: StockSignal["stands"], more: Partial<StockSignal> = {}): StockSignal => ({ symbol, date: "2026-12-22", close: 1, stands, ...more });
-    const trade = { bought: "2026-12-01", gain: 0.0464 };
+    const mine = { bought: "2026-12-01", price: 1, gain: 0.0464 };
     const signals = [
-      signal("KO", "sells", { name: "The Coca-Cola Company", swings: 0.1, trade }),
-      signal("PEP", "owns", { trade }),
+      signal("KO", "sells", { name: "The Coca-Cola Company", swings: 0.1, mine: { ...mine, sells: "2026-12-22" } }),
+      signal("PEP", "owns", { mine: { ...mine, sellsAt: 2 } }),
+      signal("JNJ", "sells", { trade: { bought: "2026-12-01", gain: 0.1 } }),
       signal("NKE", "buys", { name: "NIKE, Inc.", swings: -2.14 }),
       signal("DIS", "waits", { swings: -1.9 }),
     ];
-    expect(facts({ signals })).toEqual([
-      "NIKE | Its close on 22 Dec 2026 met your rule to buy | Signals",
-      "Coca-Cola | Its close on 22 Dec 2026 met your rule to sell | Signals",
-    ]);
+    expect(facts({ signals })).toEqual([expect.stringMatching(/^NIKE \| Your rule says buy, at the close .* \| Signals$/), expect.stringMatching(/^Coca-Cola \| Your rule says sell, at the close .* \| Signals$/)]);
     expect(look({ signals }).map(({ mark }) => mark)).toEqual(["-2.1\u00d7", "+4.6%"]);
     expect(look({ signals })[0].command).toEqual({ fn: "W", args: ["SIGNALS"] });
   });

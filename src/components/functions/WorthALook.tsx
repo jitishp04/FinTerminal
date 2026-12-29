@@ -10,7 +10,7 @@ import { Part } from "./Part";
 import { useMakeups } from "./PortfolioExposure";
 import { useGrades, useTrends } from "./usePortfolio";
 import { useReports } from "./useReports";
-import { useSignalCheck, useSignalList } from "./useSignalList";
+import { hasStocks, useSignalCheck, useSignalList, useSignalTrades } from "./useSignalList";
 
 /** How many are listed until you ask for the rest. */
 const MOST = 6;
@@ -38,7 +38,8 @@ export function WorthALook({ portfolio, valued, loading, className, onOpen }: Wo
   const grades = useGrades(symbols);
   const reports = useReports(symbols);
   const followed = useSignalList();
-  const signals = useSignalCheck(followed.list);
+  const logged = useSignalTrades();
+  const signals = useSignalCheck(followed.list, logged.trades);
 
   const looks = worthALook(
     {
@@ -54,7 +55,11 @@ export function WorthALook({ portfolio, valued, loading, className, onOpen }: Wo
   );
   const checks = [
     { what: "The sector limits", error: makeups.error, waiting: makeups.loading },
-    { what: "The signals", error: followed.error ?? signals.error, waiting: followed.list ? followed.list.symbols.length > 0 && signals.isPending : !followed.error },
+    {
+      what: "The signals",
+      error: followed.error ?? logged.error ?? signals.error,
+      waiting: followed.list && logged.trades ? hasStocks(followed.list, logged.trades) && signals.isPending : !followed.error && !logged.error,
+    },
     // A query with nothing to ask for stays pending.
     ...[
       { what: "The trends", ...trends },
@@ -118,13 +123,13 @@ export function WorthALook({ portfolio, valued, loading, className, onOpen }: Wo
       <details className="text-xs text-muted">
         <summary className="w-fit cursor-pointer hover:text-foreground focus-visible:outline focus-visible:outline-accent">What gets on this list</summary>
         <ul className="list-disc pl-4">
-          <li>A stock on your Signals list whose last close met your mean reversion rule.</li>
+          <li>A stock your mean reversion rule says to buy, or to sell if you&apos;ve logged buying it, in Signals.</li>
           <li>A holding further from its target than your margin, or a sector or currency over your limit.</li>
           <li>A holding whose trend, or side of its 40-week line, isn&apos;t what it was a week ago.</li>
           <li>A holding whose buy zone isn&apos;t what it was the month before.</li>
           <li>A company that reports within {REPORT_DAYS} days.</li>
         </ul>
-        <p>It says what has happened, not what to do about it.</p>
+        <p>Buy and sell are your rule&apos;s answer, not advice. The rest says what has happened, not what to do about it.</p>
       </details>
     </Part>
   );

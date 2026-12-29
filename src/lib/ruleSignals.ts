@@ -3,7 +3,7 @@
 import { ALGORITHMS, LONG, YEAR } from "./algorithms";
 import { formatDay, formatPrice } from "./format";
 import { COST, type Settings, tradesOf, WARM_UP } from "./playground";
-import type { Tally, TradeRecord } from "./pastTrades";
+import type { TradeRecord } from "./pastTrades";
 import { shortName } from "./shortName";
 import type { DailyClose } from "./types";
 
@@ -53,8 +53,21 @@ export interface StockSignal {
   /** The next close makes it sell from this price up, or in so many trading days whatever the price. */
   sellsAt?: number;
   sellsIn?: number;
-  /** The trades it finished on it since 2001, if any. */
-  past?: Tally;
+  /** Where the rule is on it by your own trade, if you've logged one you still own. */
+  mine?: Mine;
+}
+
+/** A stock you own, and what the rule says of it. */
+export interface Mine {
+  /** The day you bought, and what you paid for a share, as shares are now. */
+  bought: string;
+  price: number;
+  /** The gain so far, with what buying cost taken off. None until a close since you bought. */
+  gain?: number;
+  /** The close that made the rule sell. Until one does, what will, as in `StockSignal`. */
+  sells?: string;
+  sellsAt?: number;
+  sellsIn?: number;
 }
 
 /** What /api/signals/check answers. */
@@ -73,7 +86,7 @@ const OLD_DAYS = 10;
 const DAY = 24 * 60 * 60 * 1000;
 
 /** The average and the usual swing of the last `count` closes. */
-function lastOf(closes: Float64Array, count: number) {
+export function lastOf(closes: Float64Array, count: number) {
   const last = closes.subarray(closes.length - count);
   const average = last.reduce((sum, close) => sum + close, 0) / count;
   return { average, swing: Math.sqrt(last.reduce((sum, close) => sum + (close - average) ** 2, 0) / count) };
@@ -145,29 +158,22 @@ export function readSignal(symbol: string, days: DailyClose[], { rule, cost }: O
   return { ...stock, stands: stands(), ...(buys && { buysUnder: price(under), ...(over > 0 && { buysOver: price(over) }) }) };
 }
 
-/** What's worth reading first: the new signals, what it owns, then the nearest to a buy. */
-export const inOrder = (stocks: StockSignal[]) =>
-  stocks.toSorted((a, b) => STANDS.indexOf(a.stands) - STANDS.indexOf(b.stands) || (a.swings ?? 0) - (b.swings ?? 0));
-
-export const isNew = ({ stands }: StockSignal) => stands === "buys" || stands === "sells";
-
 export const called = ({ symbol, name }: Pick<StockSignal, "symbol" | "name">) => shortName(name ?? symbol);
 
-/** What the rule has done on it, or why it hasn't. A trade's gain so far goes after it. */
-export function standsSays({ stands, date, trade }: StockSignal): string {
-  return {
-    buys: "Buys at the next close",
-    sells: "Sells at the next close",
-    owns: `Bought ${trade && formatDay(trade.bought)}`,
-    waits: "Waiting",
-    spent: "Waiting for this fall to end",
-    near: `Too near its ${LONG}-day average`,
-    fades: "Would be up too little in a year",
-    under: `Under its ${LONG}-day average`,
-    weak: "Up too little in a year",
-    old: `No close since ${formatDay(date)}`,
-  }[stands];
-}
+/** Why the rule doesn't have it. Undefined where it does, or buys it next. */
+export const waitSays = ({ stands, date }: StockSignal): string | undefined =>
+  ({
+    buys: undefined,
+    sells: undefined,
+    owns: undefined,
+    waits: "no close can make it buy",
+    spent: "waiting for this fall to end",
+    near: `too near its ${LONG}-day average`,
+    fades: "would be up too little in a year",
+    under: `under its ${LONG}-day average`,
+    weak: "up too little in a year",
+    old: `no close since ${formatDay(date)}`,
+  })[stands];
 
 /** The close that would make it act next: "buys under 90.78". Undefined where none would, or where it acts anyway. */
 export function nextSays({ close, buysUnder, buysOver = 0, sellsAt, sellsIn }: StockSignal): string | undefined {
@@ -183,22 +189,6 @@ export function floorSays({ close, buysOver }: StockSignal, { above, year }: Set
   if (buysOver === undefined || buysOver > close) return undefined;
   const stays = [...(above ? [`above its ${LONG}-day average`] : []), ...(year ? [`up ${year}% in a year`] : [])];
   return `As long as it's over ${formatPrice(buysOver)}, which keeps it ${stays.join(" and ")}`;
-}
-
-const list = new Intl.ListFormat("en-GB", { type: "conjunction" });
-/** More names than this in the heading are a count. */
-const NAMED = 3;
-
-/** The page's heading: "1 new signal: the rule buys Pfizer." */
-export function headline(stocks: StockSignal[]): string {
-  const fresh = stocks.filter(isNew);
-  const named = (stands: "buys" | "sells") => {
-    const those = fresh.filter((each) => each.stands === stands);
-    return those.length > 0 ? [`${stands} ${fresh.length > NAMED ? those.length : list.format(those.map(called))}`] : [];
-  };
-  if (fresh.length > 0) return `${fresh.length} new ${fresh.length === 1 ? "signal" : "signals"}: the rule ${[...named("buys"), ...named("sells")].join(" and ")}.`;
-  const owned = stocks.filter(({ stands }) => stands === "owns").length;
-  return `No new signals. The rule owns ${owned === 0 ? "none" : owned} of ${stocks.length}.`;
 }
 
 /** When the closes are from: "At the close on 24 Dec 2026". Markets have their own holidays. */

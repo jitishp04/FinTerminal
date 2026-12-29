@@ -1,14 +1,15 @@
-// Home's "Worth a look": what has happened to your holdings, by your own targets and by fixed rules, and the new signals
-// of your mean reversion rule. It says what, never what to do. Pure. The server runs `readTrend`, as the prices it reads are too many to send.
+// Home's "Worth a look": what has happened to your holdings, by your own targets and by fixed rules, and what your mean
+// reversion rule says to buy and sell. Of the rest it says what, never what to do. Pure. The server runs `readTrend`, as the prices it reads are too many to send.
 import type { Grade } from "./allocate";
 import { type Change, type DayRow, rowChanges } from "./changes";
 import type { Command } from "./commands";
 import { ZONES, type ZoneId } from "./dca";
-import { formatChange, formatDay, formatFraction } from "./format";
+import { formatChange, formatFraction } from "./format";
 import { formatReportDay, reportsAhead } from "./home";
 import { daysUntil, inDays } from "./inShort";
 import type { ValuedPortfolio } from "./portfolio";
-import { called, inOrder, isNew, type Signals, type StockSignal } from "./ruleSignals";
+import { called, type Signals, type StockSignal } from "./ruleSignals";
+import { actOf, byAct, isDue, whenSays } from "./signalActs";
 import { type Drift, percentText } from "./targets";
 import { shortName } from "./shortName";
 import { readWeeks, summaryRows, toWeeks } from "./thesis";
@@ -73,7 +74,7 @@ interface Sources {
   trends: Change[];
   grades: Grades["grades"];
   reports: NextReport[];
-  /** The stocks on the Signals tab's list, held or not. */
+  /** The stocks on the Signals tab's list, and those logged there, held here or not. */
   signals: StockSignal[];
 }
 
@@ -105,17 +106,17 @@ const nameIn = ({ holdings }: ValuedPortfolio, symbol: string) => {
   return shortName(holding?.quote?.name ?? holding?.own?.name ?? symbol);
 };
 
-/** Everything that's worth a look: the rule's new signals, which are of one day, limits and targets, the furthest off first, trends and buy zones, the largest holding first, and then the soonest reports. */
+/** Everything that's worth a look: the rule's buys and sells, which are for one close, limits and targets, the furthest off first, trends and buy zones, the largest holding first, and then the soonest reports. */
 export function worthALook({ valued, drift, trends, grades, reports, signals }: Sources, now: Date): Look[] {
   const name = (symbol: string) => nameIn(valued, symbol);
   const weight = (symbol: string) => valued.holdings.find((each) => each.symbol === symbol)?.weight ?? 0;
   const largest = (a: string, b: string) => weight(b) - weight(a);
   const changed = [...new Set(trends.map(({ symbol }) => symbol))].sort(largest);
   return [
-    ...inOrder(signals.filter(isNew)).map((signal) => ({
+    ...byAct(signals.filter((signal) => isDue(signal, now)), now).map((signal) => ({
       name: called(signal),
-      fact: `Its close on ${formatDay(signal.date)} met your rule to ${signal.stands === "buys" ? "buy" : "sell"}`,
-      mark: signal.trade ? `${points(signal.trade.gain)}%` : `${formatChange(signal.swings ?? 0, 1)}\u00d7`,
+      fact: `Your rule says ${actOf(signal, now).toLowerCase()}, ${whenSays(signal, now)}`,
+      mark: signal.mine ? `${points(signal.mine.gain ?? 0)}%` : `${formatChange(signal.swings ?? 0, 1)}\u00d7`,
       tab: "Signals",
       command: { fn: "W", args: ["SIGNALS"] },
     })),

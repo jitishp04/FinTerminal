@@ -53,18 +53,20 @@ describe("the stocks it finds", () => {
 });
 
 describe("findsSay", () => {
-  const say = (...stocks: Find[]) => findsSay({ members: 502, stocks, failed: 0 });
+  const NOW = new Date("2026-12-28T12:00:00Z");
+  const say = (...stocks: Find[]) => findsSay({ members: 502, stocks, failed: 0 }, ["OWN"], NOW);
 
   it("counts those that fit, and those near a buy", () => {
     expect(say(waits("A", 98), waits("B", 95), waits("C", 94), find("D", "near"))).toBe("4 of 502 stocks fit your rule. 2 are within a 5% fall of a buy.");
     expect(say(waits("A", 98))).toBe("1 of 502 stocks fits your rule. 1 is within a 5% fall of a buy.");
     expect(say(find("D", "near"), waits("C", 50))).toBe("2 of 502 stocks fit your rule. None is within a 5% fall of a buy.");
     expect(say()).toBe("None of the 502 stocks fits your rule.");
-    expect(findsSay({ members: 502, stocks: [], failed: 160 })).toBe("None of the 342 stocks it could check fits your rule.");
+    expect(findsSay({ members: 502, stocks: [], failed: 160 }, [], NOW)).toBe("None of the 342 stocks it could check fits your rule.");
   });
 
-  it("names the new buys, or counts them if there are many", () => {
-    expect(say(find("KO", "buys", { name: "The Coca-Cola Company" }), find("JPM", "buys"))).toBe("2 of 502 stocks fit your rule. It buys Coca-Cola and JPM at the next close. None is within a 5% fall of a buy.");
-    expect(say(...["A", "B", "C", "D"].map((symbol) => find(symbol, "buys")))).toContain("It buys 4 at the next close.");
+  it("names the buys, or counts them if there are many, without what you own or a close that has passed", () => {
+    expect(say(find("KO", "buys", { name: "The Coca-Cola Company" }), find("JPM", "buys"))).toBe("2 of 502 stocks fit your rule. 2 are a buy now: Coca-Cola and JPM. None is within a 5% fall of a buy.");
+    expect(say(...["A", "B", "C", "D"].map((symbol) => find(symbol, "buys")))).toContain("4 are a buy now.");
+    expect(say(find("OWN", "buys"), find("JPM", "buys"), find("A", "buys", { date: "2026-12-23" }))).toContain("1 is a buy now: JPM.");
   });
 });

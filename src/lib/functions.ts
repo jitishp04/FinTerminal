@@ -110,7 +110,7 @@ export const FUNCTIONS: FunctionDef[] = [
     code: "W",
     title: "Watchlist",
     description: "Your symbols with live prices",
-    keywords: ["watchlist", "favorites", "my stocks", "signals"],
+    keywords: ["watchlist", "favorites", "my stocks", "signals", "buy", "sell", "trades"],
     group: "Market",
     symbol: "none",
     arg: "optional",

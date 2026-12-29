@@ -4,6 +4,7 @@ import { loadFinds, loadGrades, loadIndexMap, loadLines, loadMakeups, loadPerfor
 import { sp500Members, sp500Sectors } from "./providers/indexMembers";
 import * as yahoo from "./providers/yahoo";
 import { EMPTY_LIST } from "./ruleSignals";
+import type { LoggedTrade } from "./signalTrades";
 import type { Quote } from "./types";
 
 vi.mock("./providers/yahoo");
@@ -28,7 +29,7 @@ describe("loadIndexMap", () => {
 describe("loadSignals", () => {
   const days = (count: number) => Array.from({ length: count }, (_, i) => ({ date: new Date(Date.UTC(2026, 11, 24 - count + 1 + i)).toISOString().slice(0, 10), close: 100 + (i % 2), adjClose: 100 + (i % 2) }));
   const histories: Record<string, number> = { KO: 400, "VOLV-B.ST": 300, NEW: 100 };
-  const load = (symbols: string[]) => loadSignals({ ...EMPTY_LIST, symbols }, new Date(2026, 11, 28));
+  const load = (symbols: string[], trades: LoggedTrade[] = []) => loadSignals({ ...EMPTY_LIST, symbols }, trades, new Date(2026, 11, 28));
 
   beforeEach(() => {
     vi.mocked(yahoo.history).mockImplementation(async (symbol) => {
@@ -44,8 +45,17 @@ describe("loadSignals", () => {
     expect(stocks).toEqual([expect.objectContaining({ symbol: "KO", name: "The Coca-Cola Company", date: "2026-12-24", close: 101 }), expect.not.objectContaining({ name: expect.anything() })]);
     expect(stocks[1].symbol).toBe("VOLV-B.ST");
     // A price that swings between two closes gives no trades.
-    expect(stocks.map(({ past }) => past)).toEqual([undefined, undefined]);
     expect(missing).toEqual({ record: undefined, short: ["NEW"], unknown: ["GONE"], failed: ["DOWN"] });
+  });
+
+  it("checks what you've logged and still own by your own trade, on the list or not", async () => {
+    const own = { symbol: "VOLV-B.ST", bought: "2026-12-23", price: 80, cost: 0 };
+    const { stocks } = await load(["KO"], [own, { ...own, symbol: "PEP", sold: "2026-12-24", soldFor: 90 }]);
+    expect(stocks.map(({ symbol, mine }) => [symbol, mine])).toEqual([
+      ["VOLV-B.ST", { bought: "2026-12-23", price: 80, gain: expect.closeTo(101 / 80 - 1, 12), sells: "2026-12-24" }],
+      ["KO", undefined],
+    ]);
+    expect((await load([], [own])).stocks).toHaveLength(1);
   });
 
   it("still answers without the names, and asks nothing for an empty list", async () => {

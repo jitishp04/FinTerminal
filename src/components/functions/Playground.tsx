@@ -32,7 +32,7 @@ export function Playground({ view }: { view?: string }) {
   return (
     <div className="@container h-full">
       <div className="-m-(--pad) flex min-h-[calc(100%+2*var(--pad))] flex-col @4xl:h-[calc(100%+2*var(--pad))] @4xl:flex-row">
-        <section aria-label="What to try" className="flex shrink-0 flex-col gap-4 border-b border-border p-(--pad) @4xl:w-72 @4xl:overflow-y-auto @4xl:border-r @4xl:border-b-0">
+        <section aria-label="What to try" className="relative flex shrink-0 flex-col gap-4 border-b border-border p-(--pad) @4xl:w-72 @4xl:overflow-y-auto @4xl:border-r @4xl:border-b-0">
           <StockField stock={setup.stock} onPick={(stock) => change({ stock })} />
           <Algorithms chosen={algorithm} onChoose={({ id }) => change({ algorithm: id })} />
           <div className="grid gap-x-8 gap-y-2 @md:grid-cols-2 @3xl:grid-cols-3 @4xl:grid-cols-1">
@@ -90,7 +90,7 @@ function Result({ setup, view, onUse }: { setup: Setup; view?: string; onUse: (s
   const trial = useMemo(() => (clean && clean.days.length >= ENOUGH_DAYS ? tryOut(clean, algorithm, settings, cost) : undefined), [clean, algorithm, settings, cost]);
 
   return (
-    <div className="flex min-w-0 flex-1 flex-col gap-4 p-(--pad) @4xl:overflow-y-auto">
+    <div className="relative flex min-w-0 flex-1 flex-col gap-4 p-(--pad) @4xl:overflow-y-auto">
       {history.isError ? (
         <SourceError error={history.error} />
       ) : !clean ? (

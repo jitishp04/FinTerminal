@@ -1,11 +1,23 @@
 // What the Signals tab's two tables share.
 import { LONG } from "@/lib/algorithms";
 import { formatChange, formatPercent } from "@/lib/format";
-import { isNew, standsSays, type StockSignal } from "@/lib/ruleSignals";
+import type { Settings } from "@/lib/playground";
+import { floorSays, type StockSignal, waitSays } from "@/lib/ruleSignals";
+import { type Act, whenSays } from "@/lib/signalActs";
 import { toneOf } from "./Move";
 
 /** A fraction as a signed percentage: "-1.7%". Adding 0 takes the minus off a -0. */
 export const change = (share: number, digits = 1) => `${formatChange(Number((100 * share).toFixed(digits)) + 0, digits)}%`;
+
+const LOOKS: Record<Act, string> = {
+  Buy: "border-foreground bg-foreground text-background",
+  Sell: "border-foreground",
+  Hold: "border-transparent",
+  Wait: "border-transparent font-normal text-muted",
+};
+
+/** The signal. The two to act on stand out, and not by a colour, as green and red are for prices. */
+export const ActMark = ({ act }: { act: Act }) => <span className={`inline-block w-12 rounded-sm border text-center font-semibold ${LOOKS[act]}`}>{act}</span>;
 
 /** Where the words need more. */
 const WHY: Partial<Record<StockSignal["stands"], string>> = {
@@ -14,14 +26,13 @@ const WHY: Partial<Record<StockSignal["stands"], string>> = {
   fades: "A close low enough to buy would leave it up less in a year than your rule asks, so none can",
 };
 
-/** What the rule has done on a stock, or why it hasn't. */
-export function Stands({ signal }: { signal: StockSignal }) {
-  const { stands, trade } = signal;
-  const quiet = !isNew(signal) && stands !== "owns";
+/** When to act on a stock, or what its signal waits for. */
+export function When({ signal, rule, now }: { signal: StockSignal; rule: Settings; now: Date }) {
+  const { mine, stands, trade } = signal;
   return (
-    <span title={WHY[stands]} className={isNew(signal) ? "font-semibold" : quiet ? "text-muted" : ""}>
-      {standsSays(signal)}
-      {trade && (
+    <span title={mine ? undefined : (WHY[stands] ?? floorSays(signal, rule) ?? waitSays(signal))}>
+      {whenSays(signal, now)}
+      {trade && !mine && (
         <>
           , <span className={toneOf(trade.gain)}>{formatPercent(100 * trade.gain)}</span>
         </>

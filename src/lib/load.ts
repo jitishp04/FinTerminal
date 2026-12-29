@@ -4,7 +4,7 @@ import { ApiError } from "./api";
 import { AT_ONCE, atMost } from "./atMost";
 import { localDate, weekdayBefore } from "./changes";
 import { DCA_TYPES, gradeMonths } from "./dca";
-import { type PastTrade, pastTrades, recordOf, tallyOf } from "./pastTrades";
+import { type PastTrade, pastTrades, recordOf } from "./pastTrades";
 import { MARKETS, type Performance, performanceOf, type SavedDay } from "./performance";
 import { rateSymbol, unitOf } from "./portfolio";
 import * as fred from "./providers/fred";
@@ -14,6 +14,7 @@ import * as yahoo from "./providers/yahoo";
 import { closesAt, steady, weekEnds } from "./risk";
 import { readSignal, type SignalList, type Signals } from "./ruleSignals";
 import { type Find, type Finds, fits, makesMoney, mightFit, nearestFirst } from "./signalFinder";
+import { isOpen, type LoggedTrade, readMine } from "./signalTrades";
 import { benchmarkFor } from "./thesis";
 import type { History, IndexFailure, IndexMap, IndexValuation, Makeup, PriceWeeks, Thesis, Valuation } from "./types";
 import { valueIndex } from "./valuation";
@@ -73,26 +74,30 @@ export async function loadTrends(symbols: string[], now = new Date()): Promise<T
   return { trends, changes: changes.flat(), failed, short };
 }
 
-/** Where the rule is on each stock after its last close, by name where Yahoo gives one. */
-export async function loadSignals({ symbols, ...rule }: SignalList, now = new Date()): Promise<Signals> {
+/** Where the rule is on each stock after its last close, those on the list and those you've logged and still own, by name where Yahoo gives one. */
+export async function loadSignals({ symbols: listed, ...rule }: SignalList, trades: LoggedTrade[] = [], now = new Date()): Promise<Signals> {
+  const open = new Map(trades.filter(isOpen).map((trade) => [trade.symbol, trade]));
+  // What you own is always checked, on the list or not.
+  const symbols = [...new Set([...open.keys(), ...listed])];
   if (symbols.length === 0) return { stocks: [], short: [], unknown: [], failed: [] };
   const short: string[] = [];
   const unknown: string[] = [];
   const failed: string[] = [];
-  const trades: PastTrade[] = [];
+  const past: PastTrade[] = [];
   // Without the names, the symbols do.
   const named = quotes(symbols).catch(() => []);
   const read = await atMost(AT_ONCE, symbols, async (symbol) => {
     try {
-      const { days } = steady((await yahoo.history(symbol)).days);
+      const { days: raw, splits } = await yahoo.history(symbol);
+      const { days } = steady(raw);
       const signal = readSignal(symbol, days, rule, localDate(now));
       if (!signal) {
         short.push(symbol);
         return undefined;
       }
-      const own = pastTrades(days, rule.rule, rule.cost);
-      trades.push(...own);
-      return { ...signal, past: tallyOf(own) };
+      past.push(...pastTrades(days, rule.rule, rule.cost));
+      const mine = open.get(symbol);
+      return { ...signal, ...(mine && { mine: readMine({ days, splits }, mine, rule) }) };
     } catch (error) {
       if (error instanceof ApiError && error.status === 404) unknown.push(symbol);
       else {
@@ -103,7 +108,7 @@ export async function loadSignals({ symbols, ...rule }: SignalList, now = new Da
   });
   const names = new Map((await named).map(({ symbol, name }) => [symbol, name]));
   const stocks = read.flatMap((signal) => (signal ? [{ ...signal, ...(names.has(signal.symbol) && { name: names.get(signal.symbol) }) }] : []));
-  return { stocks, record: recordOf(trades), short, unknown, failed };
+  return { stocks, record: recordOf(past), short, unknown, failed };
 }
 
 /** The S&P 500's stocks that make money and fit the rule by their last close. One quote for all says which of them can, and only their prices are asked for. */

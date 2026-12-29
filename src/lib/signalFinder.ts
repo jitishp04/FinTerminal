@@ -1,6 +1,7 @@
 // The Signals tab's other list: the S&P 500's stocks that make money and fit your rule, the nearest to a buy first. Pure.
 import type { Settings } from "./playground";
 import { called, STANDS, type StockSignal } from "./ruleSignals";
+import { isDue } from "./signalActs";
 import type { MemberTrend } from "./types";
 
 export interface Find extends StockSignal {
@@ -49,14 +50,14 @@ const NEAR = 0.05;
 const NAMED = 3;
 const list = new Intl.ListFormat("en-GB", { type: "conjunction" });
 
-/** The view's heading: "77 of 503 stocks fit your rule. 4 are within a 5% fall of a buy." */
-export function findsSay({ members, stocks, failed }: Finds): string {
+/** The view's heading: "77 of 503 stocks fit your rule. 4 are within a 5% fall of a buy." One you own already isn't a buy. */
+export function findsSay({ members, stocks, failed }: Finds, owned: string[], now: Date): string {
   if (stocks.length === 0) return failed > 0 ? `None of the ${members - failed} stocks it could check fits your rule.` : `None of the ${members} stocks fits your rule.`;
-  const fresh = stocks.filter(({ stands }) => stands === "buys");
+  const fresh = stocks.filter((each) => isDue(each, now) && !owned.includes(each.symbol));
   const near = stocks.filter((each) => (hasToFall(each) ?? -1) > -NEAR - 1e-9).length;
   const parts = [
     `${stocks.length} of ${members} stocks ${stocks.length === 1 ? "fits" : "fit"} your rule.`,
-    ...(fresh.length > 0 ? [`It buys ${fresh.length > NAMED ? fresh.length : list.format(fresh.map(called))} at the next close.`] : []),
+    ...(fresh.length > 0 ? [`${fresh.length} ${fresh.length === 1 ? "is" : "are"} a buy now${fresh.length > NAMED ? "" : `: ${list.format(fresh.map(called))}`}.`] : []),
     `${near === 0 ? "None" : near} ${near < 2 ? "is" : "are"} within a ${100 * NEAR}% fall of a buy.`,
   ];
   return parts.join(" ");

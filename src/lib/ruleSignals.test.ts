@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { YEAR } from "./algorithms";
 import { random } from "./dcf";
 import { COST, type Settings, WARM_UP } from "./playground";
-import { canBuy, closesSay, floorSays, headline, inOrder, nextSays, readSignal, RULE, RULE_START, standsSays, type StockSignal } from "./ruleSignals";
+import { canBuy, closesSay, floorSays, nextSays, readSignal, RULE, RULE_START, type StockSignal, waitSays } from "./ruleSignals";
 import type { DailyClose } from "./types";
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -141,26 +141,17 @@ describe("the prices where it next acts", () => {
 describe("in words", () => {
   const stock = (symbol: string, stands: StockSignal["stands"], more: Partial<StockSignal> = {}): StockSignal => ({ symbol, date: "2026-12-24", close: 100, swings: -1, stands, ...more });
 
-  it("heads the page with the new signals by name, or with how many the rule owns", () => {
-    expect(headline([stock("PFE", "buys", { name: "Pfizer Inc." }), stock("KO", "waits")])).toBe("1 new signal: the rule buys Pfizer.");
-    expect(headline([stock("PFE", "buys"), stock("KO", "sells"), stock("JNJ", "buys")])).toBe("3 new signals: the rule buys PFE and JNJ and sells KO.");
-    expect(headline([..."ABCD"].map((symbol, i) => stock(symbol, i ? "buys" : "sells")))).toBe("4 new signals: the rule buys 3 and sells 1.");
-    expect(headline([stock("PFE", "owns"), stock("KO", "waits")])).toBe("No new signals. The rule owns 1 of 2.");
-    expect(headline([stock("KO", "near")])).toBe("No new signals. The rule owns none of 1.");
-  });
-
-  it("says what the rule has done, and the price where it next acts", () => {
-    const says = (each: StockSignal) => [standsSays(each), nextSays(each)];
+  it("says why the rule doesn't have it, and the price where it next acts", () => {
+    const says = (each: StockSignal) => [waitSays(each), nextSays(each)];
     const trade = { bought: "2026-12-16", gain: 0.046 };
-    expect(says(stock("PFE", "owns", { trade, sellsAt: 28.461 }))).toEqual(["Bought 16 Dec 2026", "sells over 28.46"]);
-    expect(says(stock("PFE", "owns", { trade, sellsAt: 28.461, sellsIn: 4 }))).toEqual(["Bought 16 Dec 2026", "sells over 28.46, or in 4 days"]);
+    expect(says(stock("PFE", "owns", { trade, sellsAt: 28.461 }))).toEqual([undefined, "sells over 28.46"]);
+    expect(says(stock("PFE", "owns", { trade, sellsAt: 28.461, sellsIn: 4 }))[1]).toBe("sells over 28.46, or in 4 days");
     expect(says(stock("PFE", "owns", { trade, sellsIn: 2 }))[1]).toBe("sells in 2 days");
-    expect(says(stock("KO", "waits", { buysUnder: 90.78, buysOver: 80 }))).toEqual(["Waiting", "buys under 90.78"]);
-    expect(says(stock("NKE", "under", { buysUnder: 107, buysOver: 105 }))).toEqual(["Under its 200-day average", "buys from 105.00 to 107.00"]);
-    expect(says(stock("NKE", "weak", { buysUnder: 107, buysOver: 105 }))).toEqual(["Up too little in a year", "buys from 105.00 to 107.00"]);
-    expect(says(stock("NKE", "fades"))).toEqual(["Would be up too little in a year", undefined]);
-    expect(says(stock("NKE", "under"))).toEqual(["Under its 200-day average", undefined]);
-    expect(says(stock("NKE", "old", { date: "2026-03-03" }))).toEqual(["No close since 3 Mar 2026", undefined]);
+    expect(says(stock("KO", "waits", { buysUnder: 90.78, buysOver: 80 }))[1]).toBe("buys under 90.78");
+    expect(says(stock("NKE", "under", { buysUnder: 107, buysOver: 105 }))).toEqual(["under its 200-day average", "buys from 105.00 to 107.00"]);
+    expect(says(stock("NKE", "weak", { buysUnder: 107, buysOver: 105 }))).toEqual(["up too little in a year", "buys from 105.00 to 107.00"]);
+    expect(says(stock("NKE", "fades"))).toEqual(["would be up too little in a year", undefined]);
+    expect(says(stock("NKE", "old", { date: "2026-03-03" }))).toEqual(["no close since 3 Mar 2026", undefined]);
   });
 
   it("says what the price has to stay over, unless that's said already", () => {
@@ -175,10 +166,5 @@ describe("in words", () => {
     expect(closesSay([stock("KO", "waits"), stock("OLD", "old", { date: "2020-01-01" })])).toBe("At the close on 24 Dec 2026");
     expect(closesSay([stock("KO", "waits"), stock("VOLV-B.ST", "waits", { date: "2026-12-23" })])).toBe("At each one's last close, from 23 Dec 2026 to 24 Dec 2026");
     expect(closesSay([])).toBe("");
-  });
-
-  it("puts what's new first, then what it owns, then the nearest to a buy", () => {
-    const stocks = [stock("A", "under"), stock("B", "waits", { swings: 0.5 }), stock("C", "waits", { swings: -1.5 }), stock("D", "owns"), stock("E", "sells"), stock("F", "buys")];
-    expect(inOrder(stocks).map(({ symbol }) => symbol).join("")).toBe("FEDCBA");
   });
 });

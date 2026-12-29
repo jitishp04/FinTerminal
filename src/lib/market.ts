@@ -38,6 +38,19 @@ export function nextUsMarketChange(date: Date): Date {
   return new Date(time);
 }
 
+const closesAfter = new Map<string, Date>();
+
+/** When the US market closes next after its own close on a day: for "2026-12-24", on the 28th. */
+export function usCloseAfter(day: string): Date {
+  let close = closesAfter.get(day);
+  if (!close) {
+    // By 23:00 UTC it has closed, and it's still that day in New York.
+    close = nextUsMarketChange(nextUsMarketChange(new Date(`${day}T23:00:00Z`)));
+    closesAfter.set(day, close);
+  }
+  return close;
+}
+
 /** The year's weekday holidays, and the days that close early, as "12-25". */
 function daysOff(year: number): { holidays: string[]; early: string[] } {
   // Noon UTC is the same day in New York.

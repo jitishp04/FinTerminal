@@ -3,9 +3,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { GET, PUT } from "@/app/api/signals/route";
+import * as log from "@/app/api/signals/trades/route";
 import { COST } from "./playground";
 import { EMPTY_LIST, RULE_START } from "./ruleSignals";
-import { checkSignalList, readSignalList } from "./signalList";
+import { checkSignalList, readSignalList, readTrades } from "./signalList";
 
 let folder: string;
 
@@ -53,5 +54,36 @@ describe("the signals' list on the server", () => {
     await writeFile(join(folder, "signals.json"), "{half");
     await expect(readSignalList()).rejects.toThrow("signals.json");
     expect(await readFile(join(folder, "signals.json"), "utf8")).toBe("{half");
+  });
+});
+
+describe("the trades you've logged, on the server", () => {
+  const OPEN = { symbol: "KO", name: "The Coca-Cola Company", bought: "2026-12-04", price: 80.5, cost: 0.005 };
+  const DONE = { symbol: "VOLV-B.ST", bought: "2026-11-02", price: 300, cost: 0.001, sold: "2026-12-01", soldFor: 310 };
+  const put = (body: unknown, origin = `http://${HOST}`) =>
+    log.PUT(new Request(`http://${HOST}/api/signals/trades`, { method: "PUT", headers: { host: HOST, origin, "content-type": "application/json" }, body: JSON.stringify(body) }));
+
+  it("are none until one is saved, and then in a file of their own", async () => {
+    expect(await readTrades()).toEqual([]);
+    expect(await (await put([DONE, OPEN])).json()).toEqual([DONE, OPEN]);
+    expect(JSON.parse(await readFile(join(folder, "signal-trades.json"), "utf8"))).toEqual([DONE, OPEN]);
+    expect(await (await log.GET(new Request(`http://${HOST}/api/signals/trades`, { headers: { host: HOST } }))).json()).toEqual([DONE, OPEN]);
+  });
+
+  it("only answer this PC", async () => {
+    expect((await put([OPEN], "https://example.com")).status).toBe(403);
+  });
+
+  it("are refused where something's missing or can't be, and leave what's saved", async () => {
+    await put([OPEN]);
+    const wrong = [{}, null, [{ ...OPEN, price: 0 }], [{ ...OPEN, bought: "4 Dec" }], [{ ...OPEN, symbol: "not one!" }], [{ ...DONE, sold: "2026-11-01" }], [{ ...DONE, soldFor: undefined }], [{ ...OPEN, soldFor: 90 }], [OPEN, OPEN]];
+    for (const body of wrong) expect((await put(body)).status).toBe(400);
+    expect(await readTrades()).toEqual([OPEN]);
+  });
+
+  it("say so when the file can't be read, and leave it as it is", async () => {
+    await writeFile(join(folder, "signal-trades.json"), "[half");
+    await expect(readTrades()).rejects.toThrow("signal-trades.json");
+    expect(await readFile(join(folder, "signal-trades.json"), "utf8")).toBe("[half");
   });
 });

@@ -1,0 +1,73 @@
+// What each stock on the Signals tab asks of you now, by your rule and the trades you've logged: Buy, Sell, Hold or Wait,
+// and at which close. It's the rule's answer and no advice, and you place every order yourself. Pure.
+import { formatDay, formatDayOfYear } from "./format";
+import { covers } from "./live";
+import { isUsMarketOpen, nextUsMarketChange, usCloseAfter } from "./market";
+import { called, closesSay, nextSays, STANDS, type StockSignal, waitSays } from "./ruleSignals";
+
+/** In the order worth reading. */
+export const ACTS = ["Buy", "Sell", "Hold", "Wait"] as const;
+export type Act = (typeof ACTS)[number];
+
+/** A signal is for the close after its own. Only New York's hours are known here, so elsewhere it stands until a new close is in. */
+const hasPassed = ({ symbol, date }: StockSignal, now: Date) => covers(symbol) && usCloseAfter(date) <= now;
+
+/** Sell and Hold are for what you've logged. A buy is for one close: once that has passed, the rule has bought and you'd be late. */
+export function actOf(signal: StockSignal, now: Date): Act {
+  if (signal.mine) return signal.mine.sells ? "Sell" : "Hold";
+  return signal.stands === "buys" && !hasPassed(signal, now) ? "Buy" : "Wait";
+}
+
+export const isDue = (signal: StockSignal, now: Date) => ["Buy", "Sell"].includes(actOf(signal, now));
+
+/** What to act on first, then what you own, then the rest in the rule's order, the nearest to a buy first. */
+export const byAct = (stocks: StockSignal[], now: Date) =>
+  stocks.toSorted(
+    (a, b) => ACTS.indexOf(actOf(a, now)) - ACTS.indexOf(actOf(b, now)) || STANDS.indexOf(a.stands) - STANDS.indexOf(b.stands) || (a.swings ?? 0) - (b.swings ?? 0),
+  );
+
+/** "15 Dec", or "15 Dec 2025" in another year. */
+export const shortDay = (date: string, now: Date) => (date.startsWith(String(now.getFullYear())) ? formatDayOfYear(date) : formatDay(date));
+
+const time = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit" });
+const weekday = new Intl.DateTimeFormat("en-GB", { weekday: "long" });
+
+/** The market's next close, in this PC's time: "at the close today, 22:00", or "at the close on Monday, 22:00". */
+function nextClose(symbol: string, now: Date): string {
+  if (!covers(symbol)) return "at the next close";
+  const change = nextUsMarketChange(now);
+  const close = isUsMarketOpen(now) ? change : nextUsMarketChange(change);
+  return `at the close ${close.toDateString() === now.toDateString() ? "today" : `on ${weekday.format(close)}`}, ${time.format(close)}`;
+}
+
+/** When to act, or what it's waiting for. The rule's own gain so far goes after it, where it owns the stock and you don't. */
+export function whenSays(signal: StockSignal, now: Date): string {
+  const { symbol, mine, stands, trade, date } = signal;
+  if (mine && stands !== "old") return mine.sells ? nextClose(symbol, now) : nextSays({ ...signal, ...mine })!;
+  if (stands === "buys") return hasPassed(signal, now) ? `the buy was for the close on ${formatDayOfYear(usCloseAfter(date).getTime())}` : nextClose(symbol, now);
+  if (trade) return `the rule ${stands === "sells" ? "sells what it bought" : "bought"} ${shortDay(trade.bought, now)}`;
+  return nextSays(signal) ?? waitSays(signal)!;
+}
+
+const list = new Intl.ListFormat("en-GB", { type: "conjunction" });
+/** More names than this in the heading are a count. */
+const NAMED = 3;
+
+/** The page's heading: "2 signals: buy Coca-Cola, sell McDonald's." */
+export function headline(stocks: StockSignal[], now: Date): string {
+  const due = stocks.filter((each) => isDue(each, now));
+  const named = (act: Act) => {
+    const those = due.filter((each) => actOf(each, now) === act);
+    return those.length > 0 ? [`${act.toLowerCase()} ${due.length > NAMED ? those.length : list.format(those.map(called))}`] : [];
+  };
+  if (due.length > 0) return `${due.length} ${due.length === 1 ? "signal" : "signals"}: ${[...named("Buy"), ...named("Sell")].join(", ")}.`;
+  const owned = stocks.filter(({ mine }) => mine).length;
+  return owned > 0 ? `No signals. You own ${owned} of ${stocks.length}.` : `No signals on ${stocks.length === 1 ? "this stock" : `these ${stocks.length} stocks`}.`;
+}
+
+/** When the closes are from, and that a newer one isn't in yet. A day's close comes in once that day is over in New York. */
+export function freshSays(stocks: StockSignal[], now: Date): string {
+  const behind = stocks.filter((each) => each.stands !== "old" && hasPassed(each, now)).map(({ date }) => usCloseAfter(date).getTime());
+  const says = closesSay(stocks);
+  return behind.length > 0 ? `${says}. The one on ${formatDay(Math.max(...behind))} comes in overnight` : says;
+}

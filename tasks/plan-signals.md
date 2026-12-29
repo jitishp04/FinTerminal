@@ -29,6 +29,18 @@ The same rule on 492 of the S&P 500's stocks since 2001, in Python, counting a t
 - **The app's own rule gives the same,** on all 499 with enough prices and without looking at when each joined the index: 3,044 trades, 77% won, +1.37 ± 0.69 (+1.34 to 2012, +1.40 from 2013).
 - **What this doesn't show:** companies that left the index aren't in the prices, which flatters every figure here. I tried about ten traits, and one of ten can look good by luck. On average the trades lost money in 2002 and 2008. That a company makes money couldn't be tested, as there are no free earnings from back then: it's common sense, not a finding. Only US stocks were tried.
 
+## The rule as a whole account, tried on 28 December 2026
+The figures above are averages of trades, which count one on a quiet day as much as twenty in a crash. So the rule was run as an account too: today's S&P 500 members, each while it was in the index, from 2001, with the money split over 10 equal places and what's idle in cash. Two programs, written apart, agree.
+
+| Cost of each buy and each sale | The rule, a year | From 2013 | Worst fall |
+|---|---|---|---|
+| 0.10% | 7.3% | 9.2% | -31% |
+| 0.25% | 5.9% | 7.5% | -33% |
+| 0.50% | 3.8% | 4.9% | -35% |
+| The S&P 500 with dividends, held | 8.8% | 14.4% | -55% |
+
+At 0.10%, 77% of its 2,011 trades won, with 2.85% a trade in 37 days, and 43% of the money was in stocks. It fell less than the index and made less, and the cost decides how much less: a broker's fee and a currency exchange both count. The companies that have left the index are missing, which flatters the rule. So the tab shows Buy and Sell, and a log that tells you how your own trades did.
+
 ## The rule
 | Setting | Starts at | Notes |
 |---|---|---|
@@ -119,7 +131,34 @@ It's the Playground's mean reversion with three new settings, so one function do
 **Verification:** tests, no network. In the browser.
 **Dependencies:** Task 5. **Files:** `signalFinder.ts`, `load.ts`, `yahoo.ts`, a route, `SignalFinder.tsx`, tests. **Scope:** L.
 
+### Task 7 (#267): Buy, Sell, Hold and Wait, and a log of your own trades
+**Description:** Each stock says what the rule would have you do and when, and "I bought it" and "I sold it" log what you did. Sell and Hold are about your own trade, from the day you bought.
+
+**Acceptance criteria:**
+- [ ] A trade logged on the rule's own days holds and sells on the days the rule does.
+- [ ] A sell stays until you log the sale. A buy goes once the close it's for has passed, by New York's hours.
+- [ ] A stock you own is checked, on the list or not, and on Home.
+- [ ] A split since you bought doesn't change your gain.
+- [ ] The log is a file of its own in the data folder, for this PC only, and a trade logged by mistake can be taken out.
+
+**Verification:** tests, no network. In the browser.
+**Dependencies:** Tasks 2 and 4. **Files:** `signalActs.ts`, `signalTrades.ts`, `signalList.ts`, a route, `RuleSignals.tsx`, `SignalLog.tsx`, tests. **Scope:** L.
+
+### Task 8 (#268): Your trades beside the S&P 500, and how many stocks at once
+**Description:** What the trades you finished made after costs, beside the index over the same days, and how many places the money is split over.
+
+**Acceptance criteria:**
+- [ ] With few trades, it says they can't tell skill from luck.
+- [ ] It says when every place is used.
+- [ ] A finished trade can be removed.
+- [ ] The cost says what it covers.
+
+**Verification:** tests, no network. In the browser.
+**Dependencies:** Task 7. **Files:** `signalTrades.ts`, `load.ts`, a route, `RuleSignals.tsx`, tests. **Scope:** M.
+
 ## Left out, for later if you want it
+- **Placing the orders.** The app never trades: you do, with your broker.
+- **Amounts of money.** The log keeps days, prices and costs, and its results are percentages.
 - **The finder on Stockholm's stocks.** The rule hasn't been tried on them, and there's no free list of an index's members to start from yet.
 - **More than one list or rule at a time.**
 - **A stop at a loss.** Not tried yet, and mean reversion buys what is falling, so it needs its own test.
@@ -128,7 +167,7 @@ It's the Playground's mean reversion with three new settings, so one function do
 ## Risks
 | Risk | Impact | Mitigation |
 |---|---|---|
-| A signal is read as advice | High | It names the rule, not you. The page says what a signal means, and the wording never says to buy |
+| A signal is read as advice | High | Buy and Sell are the rule's answer, and the page says so. How the rule did as a whole account is above, and past and own results are always beside what holding made |
 | A high share won is read as an edge | High | What holding made in as many days is beside it, and the sentence says when it could be luck |
 | Moving the settings until the past looks good | High | The page says so, and the Playground's Luck and Other settings tabs test the same rule |
 | Today's well-known stocks are the ones that lasted | Medium | Said on the page |

@@ -46,7 +46,7 @@ export const MENU: Page[] = [
     title: "Watchlist",
     tabs: [
       { slug: "", title: "Watchlist", fn: "W" },
-      { slug: "signals", title: "Signals", fn: "W", arg: "SIGNALS", description: "Your mean reversion rule on a list of stocks: which met it, and the price where it next acts" },
+      { slug: "signals", title: "Signals", fn: "W", arg: "SIGNALS", description: "Buy, Sell, Hold or Wait by your mean reversion rule on a list of stocks, and a log of your trades" },
     ],
   },
   {

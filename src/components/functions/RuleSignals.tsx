@@ -61,7 +61,7 @@ export function RuleSignals({ onOpen }: { onOpen: OnOpen }) {
   return (
     <div className="@container h-full">
       <div className="-m-(--pad) flex min-h-[calc(100%+2*var(--pad))] flex-col @4xl:h-[calc(100%+2*var(--pad))] @4xl:flex-row">
-        <div className="@container flex min-w-0 flex-1 flex-col gap-4 p-(--pad) @4xl:overflow-y-auto">
+        <div className="@container relative flex min-w-0 flex-1 flex-col gap-4 p-(--pad) @4xl:overflow-y-auto">
           {saveError && (
             <p role="alert" className="text-warn">
               Couldn&apos;t save: {saveError.message}
@@ -79,7 +79,7 @@ export function RuleSignals({ onOpen }: { onOpen: OnOpen }) {
           )}
         </div>
         {/* After the signals, which come first where it's narrow. */}
-        <section aria-label="Your rule" className="flex shrink-0 flex-col gap-4 border-t border-border p-(--pad) @4xl:order-first @4xl:w-72 @4xl:overflow-y-auto @4xl:border-t-0 @4xl:border-r">
+        <section aria-label="Your rule" className="relative flex shrink-0 flex-col gap-4 border-t border-border p-(--pad) @4xl:order-first @4xl:w-72 @4xl:overflow-y-auto @4xl:border-t-0 @4xl:border-r">
           <Rule list={list} onChange={change} onOpen={onOpen} />
           <Stocks list={list} onChange={change} />
           <p className="text-xs text-muted">

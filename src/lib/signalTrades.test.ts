@@ -2,24 +2,26 @@ import { describe, expect, it } from "vitest";
 import { random } from "./dcf";
 import { type Settings, tradesOf } from "./playground";
 import { readSignal, RULE } from "./ruleSignals";
-import { logBuy, logSale, type LoggedTrade, readMine } from "./signalTrades";
+import { closesOn, finishedOf, logBuy, logSale, type LoggedTrade, myRecord, readMine } from "./signalTrades";
 import type { DailyClose } from "./types";
 
 const TODAY = "2026-12-29";
 const KO: LoggedTrade = { symbol: "KO", bought: "2026-12-04", price: 80, cost: 0.005 };
 
 describe("the log", () => {
-  it("takes a buy, with the price typed either way", () => {
+  it("takes a buy, with the price and the cost typed either way", () => {
     const stock = { symbol: "VOLV-B.ST", name: "AB Volvo" };
-    expect(logBuy([KO], stock, { date: "2026-12-28", price: "299,80" }, 0.005, TODAY)).toEqual({ ok: true, trades: [KO, { ...stock, bought: "2026-12-28", price: 299.8, cost: 0.005 }] });
+    expect(logBuy([KO], stock, { date: "2026-12-28", price: "299,80", cost: "0,50" }, TODAY)).toEqual({ ok: true, trades: [KO, { ...stock, bought: "2026-12-28", price: 299.8, cost: 0.005 }] });
   });
 
   it("refuses a second buy of one you own, a day to come, and what isn't a price", () => {
-    const buy = (symbol: string, date: string, price: string) => logBuy([KO], { symbol }, { date, price }, 0, TODAY);
+    const buy = (symbol: string, date: string, price: string, cost = "0") => logBuy([KO], { symbol }, { date, price, cost }, TODAY);
     expect(buy("KO", TODAY, "80")).toEqual({ ok: false, error: "You've logged KO already. Log its sale first." });
     expect(buy("PEP", "2026-12-30", "80")).toEqual({ ok: false, error: "That day hasn't come yet." });
     expect(buy("PEP", "", "80")).toEqual({ ok: false, error: "Choose the day." });
     expect(buy("PEP", TODAY, "eighty")).toEqual({ ok: false, error: "Type the price as a number above 0." });
+    for (const cost of ["", "50", "half"]) expect(buy("PEP", TODAY, "80", cost)).toEqual({ ok: false, error: "Type the cost as a percentage from 0 to 10, such as 0.5." });
+    expect(buy("PEP", TODAY, "80").ok).toBe(true);
   });
 
   it("takes the sale of one you own, from the day you bought it, and then it can be bought again", () => {
@@ -27,7 +29,7 @@ describe("the log", () => {
     expect(logSale([KO], "KO", { date: TODAY, price: "88" }, TODAY)).toEqual({ ok: true, trades: [sale] });
     expect(logSale([KO], "KO", { date: "2026-12-03", price: "88" }, TODAY)).toEqual({ ok: false, error: "That's before you bought it." });
     expect(logSale([sale], "KO", { date: TODAY, price: "88" }, TODAY).ok).toBe(false);
-    expect(logBuy([sale], { symbol: "KO" }, { date: TODAY, price: "88" }, 0, TODAY).ok).toBe(true);
+    expect(logBuy([sale], { symbol: "KO" }, { date: TODAY, price: "88", cost: "0.5" }, TODAY).ok).toBe(true);
   });
 
   it("keeps what you paid as shares are now, after a split", () => {
@@ -86,5 +88,29 @@ describe("readMine", () => {
   it("puts what you paid in today's shares, where they've split since", () => {
     const split = { days: daysOf(FALL), splits: [{ date: "2020-01-08", ratio: 2 }, { date: "2020-01-03", ratio: 5 }] };
     expect(readMine(split, { ...KO, bought: "2020-01-07", price: 178, cost: 0 }, { rule })).toMatchObject({ price: 89, gain: expect.closeTo(88 / 89 - 1, 12) });
+  });
+});
+
+describe("the trades you finished", () => {
+  const done = (symbol: string, bought: string, sold: string, soldFor: number): LoggedTrade => ({ symbol, bought, price: 100, cost: 0.005, sold, soldFor });
+
+  it("have their gain after both costs, beside the index over the same days, the latest sale first", () => {
+    const index = { "2026-12-01": 6000, "2026-12-08": 6060, "2026-12-10": 5940 };
+    const [last, first] = finishedOf([done("KO", "2026-12-01", "2026-12-08", 110), KO, done("PEP", "2026-12-08", "2026-12-10", 100)], index);
+    expect(last).toEqual({ trade: expect.objectContaining({ symbol: "PEP" }), gain: expect.closeTo(0.995 ** 2 - 1, 12), index: expect.closeTo(5940 / 6060 - 1, 12) });
+    expect(first).toEqual({ trade: expect.objectContaining({ symbol: "KO" }), gain: expect.closeTo(1.1 * 0.995 ** 2 - 1, 12), index: expect.closeTo(0.01, 12) });
+    expect(myRecord([last, first])).toEqual({ trades: 2, won: 0.5, gain: expect.closeTo((last.gain + first.gain) / 2, 12), over: expect.closeTo((last.gain + first.gain - last.index! - first.index!) / 2, 12) });
+  });
+
+  it("are compared once the index is in for all of them, and not before", () => {
+    const trades = [done("KO", "2026-12-01", "2026-12-08", 110)];
+    expect(finishedOf(trades)).toEqual([{ trade: trades[0], gain: expect.closeTo(1.1 * 0.995 ** 2 - 1, 12) }]);
+    expect(myRecord(finishedOf(trades))).toBeUndefined();
+    expect(myRecord([])).toBeUndefined();
+  });
+
+  it("take the index's last close where a day has none, as on a weekend or before it's in", () => {
+    const days = [{ date: "2026-12-24", close: 7000, adjClose: 7000 }, { date: "2026-12-28", close: 7070, adjClose: 7070 }];
+    expect(closesOn(["2026-12-27", "2026-12-28", "2026-12-29", "2026-12-01"], days)).toEqual({ "2026-12-27": 7000, "2026-12-28": 7070, "2026-12-29": 7070 });
   });
 });

@@ -16,11 +16,15 @@ export interface SignalList {
   rule: Settings;
   /** What each buy and each sale costs, as a fraction. */
   cost: number;
+  /** How many stocks the money is split over, in equal parts. */
+  places: number;
 }
 
 /** What held up best on years and stocks that had no part in choosing it. See tasks/plan-signals.md. */
 export const RULE_START: Settings = { days: 50, swings: 2, above: 1, year: 30, limit: 0 };
-export const EMPTY_LIST: SignalList = { symbols: [], rule: RULE_START, cost: COST };
+/** As the whole account was tried with. See the same plan. */
+const PLACES = 10;
+export const EMPTY_LIST: SignalList = { symbols: [], rule: RULE_START, cost: COST, places: PLACES };
 
 /**
  * Where the rule is on a stock after its last close, those worth reading first:
@@ -106,7 +110,7 @@ function buyLevel(closes: Float64Array, { days, swings }: Settings): number {
 }
 
 /** Where the rule is on one stock. `today` is the date now, as "2026-12-28". Undefined with too few prices. */
-export function readSignal(symbol: string, days: DailyClose[], { rule, cost }: Omit<SignalList, "symbols">, today: string): StockSignal | undefined {
+export function readSignal(symbol: string, days: DailyClose[], { rule, cost }: Pick<SignalList, "rule" | "cost">, today: string): StockSignal | undefined {
   // It can trade from the day after the warm-up.
   if (days.length <= WARM_UP + 1) return undefined;
   const closes = Float64Array.from(days, ({ adjClose }) => adjClose);

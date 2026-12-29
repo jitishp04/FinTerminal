@@ -17,13 +17,14 @@ import { Choice, SettingField } from "./SettingField";
 import { ActMark, change, Distance, When } from "./SignalCells";
 import { SignalFinder } from "./SignalFinder";
 import { LogForm } from "./SignalLog";
+import { Figures, FinishedTrades, MyResults } from "./SignalResults";
 import { Slider } from "./Slider";
 import { SourceError } from "./SourceError";
 import { StockField } from "./StockField";
 import { StockName } from "./StockName";
 import { NAME, Table } from "./Table";
 import { usePortfolio } from "./usePortfolio";
-import { hasStocks, useNow, useSignalCheck, useSignalList, useSignalTrades } from "./useSignalList";
+import { hasStocks, useIndexCloses, useNow, useSignalCheck, useSignalList, useSignalTrades } from "./useSignalList";
 import { useWatchlist } from "./useWatchlist";
 
 type OnOpen = (command: Command) => void;
@@ -105,7 +106,7 @@ interface PartProps {
 }
 
 function Rule({ list, onChange, onOpen }: PartProps & { onOpen: OnOpen }) {
-  const { rule, cost } = list;
+  const { rule, cost, places } = list;
   /** The Playground keeps its own rule, so it takes this one with it. */
   const take = () => {
     const setup = readSetup(setupStore.getSnapshot());
@@ -123,7 +124,11 @@ function Rule({ list, onChange, onOpen }: PartProps & { onOpen: OnOpen }) {
         {RULE.settings.map((setting) => (
           <SettingField key={setting.id} setting={setting} value={rule[setting.id]} onChange={(value) => onChange({ ...list, rule: { ...rule, [setting.id]: value } })} />
         ))}
-        <Slider label="Cost of each trade" min={0} max={MAX_COST} step={0.0005} value={cost} text={`${(100 * cost).toFixed(2)}%`} onChange={(next) => onChange({ ...list, cost: next })} />
+        <div>
+          <Slider label="Cost of each buy or sale" min={0} max={MAX_COST} step={0.0005} value={cost} text={`${(100 * cost).toFixed(2)}%`} onChange={(next) => onChange({ ...list, cost: next })} />
+          <p className="text-xs text-muted">Your broker&apos;s fee, and the currency exchange for a foreign stock. Where there&apos;s a lowest fee, a small order costs more.</p>
+        </div>
+        <Slider label="Stocks at once" min={1} max={MAX_QUOTE_SYMBOLS} step={1} value={places} text={`${places}, ${Math.round(100 / places)}% each`} onChange={(next) => onChange({ ...list, places: next })} />
       </div>
       {!canBuy(rule) && (
         <p role="status" className="text-xs text-warn">
@@ -217,11 +222,25 @@ interface CheckedProps extends PartProps {
 function Checked({ list, trades, save, signals, error, now, onChange, onOpen }: CheckedProps) {
   /** The stock whose trade is being logged, and the button that opened it. */
   const [logging, setLogging] = useState<{ symbol: string; button: HTMLButtonElement }>();
+  /** The trade just taken out, and the log before. */
+  const [undo, setUndo] = useState<{ name: string; before: LoggedTrade[] }>();
+  const index = useIndexCloses(trades);
   const rows = rowsOf(list, trades, signals, now);
   const stocks = rows.flatMap(({ signal }) => (signal ? [signal] : []));
   const none = <span className="text-muted">—</span>;
+  const remove = (trade: LoggedTrade) =>
+    save.mutate(
+      trades.filter((each) => each !== trade),
+      {
+        onSuccess: () => {
+          setLogging(undefined);
+          setUndo({ name: called(trade), before: trades });
+        },
+      },
+    );
   const log = (symbol: string, button: HTMLButtonElement) => {
     save.reset();
+    setUndo(undefined);
     setLogging(logging?.symbol === symbol ? undefined : { symbol, button });
   };
   return (
@@ -231,6 +250,21 @@ function Checked({ list, trades, save, signals, error, now, onChange, onOpen }: 
         <p className="text-xs text-muted">{freshSays(stocks, now)}</p>
       </div>
       {error && <SourceError error={error} />}
+      {trades.length > 0 && <MyResults trades={trades} index={index.data} places={list.places} />}
+      {/* A form shows its own. */}
+      {save.error && !logging && (
+        <p role="alert" className="text-warn">
+          Couldn&apos;t save: {save.error.message}
+        </p>
+      )}
+      {undo && (
+        <p role="status">
+          Took {undo.name} out of your log.{" "}
+          <button type="button" autoFocus disabled={save.isPending} onClick={() => save.mutate(undo.before, { onSuccess: () => setUndo(undefined) })} className={`${BUTTON} text-link!`}>
+            Undo
+          </button>
+        </p>
+      )}
       {/* The titles stay at the very top: under the page's own space there, rows would show over them. */}
       <div className="@container [--edge:0px] @4xl:[&_thead]:-top-(--pad)">
         <Table<Row>
@@ -247,6 +281,7 @@ function Checked({ list, trades, save, signals, error, now, onChange, onOpen }: 
                 trades={trades}
                 cost={list.cost}
                 save={save}
+                onRemove={remove}
                 onClose={() => {
                   setLogging(undefined);
                   logging.button.focus();
@@ -372,6 +407,8 @@ function Checked({ list, trades, save, signals, error, now, onChange, onOpen }: 
           ]}
         />
       </div>
+      <FinishedTrades trades={trades} index={index.data} now={now} busy={save.isPending} onRemove={remove} onOpen={onOpen} />
+      {index.error && <SourceError error={index.error} />}
       {signals && <PastTrades record={signals.record} stocks={stocks.length} />}
     </>
   );
@@ -404,17 +441,5 @@ function PastTrades({ record, stocks }: { record?: TradeRecord; stocks: number }
     { figure: change(gain), what: "a trade, after costs" },
     { figure: change(gain - over), what: "holding for as long" },
   ];
-  return (
-    <section aria-label="Past trades" className="flex flex-wrap items-center justify-between gap-x-10 gap-y-2 border-y border-border py-2">
-      <dl className="flex flex-wrap gap-x-8 gap-y-2">
-        {figures.map(({ figure, what }) => (
-          <div key={what} className="flex flex-col-reverse">
-            <dt className="text-xs text-muted">{what}</dt>
-            <dd className="text-lg leading-tight font-semibold">{figure}</dd>
-          </div>
-        ))}
-      </dl>
-      <p className="max-w-[46ch] text-xs">{recordSays(record)}</p>
-    </section>
-  );
+  return <Figures label="Past trades" figures={figures} says={recordSays(record)} />;
 }

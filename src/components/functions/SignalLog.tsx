@@ -14,13 +14,14 @@ interface LogFormProps {
   /** What a buy logged now costs, as a fraction. */
   cost: number;
   save: ReturnType<typeof useSignalTrades>["save"];
+  onRemove: (trade: LoggedTrade) => void;
   onClose: () => void;
 }
 
 /** Under a stock's row: the day and the price of what you did with your broker. The log changes nothing there. */
-export function LogForm({ signal, trade, trades, cost, save, onClose }: LogFormProps) {
+export function LogForm({ signal, trade, trades, cost, save, onRemove, onClose }: LogFormProps) {
   const today = localDate(new Date());
-  const [typed, setTyped] = useState({ date: today, price: signal.close.toFixed(priceDecimals(signal.close)) });
+  const [typed, setTyped] = useState({ date: today, price: signal.close.toFixed(priceDecimals(signal.close)), cost: (100 * cost).toFixed(2) });
   const [invalid, setInvalid] = useState<string>();
   const price = useRef<HTMLInputElement>(null);
   useEffect(() => price.current?.select(), []);
@@ -30,15 +31,14 @@ export function LogForm({ signal, trade, trades, cost, save, onClose }: LogFormP
     setInvalid(undefined);
     setTyped({ ...typed, ...change });
   };
-  const keep = (next: LoggedTrade[]) => save.mutate(next, { onSuccess: onClose });
   const error = invalid ?? save.error?.message;
   return (
     <form
       aria-label={trade ? `Log your sale of ${name}` : `Log your buy of ${name}`}
       onSubmit={(e) => {
         e.preventDefault();
-        const logged = trade ? logSale(trades, signal.symbol, typed, today, signal.mine?.price) : logBuy(trades, signal, typed, cost, today);
-        if (logged.ok) keep(logged.trades);
+        const logged = trade ? logSale(trades, signal.symbol, typed, today, signal.mine?.price) : logBuy(trades, signal, typed, today);
+        if (logged.ok) save.mutate(logged.trades, { onSuccess: onClose });
         else setInvalid(logged.error);
       }}
       onKeyDown={(e) => e.key === "Escape" && onClose()}
@@ -52,6 +52,12 @@ export function LogForm({ signal, trade, trades, cost, save, onClose }: LogFormP
         Price of a share
         <input ref={price} inputMode="decimal" autoComplete="off" value={typed.price} onChange={(e) => type({ price: e.target.value })} className={`${FIELD} w-28 text-sm text-foreground`} />
       </label>
+      {!trade && (
+        <label title="The broker's fee and any currency exchange, for the buy, and the same again for the sale" className="flex flex-col text-xs text-muted">
+          Cost each way, %
+          <input inputMode="decimal" autoComplete="off" value={typed.cost} onChange={(e) => type({ cost: e.target.value })} className={`${FIELD} w-24 text-sm text-foreground`} />
+        </label>
+      )}
       <span className="flex gap-2">
         <button type="submit" disabled={save.isPending} className={PRIMARY}>
           {trade ? "Log the sale" : "Log the buy"}
@@ -61,7 +67,7 @@ export function LogForm({ signal, trade, trades, cost, save, onClose }: LogFormP
         </button>
       </span>
       {trade && (
-        <button type="button" disabled={save.isPending} onClick={() => keep(trades.filter((each) => each !== trade))} className="text-xs text-link hover:underline focus-visible:outline focus-visible:outline-accent">
+        <button type="button" disabled={save.isPending} onClick={() => onRemove(trade)} className="text-xs text-link hover:underline focus-visible:outline focus-visible:outline-accent">
           Logged by mistake? Take the buy out
         </button>
       )}

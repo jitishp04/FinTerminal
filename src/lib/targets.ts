@@ -97,7 +97,7 @@ export function typedRules({ holdings, rules = NO_RULES }: Portfolio): TypedRule
 }
 
 /** "10", "10%", "12,5" → a fraction. Undefined when it's empty, and NaN when it isn't a percentage. */
-function readPercent(text: string): number | undefined {
+export function readPercent(text: string): number | undefined {
   const plain = text.replace(/[\s%]/g, "").replace(",", ".");
   if (!plain) return undefined;
   const percent = /^(\d+\.?\d*|\.\d+)$/.test(plain) ? Number(plain) : NaN;

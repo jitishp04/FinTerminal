@@ -8,7 +8,7 @@ import { dataDir, writeData } from "./dataDir";
 import { readSettings } from "./playground";
 import { readCost } from "./playgroundSetup";
 import { EMPTY_LIST, RULE, RULE_START, type SignalList } from "./ruleSignals";
-import { isOpen, type LoggedTrade } from "./signalTrades";
+import { isOpen, type LoggedTrade, MOST_COST } from "./signalTrades";
 import { MAX_QUOTE_SYMBOLS } from "./types";
 import { checkSymbols } from "./watchlistFile";
 
@@ -18,8 +18,9 @@ const TRADES = "signal-trades.json";
 /** A list and a rule to save or check, or a 400 saying what's wrong with them. A setting it can't have goes back to its start. */
 export function checkSignalList(value: unknown): SignalList {
   if (typeof value !== "object" || value === null) throw new ApiError(400, 'Send the list as { "symbols": ["KO", "PEP"], "rule": { "days": 50 }, "cost": 0.001 }.');
-  const { symbols, rule, cost } = value as Record<string, unknown>;
-  return { symbols: checkSymbols(symbols), rule: readSettings(RULE, rule, RULE_START), cost: readCost(cost) };
+  const { symbols, rule, cost, places } = value as Record<string, unknown>;
+  const fits = Number.isInteger(places) && (places as number) >= 1 && (places as number) <= MAX_QUOTE_SYMBOLS;
+  return { symbols: checkSymbols(symbols), rule: readSettings(RULE, rule, RULE_START), cost: readCost(cost), places: fits ? (places as number) : EMPTY_LIST.places };
 }
 
 const isDay = (value: unknown): value is string => typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value);
@@ -27,9 +28,10 @@ const isPrice = (value: unknown): value is number => typeof value === "number" &
 
 function checkTrade(value: unknown): LoggedTrade {
   const { symbol, name, bought, price, cost, sold, soldFor } = (value ?? {}) as Record<string, unknown>;
-  if (typeof symbol !== "string" || !isSymbol(symbol) || !isDay(bought) || !isPrice(price)) throw new ApiError(400, 'Send each trade as { "symbol": "KO", "bought": "2026-12-28", "price": 90.5 }.');
+  if (typeof symbol !== "string" || !isSymbol(symbol) || !isDay(bought) || !isPrice(price)) throw new ApiError(400, 'Send each trade as { "symbol": "KO", "bought": "2026-12-28", "price": 90.5, "cost": 0.001 }.');
   if (sold === undefined ? soldFor !== undefined : !isDay(sold) || sold < bought || !isPrice(soldFor)) throw new ApiError(400, `${symbol}'s sale needs a day, from the one you bought on, and a price.`);
-  return { symbol, ...(typeof name === "string" && { name }), bought, price, cost: readCost(cost), ...(sold !== undefined && { sold: sold as string, soldFor: soldFor as number }) };
+  if (typeof cost !== "number" || !(cost >= 0 && cost <= MOST_COST)) throw new ApiError(400, `${symbol}'s cost has to be a fraction from 0 to ${MOST_COST}.`);
+  return { symbol, ...(typeof name === "string" && { name }), bought, price, cost, ...(sold !== undefined && { sold: sold as string, soldFor: soldFor as number }) };
 }
 
 /** The trades to save or check, oldest logged first, or a 400 saying what's wrong with them. */

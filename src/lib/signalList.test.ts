@@ -31,7 +31,7 @@ describe("the signals' list on the server", () => {
 
   it("saves the stocks and the rule to signals.json, and gives them back", async () => {
     const rule = { days: 20, swings: 1.5, above: 0, year: 45, limit: 10 };
-    const saved = { symbols: ["KO", "VOLV-B.ST"], rule, cost: 0.0025 };
+    const saved = { symbols: ["KO", "VOLV-B.ST"], rule, cost: 0.0025, places: 5 };
     expect(await (await put({ ...saved, symbols: ["ko", "VOLV-B.ST", "KO"] })).json()).toEqual(saved);
     expect(JSON.parse(await readFile(join(folder, "signals.json"), "utf8"))).toEqual(saved);
     expect(await (await GET(new Request(`http://${HOST}/api/signals`, { headers: { host: HOST } }))).json()).toEqual(saved);
@@ -44,7 +44,9 @@ describe("the signals' list on the server", () => {
   });
 
   it("puts the start in place of a setting the rule can't have, and refuses what isn't a list", async () => {
-    expect(checkSignalList({ symbols: [], rule: { days: 7, swings: 9, above: "yes" }, cost: -1 })).toEqual({ symbols: [], rule: RULE_START, cost: COST });
+    expect(checkSignalList({ symbols: [], rule: { days: 7, swings: 9, above: "yes" }, cost: -1, places: 2.5 })).toEqual({ symbols: [], rule: RULE_START, cost: COST, places: 10 });
+    // One saved before there were places.
+    expect(checkSignalList({ symbols: ["KO"], rule: RULE_START, cost: COST }).places).toBe(10);
     expect((await put({ symbols: "KO" })).status).toBe(400);
     expect((await put({ symbols: ["not a symbol!"] })).status).toBe(400);
     expect((await put(null)).status).toBe(400);
@@ -76,7 +78,7 @@ describe("the trades you've logged, on the server", () => {
 
   it("are refused where something's missing or can't be, and leave what's saved", async () => {
     await put([OPEN]);
-    const wrong = [{}, null, [{ ...OPEN, price: 0 }], [{ ...OPEN, bought: "4 Dec" }], [{ ...OPEN, symbol: "not one!" }], [{ ...DONE, sold: "2026-11-01" }], [{ ...DONE, soldFor: undefined }], [{ ...OPEN, soldFor: 90 }], [OPEN, OPEN]];
+    const wrong = [{}, null, [{ ...OPEN, price: 0 }], [{ ...OPEN, bought: "4 Dec" }], [{ ...OPEN, symbol: "not one!" }], [{ ...DONE, sold: "2026-11-01" }], [{ ...DONE, soldFor: undefined }], [{ ...OPEN, soldFor: 90 }], [{ ...OPEN, cost: 0.5 }], [{ ...OPEN, cost: undefined }], [OPEN, OPEN]];
     for (const body of wrong) expect((await put(body)).status).toBe(400);
     expect(await readTrades()).toEqual([OPEN]);
   });

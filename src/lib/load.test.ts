@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "./api";
-import { loadFinds, loadGrades, loadIndexMap, loadLines, loadMakeups, loadPerformance, loadPriceWeeks, loadSignals, loadTrends } from "./load";
+import { loadFinds, loadGrades, loadIndexCloses, loadIndexMap, loadLines, loadMakeups, loadPerformance, loadPriceWeeks, loadSignals, loadTrends } from "./load";
 import { sp500Members, sp500Sectors } from "./providers/indexMembers";
 import * as yahoo from "./providers/yahoo";
 import { EMPTY_LIST } from "./ruleSignals";
@@ -64,6 +64,18 @@ describe("loadSignals", () => {
     vi.mocked(yahoo.quote).mockClear();
     expect(await load([])).toEqual({ stocks: [], short: [], unknown: [], failed: [] });
     expect(yahoo.quote).not.toHaveBeenCalled();
+  });
+});
+
+describe("loadIndexCloses", () => {
+  it("gives the S&P 500 on the days of the trades you finished, and asks for nothing without any", async () => {
+    const day = (date: string, close: number) => ({ date, close, adjClose: close });
+    vi.mocked(yahoo.history).mockResolvedValue({ symbol: "^GSPC", type: "INDEX", days: [day("2026-12-23", 7000), day("2026-12-24", 7070)], dividends: [] });
+    const open = { symbol: "KO", bought: "2026-12-23", price: 80, cost: 0 };
+    expect(await loadIndexCloses([open])).toEqual({});
+    expect(yahoo.history).not.toHaveBeenCalled();
+    expect(await loadIndexCloses([open, { ...open, sold: "2026-12-26", soldFor: 81 }])).toEqual({ "2026-12-23": 7000, "2026-12-26": 7070 });
+    expect(yahoo.history).toHaveBeenCalledWith("^GSPC");
   });
 });
 

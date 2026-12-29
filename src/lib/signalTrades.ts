@@ -1,8 +1,10 @@
-// The trades you log on the Signals tab, each placed by you with your broker: what's logged, and where the rule is on one
-// you still own. Pure.
+// The trades you log on the Signals tab, each placed by you with your broker: what's logged, where the rule is on one you
+// still own, and how those you finished did. Pure.
+import { type PastTrade, recordOf } from "./pastTrades";
 import { readAmount } from "./portfolio";
 import { lastOf, type Mine, type SignalList } from "./ruleSignals";
-import type { History } from "./types";
+import { readPercent } from "./targets";
+import type { DailyClose, History } from "./types";
 
 export interface LoggedTrade {
   symbol: string;
@@ -10,7 +12,7 @@ export interface LoggedTrade {
   /** The day you bought, and what you paid for a share, in the currency it's quoted in. */
   bought: string;
   price: number;
-  /** What each buy and each sale cost by the setting then, as a fraction. */
+  /** What the buy cost, as a fraction, and the sale the same again. */
   cost: number;
   /** The day you sold, and what you got for a share. Neither while you own it. */
   sold?: string;
@@ -18,6 +20,9 @@ export interface LoggedTrade {
 }
 
 export type Logged = { ok: true; trades: LoggedTrade[] } | { ok: false; error: string };
+
+/** More than any broker takes: a mistake. */
+export const MOST_COST = 0.1;
 
 /** What's typed about a buy or a sale. */
 export interface Typed {
@@ -34,11 +39,13 @@ function readTyped({ date, price }: Typed, today: string): { ok: true; value: nu
   return readAmount(price, "the price");
 }
 
-/** Logs a buy. */
-export function logBuy(trades: LoggedTrade[], { symbol, name }: Pick<LoggedTrade, "symbol" | "name">, typed: Typed, cost: number, today: string): Logged {
+/** Logs a buy. Its cost is typed as a percentage: "0.50". */
+export function logBuy(trades: LoggedTrade[], { symbol, name }: Pick<LoggedTrade, "symbol" | "name">, typed: Typed & { cost: string }, today: string): Logged {
   if (trades.some((each) => isOpen(each) && each.symbol === symbol)) return { ok: false, error: `You've logged ${symbol} already. Log its sale first.` };
   const price = readTyped(typed, today);
   if (!price.ok) return price;
+  const cost = readPercent(typed.cost);
+  if (cost === undefined || !(cost <= MOST_COST)) return { ok: false, error: `Type the cost as a percentage from 0 to ${100 * MOST_COST}, such as 0.5.` };
   return { ok: true, trades: [...trades, { symbol, ...(name && { name }), bought: typed.date, price: price.value, cost }] };
 }
 
@@ -77,4 +84,42 @@ export function readMine({ days, splits = [] }: Pick<History, "days" | "splits">
   const sellsIn = rule.limit > 0 ? first + rule.limit - last : undefined;
   // Two days before, the next close makes it sell whatever it is.
   return { ...mine, ...(sellsIn !== 2 && { sellsAt: (lastOf(closes, rule.days - 1).average * days[last].close) / closes[last] }), ...(sellsIn !== undefined && { sellsIn }) };
+}
+
+/** A trade you finished. */
+export interface Finished {
+  trade: LoggedTrade;
+  /** What it made after costs, as a fraction. */
+  gain: number;
+  /** What the S&P 500 did over the same days. */
+  index?: number;
+}
+
+/** The last close on each of these days, or before it where there was none yet. */
+export function closesOn(dates: string[], days: DailyClose[]): Record<string, number> {
+  return Object.fromEntries(
+    [...new Set(dates)].flatMap((date) => {
+      const day = days.findLast((each) => each.date <= date);
+      return day ? [[date, day.close]] : [];
+    }),
+  );
+}
+
+/** The trades you finished, the latest sale first. `index` is the S&P 500 on their days, from `closesOn`. */
+export function finishedOf(trades: LoggedTrade[], index: Record<string, number> = {}): Finished[] {
+  return trades
+    .flatMap((trade) => {
+      const { bought, price, cost, sold, soldFor } = trade;
+      if (sold === undefined || soldFor === undefined) return [];
+      const [from, to] = [index[bought], index[sold]];
+      return [{ trade, gain: (soldFor / price) * (1 - cost) ** 2 - 1, ...(from && to && { index: to / from - 1 }) }];
+    })
+    .reverse()
+    .sort((a, b) => (a.trade.sold! < b.trade.sold! ? 1 : a.trade.sold! > b.trade.sold! ? -1 : 0));
+}
+
+/** How they did together beside the S&P 500, and whether that could be luck. Undefined until its closes are in. */
+export function myRecord(finished: Finished[]) {
+  const beside = finished.flatMap(({ trade, gain, index }): PastTrade[] => (index === undefined ? [] : [{ month: trade.bought.slice(0, 7), gain, over: gain - index }]));
+  return beside.length < finished.length ? undefined : recordOf(beside);
 }

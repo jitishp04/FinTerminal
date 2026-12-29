@@ -14,7 +14,7 @@ import * as yahoo from "./providers/yahoo";
 import { closesAt, steady, weekEnds } from "./risk";
 import { readSignal, type SignalList, type Signals } from "./ruleSignals";
 import { type Find, type Finds, fits, makesMoney, mightFit, nearestFirst } from "./signalFinder";
-import { isOpen, type LoggedTrade, readMine } from "./signalTrades";
+import { closesOn, isOpen, type LoggedTrade, readMine } from "./signalTrades";
 import { benchmarkFor } from "./thesis";
 import type { History, IndexFailure, IndexMap, IndexValuation, Makeup, PriceWeeks, Thesis, Valuation } from "./types";
 import { valueIndex } from "./valuation";
@@ -111,8 +111,14 @@ export async function loadSignals({ symbols: listed, ...rule }: SignalList, trad
   return { stocks, record: recordOf(past), short, unknown, failed };
 }
 
+/** The S&P 500 on the days you bought and sold the trades you've finished. Its dividends are left out, as they are of yours. */
+export async function loadIndexCloses(trades: LoggedTrade[]): Promise<Record<string, number>> {
+  const dates = trades.flatMap(({ bought, sold }) => (sold === undefined ? [] : [bought, sold]));
+  return dates.length === 0 ? {} : closesOn(dates, (await yahoo.history(SP500)).days);
+}
+
 /** The S&P 500's stocks that make money and fit the rule by their last close. One quote for all says which of them can, and only their prices are asked for. */
-export async function loadFinds(rule: Omit<SignalList, "symbols">, now = new Date()): Promise<Finds> {
+export async function loadFinds(rule: Pick<SignalList, "rule" | "cost">, now = new Date()): Promise<Finds> {
   const members = await sp500Members();
   const trends = await yahoo.memberTrends(members);
   const possible = trends.filter((member) => makesMoney(member) && mightFit(member, rule.rule));

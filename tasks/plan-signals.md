@@ -194,12 +194,23 @@ It's the Playground's mean reversion with three new settings, so one function do
 **Verification:** tests, no network, with the days off from Nasdaq's own list and the index's past closes. In the browser with live data.
 **Dependencies:** Task 9. **Files:** `listedShares.ts`, `indexMembers.ts`, `signalFinder.ts`, `market.ts`, `load.ts`, `RuleSignals.tsx`, tests. **Scope:** L.
 
+### Task 11 (#275): The sell price and the break-even price
+**Description:** Two prices to know before buying: where the rule sells now, back at the stock's average, and what a share has to be sold for to cover the costs. Neither asks how large an order is, as the rule's price doesn't depend on it.
+
+**Acceptance criteria:**
+- [ ] Both are there for a stock that could be bought and for one you own, and for neither where no close can make it buy.
+- [ ] Breaking even goes by what you paid and the cost you logged, and before you buy, by the price it's bought under and the cost you set for its market.
+- [ ] They're on a phone too, and leave room for the stocks' names at every width.
+
+**Verification:** tests, no network. In the browser, at widths from a phone to a desk.
+**Dependencies:** Tasks 8 and 10. **Files:** `ruleSignals.ts`, `signalActs.ts`, `signalTrades.ts`, `RuleSignals.tsx`, tests. **Scope:** S.
+
 ## Left out, for later if you want it
 - **Placing the orders.** The app never trades: you do, with your broker.
 - **Amounts of money.** The log keeps days, prices and costs, and its results are percentages.
 - **More than one list or rule at a time.**
 - **Exchange rates in your results.** Each trade is counted in the stock's own currency, beside the S&P 500 in dollars.
-- **A stop at a loss.** Not tried yet, and mean reversion buys what is falling, so it needs its own test.
+- **A stop at a loss.** Tried on the same past trades, from 5% to 30% under what was paid: every one made the average trade worse. For the S&P 500, 2.0% a trade without one, 1.2% with one at 10%, 1.7% at 20% and 1.9% at 30%. Of the trades a 10% stop ended, about 3 in 4 would have done better by waiting. It does cut the worst: the largest loss was 80% without one, and 36% with one at 20%. Companies that went bust aren't in the test, which is where a stop helps most.
 - **Signals in the daily brief or for Claude** through MCP.
 
 ## Risks

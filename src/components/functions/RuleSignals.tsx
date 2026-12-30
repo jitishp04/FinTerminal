@@ -6,7 +6,7 @@ import { formatInteger, formatPrice } from "@/lib/format";
 import { recordSays, SINCE, type TradeRecord } from "@/lib/pastTrades";
 import { MAX_COST, readSetup, setupStore } from "@/lib/playgroundSetup";
 import { called, canBuy, RULE, type SignalList, type Signals, type StockSignal } from "@/lib/ruleSignals";
-import { ACTS, actOf, byAct, freshSays, headline, isDue, shortDay } from "@/lib/signalActs";
+import { ACTS, actOf, byAct, freshSays, headline, isDue, sellPrices, shortDay } from "@/lib/signalActs";
 import { costOf, hasToFall, MARKETS, together, yours } from "@/lib/signalFinder";
 import { isOpen, type LoggedTrade } from "@/lib/signalTrades";
 import { MAX_QUOTE_SYMBOLS } from "@/lib/types";
@@ -221,6 +221,7 @@ function Checked({ list, trades, save, signals, markets, checking, error, now, o
     return markets.length > 0 ? "Nothing could be checked." : "Choose a market to look through, or a stock to follow.";
   };
   const none = <span className="text-muted">—</span>;
+  const prices = ({ symbol, signal, trade }: Row) => (signal ? sellPrices(signal, trade?.cost ?? costOf(list, symbol), now) : {});
   const remove = (trade: LoggedTrade) =>
     save.mutate(
       trades.filter((each) => each !== trade),
@@ -292,12 +293,13 @@ function Checked({ list, trades, save, signals, markets, checking, error, now, o
               left: true,
               className: NAME,
               value: ({ symbol, name }) => name ?? symbol,
-              cell: ({ symbol, name, signal }) => (
+              cell: ({ symbol, name, signal, trade }) => (
                 <>
                   <StockName symbol={symbol} name={name} onOpen={onOpen} />
                   {signal && (
                     <span className="block text-xs whitespace-normal text-muted @lg:hidden">
                       <When signal={signal} rule={list.rule} now={now} />
+                      <SellPrices {...prices({ symbol, signal, trade })} owned={signal.mine !== undefined} />
                       {signal.mine && (
                         <span className="block">
                           <Owned mine={signal.mine} now={now} />
@@ -308,13 +310,13 @@ function Checked({ list, trades, save, signals, markets, checking, error, now, o
                 </>
               ),
             },
-            { id: "up", title: "Up in a year", about: "Dividends counted, over 252 trading days, as your rule has it", show: "hidden @6xl:table-cell", value: ({ signal }) => signal?.up, cell: ({ signal }) => (signal?.up === undefined ? none : change(signal.up, 0)) },
+            { id: "up", title: "Up in a year", about: "Dividends counted, over 252 trading days, as your rule has it", show: owns ? "hidden @[90rem]:table-cell" : "hidden @7xl:table-cell", value: ({ signal }) => signal?.up, cell: ({ signal }) => (signal?.up === undefined ? none : change(signal.up, 0)) },
             { id: "close", title: "Last close", show: "hidden @2xl:table-cell", value: ({ signal }) => signal?.close, cell: ({ signal }) => (signal ? formatPrice(signal.close) : none) },
             {
               id: "swings",
               title: "From its average",
               about: "The dot is the last close, and the line is the average, where the rule sells. It buys in the shaded end.",
-              show: "hidden @5xl:table-cell",
+              show: owns ? "hidden @[90rem]:table-cell" : "hidden @5xl:table-cell",
               left: true,
               value: ({ signal }) => signal?.swings,
               cell: ({ signal }) => (signal?.swings === undefined ? none : <Distance swings={signal.swings} buysAt={-list.rule.swings} />),
@@ -333,10 +335,13 @@ function Checked({ list, trades, save, signals, markets, checking, error, now, o
               about: "The close to act at, or the price that would change the signal",
               show: "hidden @lg:table-cell",
               left: true,
-              cell: ({ signal }) =>
+              cell: ({ symbol, signal, trade }) =>
                 signal ? (
                   <span className={actOf(signal, now) === "Wait" ? "text-muted" : ""}>
                     <When signal={signal} rule={list.rule} now={now} />
+                    <span className="text-xs text-muted @6xl:hidden">
+                      <SellPrices {...prices({ symbol, signal, trade })} owned={signal.mine !== undefined} />
+                    </span>
                     {signal.mine && (
                       <span className="block text-xs text-muted @4xl:hidden">
                         <Owned mine={signal.mine} now={now} />
@@ -356,6 +361,28 @@ function Checked({ list, trades, save, signals, markets, checking, error, now, o
               cell: ({ signal }) => {
                 const fall = fallOf(signal);
                 return fall === undefined ? none : change(fall);
+              },
+            },
+            {
+              id: "sells",
+              title: "Sells over",
+              about: "Where your rule sells now: back at the stock's average, whatever you paid. It moves a little each day.",
+              show: "hidden @6xl:table-cell",
+              value: (row) => prices(row).sells,
+              cell: (row) => {
+                const { sells } = prices(row);
+                return sells === undefined ? none : formatPrice(sells);
+              },
+            },
+            {
+              id: "even",
+              title: "Breaks even",
+              about: "What a share has to be sold for to cover the cost of buying and selling. By what you paid, or before you buy, by the price it's bought under or the last close for a Buy.",
+              show: "hidden @6xl:table-cell",
+              value: (row) => prices(row).even,
+              cell: (row) => {
+                const { even } = prices(row);
+                return even === undefined ? none : formatPrice(even);
               },
             },
             ...(owns
@@ -459,6 +486,19 @@ function LookIn({ list, markets, onChange }: PartProps & { markets: MarketLook[]
       </div>
       {list.markets.includes("us") && <p className="text-xs text-muted">Other large US stocks gave more buys in a test since 2001, but not more money, and their worst trades lost twice as much as the S&amp;P 500&apos;s.</p>}
     </div>
+  );
+}
+
+/** The two prices to sell by, where they have no columns. What it waits for already says where one you own is sold. */
+function SellPrices({ sells, even, owned }: ReturnType<typeof sellPrices> & { owned: boolean }) {
+  const over = sells !== undefined && !owned;
+  return (
+    even !== undefined && (
+      <span className="block">
+        {over && <span className="whitespace-nowrap">sells over {formatPrice(sells)},</span>}{" "}
+        <span className="whitespace-nowrap">breaks even at {formatPrice(even)}</span>
+      </span>
+    )
   );
 }
 

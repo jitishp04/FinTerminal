@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { StockSignal } from "./ruleSignals";
-import { actOf, byAct, freshSays, headline, isDue, whenSays } from "./signalActs";
+import { actOf, byAct, freshSays, headline, isDue, sellPrices, whenSays } from "./signalActs";
 
 vi.hoisted(() => {
   process.env.TZ = "Europe/Stockholm";
@@ -84,6 +84,27 @@ describe("the page's heading", () => {
     const falls = [stock("A", "fades"), stock("B", "waits", { buysUnder: 80 }), stock("C", "owns"), stock("D", "waits", { buysUnder: 97 }), stock("E", "near"), stock("F", "buys")];
     expect(byAct(falls, MONDAY).map(({ symbol }) => symbol).join("")).toBe("FDBCEA");
     expect(stocks.filter((each) => isDue(each, MONDAY)).map(({ symbol }) => symbol)).toEqual(["E", "F"]);
+  });
+});
+
+describe("sellPrices", () => {
+  const prices = (signal: StockSignal, now = MONDAY, cost = 0.005) => sellPrices(signal, cost, now);
+  const even = (paid: number) => expect.closeTo(paid / 0.995 ** 2, 9);
+
+  it("is there before you buy: by the price it's bought under, or the last close for a buy that's due", () => {
+    expect(prices(stock("KO", "waits", { average: 108, buysUnder: 95 }))).toEqual({ sells: 108, even: even(95) });
+    expect(prices(stock("KO", "buys", { average: 108 }))).toEqual({ sells: 108, even: even(100) });
+    expect(prices(stock("KO", "waits", { average: 108, buysUnder: 95 }), MONDAY, 0).even).toBe(95);
+  });
+
+  it("goes by what you paid once you own it, and has no price to wait for once it says Sell", () => {
+    expect(prices(stock("KO", "owns", { average: 104.5, ...mine() }))).toEqual({ sells: 104.5, even: even(95) });
+    expect(prices(stock("KO", "sells", { average: 104.5, ...SOLD }))).toEqual({ sells: undefined, even: even(95) });
+  });
+
+  it("is empty where there's nothing to buy: no close can, or its close has passed", () => {
+    for (const stands of ["near", "fades", "under", "weak", "owns", "old"] as const) expect(prices(stock("KO", stands, { average: 108 }))).toEqual({});
+    expect(prices(stock("KO", "buys", { average: 108 }), AFTER)).toEqual({});
   });
 });
 

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { random } from "./dcf";
 import { type Settings, tradesOf } from "./playground";
 import { readSignal, RULE } from "./ruleSignals";
-import { closesOn, finishedOf, logBuy, logSale, type LoggedTrade, myRecord, readMine } from "./signalTrades";
+import { breakEven, closesOn, finishedOf, logBuy, logSale, type LoggedTrade, myRecord, readMine } from "./signalTrades";
 import type { DailyClose } from "./types";
 
 const TODAY = "2026-12-29";
@@ -39,6 +39,13 @@ describe("the log", () => {
 
 const DAY = 24 * 60 * 60 * 1000;
 const daysOf = (closes: number[]): DailyClose[] => closes.map((close, i) => ({ date: new Date(Date.UTC(2020, 0, 1) + i * DAY).toISOString().slice(0, 10), close, adjClose: close }));
+
+it("breakEven is the price at which a finished trade made nothing, costs counted", () => {
+  const even = breakEven(80, 0.005);
+  expect(even).toBeCloseTo(80.806, 3);
+  expect(finishedOf([{ ...KO, sold: TODAY, soldFor: even }])[0].gain).toBeCloseTo(0, 12);
+  expect(breakEven(80, 0)).toBe(80);
+});
 
 describe("readMine", () => {
   const next = random(11);

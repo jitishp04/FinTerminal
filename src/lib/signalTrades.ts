@@ -86,6 +86,9 @@ export function readMine({ days, splits = [] }: Pick<History, "days" | "splits">
   return { ...mine, ...(sellsIn !== 2 && { sellsAt: (lastOf(closes, rule.days - 1).average * days[last].close) / closes[last] }), ...(sellsIn !== undefined && { sellsIn }) };
 }
 
+/** What a share has to be sold for to cover what buying and selling cost. */
+export const breakEven = (price: number, cost: number) => price / (1 - cost) ** 2;
+
 /** A trade you finished. */
 export interface Finished {
   trade: LoggedTrade;

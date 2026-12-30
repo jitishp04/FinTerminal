@@ -54,6 +54,8 @@ export interface StockSignal {
   swings?: number;
   /** How far it's up in a year as the rule sees it, dividends counted, as a fraction. */
   up?: number;
+  /** The next close that would be back at its average, where the rule sells. */
+  average?: number;
   stands: (typeof STANDS)[number];
   /** While it owns the stock: the day it bought, and the gain so far, with what buying cost taken off. */
   trade?: { bought: string; gain: number };
@@ -137,7 +139,8 @@ export function readSignal(symbol: string, days: DailyClose[], { rule, cost }: {
     longer[last + 1] = next;
     return RULE.wants(longer, rule)[last + 1] === 1;
   };
-  const stock = { symbol, date, close, ...(swings !== undefined && { swings }), up: closes[last] / closes[last - YEAR] - 1 };
+  const back = price(lastOf(closes, rule.days - 1).average);
+  const stock = { symbol, date, close, ...(swings !== undefined && { swings }), up: closes[last] / closes[last - YEAR] - 1, average: back };
   if (Date.parse(today) - Date.parse(date) > OLD_DAYS * DAY) return { ...stock, stands: "old" };
 
   if (owned) {
@@ -146,7 +149,7 @@ export function readSignal(symbol: string, days: DailyClose[], { rule, cost }: {
     if (!wants[last]) return { ...so, stands: "sells" };
     const sellsIn = rule.limit > 0 ? bought + rule.limit - last : undefined;
     // Two days before, the next close makes it sell whatever it is.
-    return { ...so, stands: "owns", ...(sellsIn !== 2 && { sellsAt: price(lastOf(closes, rule.days - 1).average) }), ...(sellsIn !== undefined && { sellsIn }) };
+    return { ...so, stands: "owns", ...(sellsIn !== 2 && { sellsAt: back }), ...(sellsIn !== undefined && { sellsIn }) };
   }
   if (wants[last]) return { ...stock, stands: "buys" };
 

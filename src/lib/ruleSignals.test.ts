@@ -26,6 +26,10 @@ describe("readSignal", () => {
 
     const owns = read([...rise, fall, 90], WITHOUT);
     expect(owns).toMatchObject({ stands: "owns", trade: { bought: dayOf(301), gain: expect.closeTo(-COST, 12) } });
+    // Known before it buys, and the same whether it has or not.
+    expect(owns.average).toBe(owns.sellsAt);
+    expect(waits.average).toBeGreaterThan(waits.buysUnder!);
+    expect(read([...rise, fall, 90, owns.average! - 0.01], WITHOUT).stands).toBe("owns");
     const back = owns.sellsAt! + 0.5;
     expect(read([...rise, fall, 90, back], WITHOUT)).toMatchObject({ stands: "sells", trade: { bought: dayOf(301), gain: expect.closeTo((back / 90) * (1 - COST) - 1, 12) } });
     expect(read([...rise, fall, 90, back, 100], WITHOUT).stands).toBe("waits");
@@ -80,7 +84,7 @@ describe("readSignal", () => {
   });
 
   it("has no distance where the price stands still", () => {
-    expect(read(Array<number>(300).fill(10), RULE_START)).toEqual({ symbol: "KO", up: 0, date: dayOf(299), close: 10, stands: "under" });
+    expect(read(Array<number>(300).fill(10), RULE_START)).toEqual({ symbol: "KO", up: 0, average: 10, date: dayOf(299), close: 10, stands: "under" });
   });
 });
 

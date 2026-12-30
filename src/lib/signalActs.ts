@@ -5,6 +5,7 @@ import { covers } from "./live";
 import { closeAfter, isMarketOpen, NEW_YORK, nextMarketChange, STOCKHOLM } from "./market";
 import { called, closesSay, nextSays, STANDS, type StockSignal, waitSays } from "./ruleSignals";
 import { hasToFall, isInStockholm } from "./signalFinder";
+import { breakEven } from "./signalTrades";
 
 /** In the order worth reading. */
 export const ACTS = ["Buy", "Sell", "Hold", "Wait"] as const;
@@ -60,6 +61,18 @@ export function whenSays(signal: StockSignal, now: Date): string {
   if (stands === "buys") return hasPassed(signal, now) ? `the buy was for the close on ${formatDayOfYear(closeFor(signal)!.getTime())}` : nextClose(symbol, now);
   if (trade) return `the rule ${stands === "sells" ? "sells what it bought" : "bought"} ${shortDay(trade.bought, now)}`;
   return nextSays(signal) ?? waitSays(signal)!;
+}
+
+/**
+ * The close that makes the rule sell, as it is now, and what a share has to be sold for to cover its costs: by what you
+ * paid, or before you buy, by the last close for a buy that's due, and else by the price it's bought under. Neither where
+ * no close can make it buy.
+ */
+export function sellPrices(signal: StockSignal, cost: number, now: Date): { sells?: number; even?: number } {
+  const { mine, close, buysUnder, average } = signal;
+  if (mine) return { sells: mine.sellsAt, even: breakEven(mine.price, cost) };
+  const paid = actOf(signal, now) === "Buy" ? close : buysUnder;
+  return paid === undefined ? {} : { sells: average, even: breakEven(paid, cost) };
 }
 
 const list = new Intl.ListFormat("en-GB", { type: "conjunction" });
